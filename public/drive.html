@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#09090b" />
+    <title>Google Drive · CineCorp</title>
+    <style>
+      body {
+        background: #09090b;
+        color: #dddce3;
+        font: 1rem/1.65 system-ui;
+        margin: 0 auto;
+        padding: 3rem 6vw 6rem;
+        max-width: 43rem;
+      }
+      a {
+        color: #ff697c;
+        text-underline-offset: 0.25em;
+      }
+      h1,
+      h2,
+      h3 {
+        color: white;
+        line-height: 1.2;
+      }
+      h1 {
+        font-size: clamp(2rem, 6vw, 3rem);
+      }
+      h2 {
+        margin-top: 2em;
+        border-top: 1px solid #323039;
+        padding-top: 1.3em;
+      }
+      nav {
+        display: flex;
+        gap: 1.4rem;
+        flex-wrap: wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="/">← CineCorp</a>
+    <h1>Conexão com o Google Drive</h1>
+    <p>
+      Esta integração é destinada ao responsável pelo catálogo. Para assistir
+      aos filmes, os visitantes não precisam conectar suas contas Google.
+    </p>
+    <nav>
+      <a href="#privacidade">Política de privacidade</a
+      ><a href="#uso">Termos de uso</a>
+    </nav>
+    <section id="privacidade">
+      <h2>Política de privacidade da integração</h2>
+      <h3>Quais arquivos o CineCorp usa?</h3>
+      <p>
+        O responsável autoriza o acesso limitado do Google Drive (drive.file). O
+        CineCorp cria uma pasta privada chamada
+        <strong>CineCorp - MP4</strong> e grava nela versões compatíveis dos
+        filmes AVI. Consulta identificadores, tamanho e propriedades das cópias
+        para conferir o envio e servir o vídeo correto. O arquivo original é
+        lido pela rota de mídia do catálogo de origem e permanece no lugar.
+      </p>
+      <h3>Processamento e reprodução</h3>
+      <p>
+        O robô executado no GitHub Actions usa arquivos temporários para
+        converter o vídeo e recebe um endereço de envio específico para cada
+        cópia. O servidor na Cloudflare mantém a autorização do Google como
+        segredo. Ele transmite o conteúdo das cópias para quem acessa o catálogo
+        público, sem compartilhar a pasta ou a credencial. A página do catálogo
+        é hospedada pela Vercel.
+      </p>
+      <p>
+        O CineCorp usa os dados do Drive para a conversão e a reprodução. Não
+        vende esses dados nem os usa para anúncios ou treinamento de modelos.
+      </p>
+      <h3>Como interromper o acesso</h3>
+      <p>
+        O responsável pode
+        <a href="https://myaccount.google.com/connections"
+          >revogar a conexão na Conta Google</a
+        >. As cópias ficam no Drive até que o responsável as remova. Revogar a
+        autorização não apaga arquivos nem retira a mídia do catálogo de origem.
+        Para questões de privacidade ou remoção, procure o responsável pelo
+        catálogo que disponibilizou o filme.
+      </p>
+    </section>
+    <section id="uso">
+      <h2>Termos de uso da integração</h2>
+      <p>
+        Conecte somente uma conta que você administra. Inclua no catálogo apenas
+        conteúdo que você pode converter e disponibilizar aos visitantes. A
+        cópia MP4 ocupa espaço na conta conectada.
+      </p>
+      <p>
+        O processamento depende de espaço livre, da autorização do Google e dos
+        recursos disponíveis para conversão. Uma cópia pode ficar pendente se o
+        arquivo estiver incompleto, se o formato não for reconhecido ou se uma
+        cota for atingida. A seleção de português depende das faixas existentes
+        no vídeo.
+      </p>
+    </section>
+  </body>
+</html>

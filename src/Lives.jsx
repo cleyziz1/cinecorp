@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Session, Queue, Lobby, useLiveRoom } from "./LiveQueue";
 import { Radio, PanelsTopLeft, ArrowLeft, Play } from "lucide-react";
 import { followClock, liveKey, liveSource, playerUrl } from "./live";
 
@@ -27,6 +28,7 @@ function youtube() {
 }
 
 function Stage({ back, status, error, children }) {
+  const { room } = React.useContext(Session);
   return (
     <main className="liveStage">
       <div className="liveTools">
@@ -40,12 +42,26 @@ function Stage({ back, status, error, children }) {
         <button
           className="secondary"
           disabled={Boolean(error)}
-          onClick={() => window.open(location.href, "_blank", "noopener")}
+          onClick={() =>
+            window.open(
+              room.role === "lobby" ? location.href : "/#live/",
+              "_blank",
+              "noopener",
+            )
+          }
         >
-          <PanelsTopLeft size={18} /> Abrir segunda aba
+          <PanelsTopLeft size={18} />{" "}
+          {room.role === "lobby"
+            ? "Abrir segunda aba"
+            : "Ver sala em outra aba"}
         </button>
       </div>
-      {error ? <p role="alert">{error}</p> : children}
+      <div className="stageGrid">
+        <div className="stageMedia">
+          {error ? <p role="alert">{error}</p> : children}
+        </div>
+        <Queue />
+      </div>
     </main>
   );
 }
@@ -97,16 +113,21 @@ function Channel({ source, back }) {
 
 function Stream({ id, back }) {
   const mount = useRef(null);
+  const session = React.useContext(Session);
+  const guest = session.room.role === "guest";
+  const latest = useRef(session);
+  latest.current = session;
+  const { clock } = session;
   const [status, setStatus] = useState("Conectando…");
   const [error, fail] = useState("");
   useEffect(() => {
     if (error) return;
-    if (!navigator.locks || !window.BroadcastChannel) {
+    if (!guest && (!navigator.locks || !window.BroadcastChannel)) {
       fail("Use um navegador atualizado e abra o CineCorp por HTTPS.");
       return;
     }
     const key = "cinecorp-live-" + id;
-    const channel = new BroadcastChannel(key);
+    const channel = guest ? null : new BroadcastChannel(key);
     const controller = new AbortController();
     const follow = followClock();
     let player,
@@ -116,16 +137,16 @@ function Stream({ id, back }) {
       last = 0,
       ready = false;
     function publish() {
-      if (!ready || !leader) return;
+      if (!ready || guest) return;
       const state = player.getPlayerState();
       if (state !== 1 && state !== 2) return;
-      channel.postMessage({
-        at: Date.now(),
-        time: player.getCurrentTime(),
-        playing: state === 1,
-      });
+      const sample = { time: player.getCurrentTime(), playing: state === 1 };
+      if (leader) channel.postMessage({ ...sample, at: Date.now() });
+      const { room, send } = latest.current;
+      if (room.role === "host" && room.count > 1)
+        send({ type: "clock", key: id, ...sample });
     }
-    channel.onmessage = ({ data }) => {
+    function receive(data) {
       if (!ready) return;
       if (leader) {
         if (data === "hello") publish();
@@ -150,6 +171,28 @@ function Stream({ id, back }) {
         return;
       }
       setStatus(follow(player, data, Date.now()));
+    }
+    if (channel)
+      channel.onmessage = ({ data }) => {
+        if (data?.type === "next") {
+          // A aba privada acompanha a troca sem poder redirecionar uma sala pública.
+          if (
+            !leader &&
+            latest.current.room.role === "lobby" &&
+            typeof data.key === "string" &&
+            liveSource(data.key)
+          )
+            latest.current.change(data.key);
+          return;
+        }
+        receive(data);
+      };
+    clock.current.next = (key) => {
+      if (leader) channel.postMessage({ type: "next", key });
+    };
+    clock.current.publish = publish;
+    clock.current.receive = (data) => {
+      if (guest && data.key === id) receive(data);
     };
     youtube()
       .then((YT) => {
@@ -158,12 +201,30 @@ function Stream({ id, back }) {
         mount.current.replaceChildren(node);
         player = new YT.Player(node, {
           videoId: id,
-          playerVars: { playsinline: 1, origin: location.origin },
+          playerVars: {
+            playsinline: 1,
+            origin: location.origin,
+            disablekb: guest ? 1 : 0,
+          },
           events: {
             onReady() {
               if (controller.signal.aborted) return;
               ready = true;
               player.mute();
+              if (guest) {
+                setStatus("Acompanhando a sala");
+                const sample = clock.current.sample;
+                if (sample?.key === id) {
+                  const elapsed = sample.playing
+                    ? Math.max(0, Date.now() - sample.at) / 1000
+                    : 0;
+                  if (sample.time > 0)
+                    player.seekTo(sample.time + elapsed, true);
+                  if (!sample.playing) player.pauseVideo();
+                  else player.playVideo();
+                } else player.playVideo();
+                return;
+              }
               player.playVideo();
               setStatus("Aguardando a primeira aba");
               channel.postMessage("hello");
@@ -182,12 +243,22 @@ function Stream({ id, back }) {
                     fail("Não foi possível conectar as abas.");
                 });
               timer = setInterval(() => {
-                if (leader) publish();
+                if (leader || latest.current.room.role === "host") publish();
                 else if (Date.now() - last > 5000)
                   setStatus("Aguardando a aba principal");
               }, 1000);
             },
-            onStateChange: publish,
+            onStateChange: ({ data } = {}) => {
+              if (!ready || guest) return;
+              const { room, items, play } = latest.current;
+              if (
+                data === 0 &&
+                (leader || room.role === "host") &&
+                items.length
+              )
+                play(0);
+              else publish();
+            },
             onError: () =>
               fail(
                 "O vídeo está indisponível ou não permite reprodução aqui. Tente outro link.",
@@ -203,16 +274,20 @@ function Stream({ id, back }) {
       clearInterval(timer);
       controller.abort();
       release?.();
-      channel.close();
+      clock.current.next = null;
+      clock.current.publish = null;
+      clock.current.receive = null;
+      channel?.close();
       player?.destroy();
     };
-  }, [id, error]);
+  }, [id, error, guest, clock]);
   return (
     <Stage back={back} status={status} error={error}>
       <div className="liveScreen" ref={mount} />
       <p>
-        Controle a reprodução na aba principal. Ative o som em apenas uma aba
-        para evitar eco.
+        {guest
+          ? "O anfitrião controla a reprodução. Ative o som no player."
+          : "Controle a reprodução na aba principal. Ative o som em apenas uma aba para evitar eco."}
       </p>
     </Stage>
   );
@@ -220,18 +295,50 @@ function Stream({ id, back }) {
 
 export default function Lives() {
   const [key, select] = useState(() => location.hash.slice("#live/".length));
-  const source = liveSource(key);
   const [error, fail] = useState("");
-  function change(next) {
+  const [queue, setQueue] = useState([]);
+  const publicSession = useLiveRoom();
+  const { room, send, notify, notice } = publicSession;
+  const guest = room.role === "guest";
+  const current = guest ? room.key : key;
+  const source = liveSource(current);
+  const items = guest ? room.queue : queue;
+  function change(next, list = []) {
+    if (guest || (!next && room.role === "host")) send({ type: "leave" });
+    if (guest) return;
+    if (next && room.role === "host")
+      send({ type: "update", key: next, queue: list });
     history.replaceState(null, "", next ? "#live/" + next : "/");
     select(next || "");
+    setQueue(list);
     fail("");
+    notify("");
+  }
+  function update(list) {
+    if (guest) return;
+    setQueue(list);
+    if (room.role === "host") send({ type: "update", key, queue: list });
+  }
+  function play(i) {
+    if (!guest && items[i]) {
+      publicSession.clock.current.next?.(items[i]);
+      change(
+        items[i],
+        items.filter((_, n) => n !== i),
+      );
+    }
   }
   if (source)
-    return source.provider === "YouTube" ? (
-      <Stream id={source.id} back={() => change(null)} />
-    ) : (
-      <Channel source={source} back={() => change(null)} />
+    return (
+      <Session.Provider
+        value={{ ...publicSession, current, items, update, play, change }}
+      >
+        {source.provider === "YouTube" ? (
+          <Stream key={current} id={source.id} back={() => change(null)} />
+        ) : (
+          <Channel key={current} source={source} back={() => change(null)} />
+        )}
+      </Session.Provider>
     );
   return (
     <main className="liveLanding">
@@ -247,6 +354,8 @@ export default function Lives() {
       <h1>
         Lives e <em>vídeos</em>
       </h1>
+      <Lobby room={room} send={send} />
+      {notice && <p role="status">{notice}</p>}
       <p>
         Cole o link de uma live do YouTube, Twitch ou Kick. Você também pode
         assistir a vídeos gravados do YouTube e da Twitch.

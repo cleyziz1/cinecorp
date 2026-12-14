@@ -1,3 +1,4 @@
+import { liveRoom } from "./live-room.js";
 import { DurableObject } from "cloudflare:workers";
 import streams from "./streams.json";
 const bytes = (s) => new TextEncoder().encode(s);
@@ -130,6 +131,13 @@ export class Account extends DurableObject {
   }
 }
 export class Room extends DurableObject {
+  publicRoom(exclude) {
+    return liveRoom(
+      this.ctx.getWebSockets("live").filter((ws) => ws !== exclude),
+      (ws) => ws.deserializeAttachment(),
+      (ws, data) => ws.serializeAttachment(data),
+    );
+  }
   peers() {
     return this.ctx
       .getWebSockets()
@@ -142,7 +150,16 @@ export class Room extends DurableObject {
       p.send(JSON.stringify({ host: i === 0, count: peers.length })),
     );
   }
-  fetch() {
+  fetch(request) {
+    if (new URL(request.url).pathname === "/api/live-room") {
+      if (this.ctx.getWebSockets("live").length >= 64)
+        return bad("Sala cheia", 409);
+      const [client, server] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(server, ["live"]);
+      server.serializeAttachment({ role: "lobby" });
+      this.publicRoom().announce();
+      return new Response(null, { status: 101, webSocket: client });
+    }
     const peers = this.peers();
     if (peers.length >= 12) return bad("Sala cheia", 409);
     const [client, server] = Object.values(new WebSocketPair());
@@ -155,9 +172,15 @@ export class Room extends DurableObject {
   }
   webSocketClose(ws, code, reason) {
     if (code !== 1006) ws.close(1000);
+    if (ws.deserializeAttachment()?.role) return this.publicRoom(ws).announce();
     this.announce();
   }
+  webSocketError(ws) {
+    if (ws.deserializeAttachment()?.role) this.publicRoom(ws).announce();
+  }
   webSocketMessage(ws, raw) {
+    if (ws.deserializeAttachment()?.role)
+      return this.publicRoom().message(ws, raw);
     if (typeof raw !== "string" || raw.length > 512) return ws.close(1008);
     const peers = this.peers();
     if (ws !== peers[0]) return;
@@ -207,6 +230,13 @@ export default {
         if (media.headers.has(h)) out.set(h, media.headers.get(h));
       return new Response(media.body, { status: media.status, headers: out });
     }
+    if (
+      pathname === "/api/live-room" &&
+      r.method === "GET" &&
+      r.headers.get("Upgrade") === "websocket" &&
+      allowedOrigin(origin, r.headers.get("Origin"))
+    )
+      return ctx.exports.Room.getByName("public-live-v1").fetch(r);
     if (
       op === "room" &&
       movie(key) &&

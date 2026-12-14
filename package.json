@@ -1,14 +1,15 @@
 {
-  "name": "cine-pompeia-nova",
+  "name": "cinecorp",
   "version": "1.0.0",
   "description": "",
   "scripts": {
     "test": "node --test test.mjs",
-    "build": "vite build",
+    "build": "vite build --mode localapp",
     "start": "node server.mjs",
     "catalog": "node catalog.mjs",
     "smoke": "node smoke.mjs",
-    "lint": "prettier --check src index.html *.mjs --ignore-path .gitignore"
+    "lint": "prettier --check src index.html *.mjs --ignore-path .gitignore",
+    "edge": "cf build"
   },
   "keywords": [],
   "author": "",
@@ -28,6 +29,8 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "cf": "^1.1.0",
     "playwright": "^1.66.0",
     "prettier": "^3.10.3",
     "vite": "^8.4.3"

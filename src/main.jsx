@@ -299,7 +299,7 @@ function App() {
             <path d="M9 13l16 8-16 8Z" fill="#110e0e" />
             <path d="M1 13l12-8M1 23l9-6" stroke="#110e0e" strokeWidth="3" />
           </svg>
-          CINE<span>POMPEIA</span>
+          CINE<span>CORP</span>
         </button>
         <nav>
           {["Início", "Filmes", "Minha lista", "Assistir junto"].map((p) => (
@@ -496,7 +496,7 @@ function App() {
           )}
         </main>
       )}
-      <footer>Cine Pompeia · {films.length} filmes</footer>
+      <footer>CineCorp · {films.length} filmes</footer>
       {modal === "play" ? (
         <Player
           movie={film}
@@ -565,7 +565,7 @@ function App() {
                     ? user.name
                     : modal === "register"
                       ? "Criar conta"
-                      : "Entrar no Cine Pompeia"}
+                      : "Entrar no CineCorp"}
                 </h2>
                 {pending && (
                   <small>

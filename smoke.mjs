@@ -2,7 +2,9 @@ import { chromium } from "playwright";
 import { createApp } from "./server.mjs";
 import assert from "node:assert/strict";
 const app = await createApp(":memory:");
-const base = await app.listen({ host: "127.0.0.1", port: 0 });
+const base = process.argv.includes("--edge")
+  ? "http://127.0.0.1:5197"
+  : await app.listen({ host: "127.0.0.1", port: 0 });
 const b = await chromium.launch({
   channel: "chrome",
   args: ["--enable-unsafe-swiftshader"],
@@ -17,7 +19,7 @@ try {
   await click("[aria-label=Violeta]");
   for (const [name, value] of Object.entries({
     name: "Cine",
-    email: "cine@example.test",
+    email: crypto.randomUUID() + "@example.test",
     password: crypto.randomUUID(),
   }))
     await p.fill("[name=" + name + "]", value);

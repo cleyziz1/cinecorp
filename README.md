@@ -1,11 +1,11 @@
-# Cine Pompeia Nova
+# CineCorp
 
-Projeto independente em React, Vite, Three.js, Fastify e SQLite. Use o arquivo **Abrir Cine Pompeia.cmd** no Windows para abrir a versão instalada. O serviço local escuta em http://127.0.0.1:4173 e usa a internet para carregar os filmes.
+Projeto independente em React, Vite, Three.js, Fastify e SQLite. Use o arquivo **Abrir CineCorp.cmd** no Windows para abrir a versão instalada. O serviço local escuta em http://127.0.0.1:4173 e usa a internet para carregar os filmes.
 
 ## Uso
 
 - Clique no avatar no topo para entrar ou criar conta. Cada personagem tem um retrato no atlas `public/elenco.png` e um modelo geométrico animado em `src/Scene.jsx`. A geração dos retratos está documentada em [prompt.md](prompt.md).
-- Abra o título em destaque ou um cartaz para ver detalhes. O botão Minha lista salva o filme. Contas e histórico ficam no arquivo local `cine.sqlite`. Não há recuperação por e-mail.
+- Abra o título em destaque ou um cartaz para ver detalhes. O botão Minha lista salva o filme. Na versão local, contas e histórico ficam no arquivo local `cine.sqlite`. Não há recuperação por e-mail.
 - No player, use espaço para pausar, setas para saltar 10 segundos, F para tela cheia e Esc para voltar. A posição é salva a cada dez segundos e na saída para usuários conectados.
 - Em Assistir junto, escolha o filme e entre antes de enviar o link. A primeira conexão assume os controles. Cada sala aceita até 12 conexões e desaparece ao esvaziar. No endereço local, use janelas do mesmo computador.
 - Para conectar outros dispositivos, o servidor aceita um proxy HTTPS no mesmo host com a variável PUBLIC_ORIGIN definida como a origem HTTPS exata. Preserve o cabeçalho Host e encaminhe WebSocket e Range. Essa configuração externa não foi publicada nem testada. Use uma instância com disco persistente. Revise os direitos sobre mídia e imagens antes de publicar.
@@ -31,3 +31,11 @@ A rota de mídia transmite os bytes sob demanda. Disponibilidade, áudio e víde
 - `npm test` testa a API com SQLite em memória.
 - `npm run smoke` abre Chrome pelo Playwright em servidor isolado com banco em memória. Usa mídia real para testar conta, lista, reprodução, retomada e sala entre duas janelas.
 - `node preview.mjs` captura a interface no servidor local em desktop e celular e confere as prévias de avatar.
+
+## Hospedagem do CineCorp
+
+O build de produção usa Vite com o plugin da Cloudflare, Workers Static Assets, um Durable Object SQLite por conta e outro por sala com WebSocket. O Worker usa o catálogo público do Cine Pompeia para a mídia, sem modificar o projeto de origem. A conta local do Fastify não é transferida.
+
+Após instalar as dependências e gerar o catálogo, use `npm run edge` e `npx cf deploy --prebuilt --dry-run`. Para testar o Worker localmente, execute `npx vite --host 127.0.0.1 --port 5197 --strictPort` e em outro terminal `npm run smoke -- --edge`. O teste cria uma conta somente no emulador local.
+
+A publicação é manual pelo CLI cf com `npx cf deploy --prebuilt`, após verificar o plano Free e o destino cinecorp. O GitHub privado guarda o código. Não há Actions, contratação de domínio ou deploy automático. O plano Free compartilha as cotas da conta com outros Workers. Ao atingir limites gratuitos, operações podem falhar. Para reverter código, gere um novo build do commit anterior compatível com as classes persistentes, sem remover as classes nem apagar dados de produção.

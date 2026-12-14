@@ -9,3 +9,6 @@ streams.json
 .env
 *.mp4
 update.local.mjs
+.cloudflare/
+.wrangler/
+.dev.vars

@@ -8,7 +8,7 @@ if not exist streams.json call npm run catalog
 if not exist dist\index.html call npm run build
 if not exist streams.json goto erro
 if not exist dist\index.html goto erro
-start "Cine Pompeia" /min node server.mjs
+start "CineCorp" /min node server.mjs
 for /l %%i in (1,1,20) do (
   timeout /t 1 /nobreak >nul
   curl.exe --silent --fail http://127.0.0.1:4173/api/me >nul && goto abrir

@@ -1,0 +1,21 @@
+import { bindings, defineConfig, exports } from "cf/config";
+import * as entrypoint from "./worker.js" with { type: "cf-worker" };
+export default defineConfig({
+  worker: {
+    name: "cinecorp",
+    compatibilityDate: "2026-12-01",
+    entrypoint,
+    workersDev: true,
+    previewUrls: false,
+    exports: {
+      Account: exports.durableObject({ storage: "sqlite" }),
+      Room: exports.durableObject({ storage: "sqlite" }),
+    },
+    env: {
+      LIMIT: bindings.rateLimit({
+        namespace: "72418",
+        simple: { limit: 12, period: 60 },
+      }),
+    },
+  },
+});

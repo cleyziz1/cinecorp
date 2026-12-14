@@ -24,6 +24,7 @@
     "@fontsource/barlow-condensed": "^5.3.1",
     "fastify": "^5.12.9",
     "hls.js": "^1.7.5",
+    "jose": "^6.3.1",
     "lucide-react": "^1.91.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

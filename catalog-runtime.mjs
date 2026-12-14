@@ -61,8 +61,12 @@ async function normalize(rows) {
       : [];
     paths.set(id, m.streamUrl);
     films.push({
+      ...(/\.avi$/i.test(clean(m.fileName)) ? { avi: true } : {}),
       id,
-      title: old?.title || clean(m.title) || "Filme em processamento",
+      title:
+        old?.title ||
+        clean(m.title).replace(/\s*\(converted by [^)]*\)\s*$/i, "") ||
+        "Filme em processamento",
       year: String(m.year || old?.year || ""),
       genres: genres.length ? genres : old?.genres || [],
       overview:
@@ -79,6 +83,21 @@ async function normalize(rows) {
         ) || null,
       poster,
       backdrop: old?.backdrop || art(m.backdrop, file) || poster,
+      // Ficha editorial de reserva enquanto a identificação da origem está pendente.
+      ...(id === "589d83a21656" && !m.tmdbId
+        ? {
+            title: "Barbie: A Princesa e a Pop Star",
+            year: "2012",
+            genres: ["Animação", "Família", "Música"],
+            minutes: 86,
+            overview:
+              "Tori sonha em cantar nos palcos e Keira quer conhecer a vida no palácio. Uma troca de identidades leva as duas a descobrir um segredo que ameaça o reino de Meribella.",
+            rating: "6.0",
+            poster: "https://images.metahub.space/poster/small/tt2396690/img",
+            backdrop:
+              "https://images.metahub.space/background/medium/tt2396690/img",
+          }
+        : {}),
       addedAt: Number(m.addedAt) || Date.parse(m.detectedAt) || 0,
     });
   }
@@ -203,7 +222,14 @@ export async function media(source, path, asset, range, signal) {
   return new Response(upstream.body, { status: upstream.status, headers });
 }
 
-export async function serveCatalog(catalog, source, pathname, range, signal) {
+export async function serveCatalog(
+  catalog,
+  source,
+  pathname,
+  range,
+  signal,
+  converted,
+) {
   const json = (data) =>
     Response.json(data, { headers: { "cache-control": "no-store" } });
   if (pathname === "/api/catalog") return json(await catalog.list(source));
@@ -211,6 +237,10 @@ export async function serveCatalog(catalog, source, pathname, range, signal) {
   const path = match && (await catalog.lookup(source, match[1]));
   if (!path) return new Response(null, { status: 404 });
   try {
+    if (converted && (!match[2] || ["plan", "compat.mp4"].includes(match[2]))) {
+      const film = (await catalog.list(source)).find((m) => m.id === match[1]);
+      if (film?.avi) return await converted(film, match[2], range);
+    }
     if (match[2] === "plan") return json(await playback(source, path));
     return await media(source, path, match[2], range, signal);
   } catch {

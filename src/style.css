@@ -1061,7 +1061,8 @@ center .primary {
   color: #ff987e;
 }
 .liveStage {
-  max-width: 1540px;
+  max-width: 2160px;
+  padding: 100px min(2vw, 40px) 40px;
   margin: auto;
 }
 .liveTools,
@@ -1081,6 +1082,7 @@ center .primary {
   font-weight: 700;
 }
 .liveScreen {
+  width: 100%;
   aspect-ratio: 16/9;
   background: black;
   border-radius: 16px;
@@ -1182,25 +1184,14 @@ center .primary {
   min-height: 300px;
   min-width: 400px;
 }
-@media (min-width: 400px) and (max-width: 450px) {
-  .liveStage:has(.twitchScreen) {
-    padding-inline: 0;
-  }
-  .liveStage:has(.twitchScreen) > :not(.twitchScreen) {
-    margin-inline: var(--pad);
-  }
-  .twitchScreen {
-    border-radius: 0;
-  }
-}
 .liveLanding small {
   max-width: min(700px, 100%);
   line-height: 1.6;
 }
 .stageGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(330px, 28%);
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 22vw, 360px);
+  gap: 16px;
   align-items: start;
 }
 .stageMedia {
@@ -1359,11 +1350,13 @@ center .primary {
   .roomBanner button {
     padding: 0 15px;
   }
-  .liveStage:has(.twitchScreen) > .stageGrid {
-    margin-inline: 0;
+  .liveStage {
+    padding-inline: 0;
   }
-  .liveStage:has(.twitchScreen)
-    :is(.stageMedia > p, .stageMedia > a, .liveQueue) {
+  .liveScreen {
+    border-radius: 0;
+  }
+  .liveStage :is(.liveTools, .stageMedia > p, .stageMedia > a, .liveQueue) {
     margin-inline: var(--pad);
   }
 }

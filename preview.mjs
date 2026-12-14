@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { avatars } from "./src/settings.js";
 import { chromium } from "playwright";
 const b = await chromium.launch({
   channel: "chrome",
@@ -21,9 +23,15 @@ await p.locator(".profile").click({ timeout: 2000 });
 await p.waitForTimeout(900);
 await p.screenshot({ path: "bot.jpg" });
 await p.getByText("Criar conta", { exact: true }).click();
-for (let i = 0; i < 4; i++) {
+for (let i = 0; i < avatars.length; i++) {
   await p.locator(".avatars button").nth(i).click();
+  assert.equal(
+    await p.locator(".mascotPreview .avatar").getAttribute("style"),
+    await p
+      .locator('.avatars [aria-pressed="true"] .avatar')
+      .getAttribute("style"),
+  );
   await p.waitForTimeout(430);
-  await p.locator(".bot").screenshot({ path: "person" + i + ".jpg" });
+  await p.locator(".mascotPreview").screenshot({ path: "person" + i + ".jpg" });
 }
 await b.close();

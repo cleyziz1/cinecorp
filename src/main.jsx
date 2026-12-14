@@ -578,9 +578,20 @@ function App() {
                   </div>
                 )}
                 <div className="profileFields" hidden={settings}>
-                  <Suspense fallback={<div className="bot" />}>
-                    <Scene bot avatar={avatar} />
-                  </Suspense>
+                  {modal === "login" ? (
+                    <Suspense fallback={<div className="bot" />}>
+                      <Scene bot />
+                    </Suspense>
+                  ) : (
+                    <div
+                      className="mascotPreview"
+                      key={avatar}
+                      role="img"
+                      aria-label={"Prévia de " + avatars[avatar]}
+                    >
+                      <Avatar n={avatar} />
+                    </div>
+                  )}
                   <h2>
                     {modal === "profile"
                       ? "Meu perfil"

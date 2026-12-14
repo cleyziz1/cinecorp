@@ -540,7 +540,12 @@ function App() {
           )}
         </main>
       )}
-      <footer>CineCorp · {films.length} filmes</footer>
+      <footer>
+        CineCorp · {films.length} filmes ·{" "}
+        <a href="/drive.html" style={{ color: "inherit" }}>
+          Google Drive
+        </a>
+      </footer>
       {modal === "play" ? (
         <Player
           movie={film}

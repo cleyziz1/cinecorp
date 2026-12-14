@@ -32,13 +32,15 @@ import {
 import "@fontsource-variable/manrope";
 import "@fontsource/barlow-condensed/800.css";
 import "./style.css";
-import films from "./films.json";
+import seed from "./films.json";
 import Lives from "./Lives";
 import Player from "./Player";
 const Scene = lazy(() => import("./Scene"));
-const featured = [7, 5, 9, 2, 16].map((i) => films[i]);
-const picks = [5, 16, 2, 41, 9, 24, 22, 25, 4, 45, 7, 43].map((i) => films[i]);
-const genres = [...new Set(films.flatMap((m) => m.genres))].sort();
+const highlights = [7, 5, 9, 2, 16].map((i) => seed[i].id);
+const selection = [5, 16, 2, 41, 9, 24, 22, 25, 4, 45, 7, 43].map(
+  (i) => seed[i].id,
+);
+
 const short = [
   "Um professor acorda sozinho em uma nave, a anos-luz da Terra. Sem memória, ele precisa descobrir como salvar o Sol e toda a humanidade.",
   "Um piloto veterano volta às pistas da Fórmula 1 para salvar uma equipe em crise e enfrentar o próprio passado.",
@@ -128,6 +130,14 @@ function Row({ name, Icon, items, card, more }) {
   ) : null;
 }
 function App() {
+  const [films, setFilms] = use(seed);
+  const byId = new Map(films.map((m) => [m.id, m]));
+  const available = (ids) => ids.map((id) => byId.get(id)).filter(Boolean);
+  const featured = available(highlights),
+    picks = available(selection);
+  if (!featured.length) featured.push(...films.slice(0, 5));
+  const genres = [...new Set(films.flatMap((m) => m.genres))].sort();
+
   const [user, setUser] = use(null),
     [page, setPage] = use(() =>
       location.hash.startsWith("#live/") ? "Lives" : "Início",
@@ -144,7 +154,8 @@ function App() {
     [busy, wait] = use(false),
     [room, setRoom] = use(""),
     [pending, saveAfter] = use(null);
-  const hero = featured[index],
+  const hero = featured[index] || featured[0],
+    slide = highlights.indexOf(hero.id),
     library = user?.library || [],
     status = (m) => library.find((x) => x.movie === m.id) || {};
   const keep = films.filter((m) => status(m).saved);
@@ -178,14 +189,46 @@ function App() {
   }
   useEffect(() => {
     api("me").catch(() => fail("Servidor indisponível."));
+    let cancelled = false,
+      busy = false;
+    async function refresh() {
+      if (document.hidden || busy) return;
+      busy = true;
+      try {
+        const response = await fetch("/api/catalog", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok) return;
+        const rows = await response.json();
+        if (!cancelled && Array.isArray(rows) && rows.length) setFilms(rows);
+      } catch {
+        /* Mantém o último catálogo carregado. */
+      } finally {
+        busy = false;
+      }
+    }
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  const joined = useRef(false);
+  useEffect(() => {
+    if (joined.current) return;
     const [id, key] = location.hash.slice(1).split("/");
     const movie = films.find((x) => x.id === id);
     if (movie && /^[a-f0-9-]{36}$/.test(key)) {
+      joined.current = true;
       select(movie);
       setRoom(key);
       show("room");
     }
-  }, []);
+  }, [films]);
   function open(type, m = film) {
     select(m);
     show(type);
@@ -219,6 +262,7 @@ function App() {
     );
   }
   function together(m) {
+    joined.current = true;
     const key = crypto.randomUUID();
     setRoom(key);
     history.replaceState(null, "", "#" + m.id + "/" + key);
@@ -253,7 +297,11 @@ function App() {
         aria-label={m.title}
       >
         <div>
-          <img loading="lazy" src={m.poster} alt={m.title} />
+          {m.poster ? (
+            <img loading="lazy" src={m.poster} alt={m.title} />
+          ) : (
+            <span>Capa em processamento</span>
+          )}
           {!!s.saved && <Bookmark className="flag" fill="currentColor" />}
           <span className="hover">
             <Play fill="white" />
@@ -354,7 +402,7 @@ function App() {
               </div>
               <h1>
                 <button onClick={() => open("info", hero)}>
-                  {index === 0 ? (
+                  {slide === 0 ? (
                     <>
                       Devoradores
                       <br />
@@ -366,14 +414,16 @@ function App() {
                 </button>
               </h1>
               <Meta m={hero} />
-              <p>{short[index]}</p>
+              <p>{short[slide] || hero.overview.slice(0, 156)}</p>
               {actions(hero)}
             </div>
             <div className="slides">
               <button
                 className="circle"
                 aria-label="Destaque anterior"
-                onClick={() => setIndex((index + 4) % 5)}
+                onClick={() =>
+                  setIndex((index + featured.length - 1) % featured.length)
+                }
               >
                 <ChevronLeft />
               </button>
@@ -390,7 +440,7 @@ function App() {
               <button
                 className="circle"
                 aria-label="Próximo destaque"
-                onClick={() => setIndex((index + 1) % 5)}
+                onClick={() => setIndex((index + 1) % featured.length)}
               >
                 <ChevronRight />
               </button>

@@ -21,7 +21,9 @@ npm run build
 npm start
 ```
 
-O catálogo usa o endpoint público do Worker do Cine Pompeia e arte do catálogo, incluindo imagens do TMDB. Não usa arquivos nem credenciais da instalação anterior. O aplicativo guarda metadados e imagens localmente, preserva a ordem da seleção e mantém as rotas de streaming em `streams.json`, ignorado pelo Git. O comando de catálogo requer que os títulos atuais continuem disponíveis. Em caso de remoção, revise os IDs e as seleções em src/main.jsx antes de substituir o catálogo. Após alterações, repita o build e reinicie o servidor.
+O CineCorp consulta o catálogo público do Cine Pompeia ao abrir, ao voltar à aba e a cada minuto com a página visível. O servidor reutiliza o resultado por até um minuto. Adicione o arquivo na pasta do Drive já monitorada pelos robôs. Depois da identificação e do processamento na origem, os dados aparecem sem novo build. A seleção editorial, as imagens locais e os IDs existentes são preservados. Em caso de falha, o servidor usa o último catálogo em memória ou a cópia da instalação.
+
+Ao iniciar um filme, o player consulta o diagnóstico da mídia, prefere a faixa em português ou acompanha o vídeo com o áudio separado completo (M4A ou HLS). Usa a versão compatível quando disponível. Preparações pendentes são consultadas novamente a cada minuto. A disponibilidade de nota, imagem, sinopse e dublagem depende da origem. Não há geração de dublagem. O comando npm run catalog continua disponível para montar a cópia local inicial e o arquivo streams.json ignorado pelo Git.
 
 A rota de mídia transmite os bytes sob demanda. Disponibilidade, áudio e vídeo dependem do Worker e dos formatos aceitos pelo navegador. Sem transcodificação local. Carros e Pinóquio usam o próprio cartaz nos detalhes por falta de imagem horizontal.
 

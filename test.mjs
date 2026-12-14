@@ -2,7 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "./server.mjs";
 import films from "./src/films.json" with { type: "json" };
-const app = await createApp(":memory:");
+const app = await createApp(":memory:", {
+  fetch: async () => {
+    throw Error("offline");
+  },
+});
 const post = (route, payload, cookie = "", origin = "http://localhost") =>
   app.inject({
     method: "POST",
@@ -267,4 +271,118 @@ test("Sala pública: controle exclusivo, entrada explícita, limite e fim da tra
   send(host, { type: "leave" });
   assert.ok(sockets.every((p) => p.data.role === "lobby"));
   assert.equal(visitor.inbox.at(-1).key, "");
+});
+
+import { createCatalog, playback } from "./catalog-runtime.mjs";
+const file = "drive_movie_0123456789",
+  base = "/api/videos/" + file + "/";
+const newMovie = {
+  title: "Chegada ao Drive",
+  driveFileId: file,
+  streamUrl: base + "stream",
+  rating: "8.2",
+  genres: ["Aventura"],
+  overview: "Uma sinopse.",
+  poster: "https://image.tmdb.org/t/p/w500/art.jpg",
+  year: 2026,
+  addedAt: 420,
+};
+test("Filme novo, metadados, lista e reprodução parcial sem republicar", async (t) => {
+  const source = {
+    async fetch(url, init) {
+      const path = new URL(url).pathname;
+      if (path === "/api/drive/catalog")
+        return Response.json({
+          movies: [
+            { ...newMovie, streamUrl: "https://example.test" },
+            newMovie,
+            newMovie,
+          ],
+        });
+      if (path === base + "diagnostics")
+        return Response.json({
+          portugueseStatus: "native",
+          hasCompatMp4: true,
+          compatComplete: true,
+          compatMp4Url: base + "compat.mp4",
+        });
+      assert.equal(path, base + "compat.mp4");
+      assert.equal(init.headers.range, "bytes=0-2");
+      return new Response("abc", {
+        status: 206,
+        headers: {
+          "content-type": "video/mp4",
+          "content-range": "bytes 0-2/10",
+        },
+      });
+    },
+  };
+  const server = await createApp(":memory:", source);
+  t.after(() => server.close());
+  const list = (await server.inject("/api/catalog")).json();
+  assert.equal(list.length, 1);
+  const [m] = list;
+  for (const k of ["title", "poster", "rating", "overview"])
+    assert.equal(m[k], newMovie[k]);
+  assert.ok(!m.streamUrl && !m.driveFileId);
+  const route = "/api/play/" + m.id;
+  assert.equal((await server.inject(route + "/plan")).json().compat, true);
+  const res = await server.inject({
+    url: route + "/compat.mp4",
+    headers: { range: "bytes=0-2" },
+  });
+  assert.equal(res.statusCode, 206);
+  assert.equal(res.headers["content-range"], "bytes 0-2/10");
+  assert.equal((await server.inject(route + "/private")).statusCode, 404);
+  const register = await server.inject({
+    method: "POST",
+    url: "/api/register",
+    payload: creds,
+    headers: { origin: "http://localhost", host: "localhost" },
+  });
+  const saved = await server.inject({
+    method: "POST",
+    url: "/api/save",
+    payload: { movie: m.id, saved: true },
+    headers: {
+      origin: "http://localhost",
+      host: "localhost",
+      cookie: register.headers["set-cookie"].split(";")[0],
+    },
+  });
+  assert.equal(saved.json().user.library[0].movie, m.id);
+});
+test("Atualiza por arquivo, preserva o ID e resiste a uma falha da origem", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 100000 });
+  let data = [newMovie];
+  const source = { fetch: async () => Response.json({ movies: data }) };
+  const c = createCatalog(),
+    [first] = await c.list(source);
+  data = [{ ...newMovie, rating: 9, streamUrl: "/api/gdrive/stream/" + file }];
+  t.mock.timers.tick(61000);
+  const [next] = await c.list(source);
+  assert.equal(first.id, next.id);
+  assert.equal(next.rating, "9");
+  data = null;
+  t.mock.timers.tick(61000);
+  assert.deepEqual(await c.list(source), [next]);
+});
+test("Áudio completo em português, HLS, ausência e prévia incompleta", async () => {
+  const d = {
+    requiresSidecarAudio: true,
+    portugueseStatus: "prepared",
+    sidecarAudioUrl: base + "audio-pt.m4a",
+    sidecarAudioComplete: false,
+  };
+  const plan = () =>
+    playback({ fetch: async () => Response.json(d) }, base + "stream");
+  assert.equal((await plan()).status, "pending");
+  assert.equal((await plan()).audio, null);
+  d.sidecarAudioComplete = true;
+  assert.equal((await plan()).audio, "audio-pt.m4a");
+  d.sidecarAudioUrl = "/media_cache/" + file + "/audio_0/index.m3u8";
+  assert.equal((await plan()).audio, "index.m3u8");
+  d.portugueseStatus = "absent";
+  assert.equal((await plan()).audio, null);
+  assert.equal((await plan()).status, "absent");
 });

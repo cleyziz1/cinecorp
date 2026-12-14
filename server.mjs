@@ -9,7 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import streams from "./streams.json" with { type: "json" };
+import { createCatalog, serveCatalog } from "./catalog-runtime.mjs";
 
 const token = () => randomBytes(32).toString("hex");
 const hash = (s) =>
@@ -18,8 +18,9 @@ const hash = (s) =>
     .digest("hex");
 const derive = (p, s) =>
   promisify(scrypt)(p, s, 64, { N: 32768, maxmem: 64 * 1024 * 1024 });
-const upstream = "https://cine-pomp.cz-santosf.workers.dev";
-export async function createApp(path = "cine.sqlite") {
+
+export async function createApp(path = "cine.sqlite", source = globalThis) {
+  const catalog = createCatalog();
   const site = process.env.PUBLIC_ORIGIN
     ? new URL(process.env.PUBLIC_ORIGIN)
     : null;
@@ -149,7 +150,7 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       ).run(uid, JSON.stringify(profile.preferences));
       Object.assign(r.user, profile);
     } else {
-      if (typeof movie !== "string" || !Object.hasOwn(streams, movie))
+      if (!(await catalog.lookup(source, movie)))
         return bad(res, "Filme inválido.");
       if (typeof saved === "boolean")
         sql(
@@ -169,33 +170,20 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     }
     return { user: account(r.user) };
   });
-  app.get("/api/play/:id", async (req, res) => {
-    const { id } = req.params;
-    if (!Object.hasOwn(streams, id)) return res.code(404).send();
-    const range = req.headers.range;
-    if (range && !/^bytes=\d*-\d*$/.test(range)) return res.code(416).send();
-    const controller = new AbortController();
-    res.raw.on("close", () => controller.abort());
-    const response = await fetch(upstream + streams[id], {
-      headers: range ? { range } : {},
-      signal: controller.signal,
+  for (const route of ["/api/catalog", "/api/play/:id", "/api/play/:id/:file"])
+    app.get(route, async (req, res) => {
+      const controller = new AbortController();
+      res.raw.on("close", () => controller.abort());
+      const response = await serveCatalog(
+        catalog,
+        source,
+        req.url.split("?")[0],
+        req.headers.range,
+        controller.signal,
+      );
+      response.headers.forEach((value, key) => res.header(key, value));
+      return res.code(response.status).send(response.body);
     });
-    if (
-      !response.ok ||
-      !response.headers.get("content-type")?.match(/video|octet-stream/)
-    ) {
-      await response.body?.cancel();
-      return res.code(response.status === 416 ? 416 : 502).send();
-    }
-    for (const h of [
-      "content-type",
-      "accept-ranges",
-      "content-length",
-      "content-range",
-    ])
-      if (response.headers.has(h)) res.header(h, response.headers.get(h));
-    return res.code(response.status).send(response.body);
-  });
   const livePeers = new Map();
   const publicRoom = () =>
     liveRoom(
@@ -216,9 +204,13 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     });
   });
   const rooms = new Map();
-  app.get("/api/room/:movie/:key", { websocket: true }, (ws, req) => {
+  app.get("/api/room/:movie/:key", { websocket: true }, async (ws, req) => {
     const { movie, key } = req.params;
-    if (!Object.hasOwn(streams, movie) || !/^[-a-f0-9]{36}$/.test(key))
+    if (
+      !(await catalog.lookup(source, movie)) ||
+      ws.readyState !== 1 ||
+      !/^[-a-f0-9]{36}$/.test(key)
+    )
       return ws.close();
     const id = movie + key;
     const peers = rooms.get(id) || new Set();

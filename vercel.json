@@ -4,6 +4,14 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/catalog",
+      "destination": "https://cinecorp.cz-santosf.workers.dev/api/catalog"
+    },
+    {
+      "source": "/api/play/:id/plan",
+      "destination": "https://cinecorp.cz-santosf.workers.dev/api/play/:id/plan"
+    },
+    {
       "source": "/api/me",
       "destination": "https://cinecorp.cz-santosf.workers.dev/api/me"
     },

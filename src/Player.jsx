@@ -1,3 +1,4 @@
+import { prepareMovie } from "./portuguese";
 import React, { useEffect, useRef, useState as use } from "react";
 import {
   Play,
@@ -40,6 +41,15 @@ export default function Player({
     [controls, display] = use(true),
     [message, notice] = use("");
   const surface = useRef();
+  const [language, report] = use("Verificando áudio…");
+  useEffect(
+    () =>
+      prepareMovie(ref.current, endpoint, movie.id, report, () => {
+        load(true);
+        fail("");
+      }),
+    [],
+  );
   useEffect(() => {
     const v = ref.current,
       canvas = surface.current;
@@ -191,7 +201,6 @@ export default function Player({
         ref={ref}
         playsInline
         autoPlay={!room}
-        src={endpoint + "/api/play/" + movie.id}
         onClick={toggle}
         onDoubleClick={full}
         onLoadedMetadata={(e) => {
@@ -268,7 +277,7 @@ export default function Player({
         )
       )}
       <div className="bar">
-        {message && <small>{message}</small>}
+        <small>{message || language}</small>
         <input
           aria-label="Posição"
           type="range"

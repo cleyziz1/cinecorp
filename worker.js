@@ -1,6 +1,7 @@
 import { liveRoom } from "./live-room.js";
 import { DurableObject } from "cloudflare:workers";
-import streams from "./streams.json";
+import { createCatalog, serveCatalog } from "./catalog-runtime.mjs";
+const catalog = createCatalog();
 const bytes = (s) => new TextEncoder().encode(s);
 const hex = (b) =>
   Array.from(new Uint8Array(b), (n) => n.toString(16).padStart(2, "0")).join(
@@ -15,7 +16,7 @@ const json = (body, status = 200, headers = {}) =>
   });
 const bad = (error, status = 400) => json({ error }, status);
 import { validAvatar, updateProfile, allowedOrigin } from "./src/settings.js";
-const movie = (id) => typeof id === "string" && Object.hasOwn(streams, id);
+
 async function derive(password, salt) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -105,7 +106,8 @@ export class Account extends DurableObject {
       if (!profile) return bad("Confira o apelido e as preferências.");
       db.put("profile", profile);
     } else {
-      if (!movie(key)) return bad("Filme inválido.");
+      if (!(await catalog.lookup(this.env.MEDIA || globalThis, key)))
+        return bad("Filme inválido.");
       const lib = db.get("library") || {};
       const entry = lib[key] || {
         movie: key,
@@ -206,29 +208,22 @@ export default {
       return bad("Origem inválida.", 403);
     const [, api, op, key, room] = pathname.split("/");
     if (api !== "api") return bad("Não encontrado", 404);
-    if (op === "play" && movie(key) && r.method === "GET") {
-      const range = r.headers.get("range");
-      if (range && !/^bytes=\d*-\d*$/.test(range))
-        return bad("Intervalo inválido", 416);
-      const source = env.MEDIA || globalThis;
-      const media = await source.fetch(
-        "https://cine-pomp.cz-santosf.workers.dev" + streams[key],
-        { headers: range ? { range } : {} },
+    if ((op === "play" || op === "catalog") && r.method === "GET") {
+      const response = await serveCatalog(
+        catalog,
+        env.MEDIA || globalThis,
+        pathname,
+        r.headers.get("range"),
+        r.signal,
       );
-      if (
-        !media.ok ||
-        !/video|octet-stream/.test(media.headers.get("content-type"))
-      )
-        return bad("Mídia indisponível", media.status === 416 ? 416 : 502);
-      const out = new Headers({ "Cache-Control": "private, no-store" });
-      for (const h of [
-        "content-length",
-        "content-range",
-        "content-type",
-        "accept-ranges",
-      ])
-        if (media.headers.has(h)) out.set(h, media.headers.get(h));
-      return new Response(media.body, { status: media.status, headers: out });
+      if (r.headers.has("Origin")) {
+        response.headers.set(
+          "Access-Control-Allow-Origin",
+          r.headers.get("Origin"),
+        );
+        response.headers.set("Vary", "Origin");
+      }
+      return response;
     }
     if (
       pathname === "/api/live-room" &&
@@ -239,7 +234,7 @@ export default {
       return ctx.exports.Room.getByName("public-live-v1").fetch(r);
     if (
       op === "room" &&
-      movie(key) &&
+      (await catalog.lookup(env.MEDIA || globalThis, key)) &&
       /^[a-f0-9-]{36}$/.test(room) &&
       r.headers.get("Upgrade") === "websocket" &&
       allowedOrigin(origin, r.headers.get("Origin"))

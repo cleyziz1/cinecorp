@@ -45,3 +45,11 @@ A publicação é manual pelo CLI cf com `npx cf deploy --prebuilt`, após verif
 A integração Git da Vercel publica a interface em https://cinecorpomp.vercel.app a partir da main. As cinco rotas de conta passam pelo proxy da Vercel, com sessões separadas por domínio. Os dois sites usam a mesma base de contas. Vídeo e WebSocket vão direto para https://cinecorp.cz-santosf.workers.dev. Apenas a origem exata de produção da Vercel foi adicionada à lista de origens confiáveis. Não use URLs de preview para testar login de produção.
 
 Em Perfil, escolha um dos nove avatares e edite o apelido. Em Configurações, selecione volume inicial, velocidade e resolução máxima de exibição. Cada arquivo tem uma única versão. O navegador pode reduzir a resolução de exibição, sem diminuir o tráfego. As salas sempre usam velocidade 1× para sincronizar os espectadores.
+
+## Lives em duas abas
+
+Em **Lives**, cole um link de transmissão do YouTube com reprodução incorporada e retrocesso disponíveis. Use **Abrir segunda aba** no mesmo navegador, perfil e domínio. As abas começam sem som para evitar eco. Ative o áudio em uma delas. A aba principal controla pausa e retomada. Ao fechá-la, a próxima assume.
+
+A coordenação é local por vídeo via Web Locks e BroadcastChannel, sem criar sala no servidor. A segunda aba confirma o desvio antes de reposicionar o player e aumenta o intervalo entre tentativas quando o vídeo não permite alcançar a posição. Anúncios, páginas suspensas e lives sem DVR podem impedir o alinhamento. Não sincroniza navegadores ou dispositivos distintos.
+
+Após o build, rode `node live-smoke.mjs` para testar no Chrome com duas abas e API do YouTube simulada.

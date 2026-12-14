@@ -115,3 +115,42 @@ test("somente o domínio de produção usa a ponte Vercel", () => {
   assert.ok(!allowedOrigin(edge, frontend + ".example.org"));
   assert.ok(!allowedOrigin(edge, "https://preview.vercel.app"));
 });
+
+import { videoId, followClock } from "./src/live.js";
+test("Lives aceita somente IDs do YouTube em origens conhecidas", () => {
+  const id = "M7lc1UVf-VE";
+  for (const url of [
+    "https://youtu.be/" + id,
+    "https://www.youtube.com/live/" + id + "?si=abc",
+    "https://youtube.com/watch?v=" + id,
+  ])
+    assert.equal(videoId(url), id);
+  for (const url of [
+    "https://youtube.com.evil.test/live/" + id,
+    "https://youtu.be/abc",
+    "javascript:alert(1)",
+    "https://youtu.be/",
+  ])
+    assert.equal(videoId(url), null);
+});
+test("Lives filtra oscilações e mensagens antigas, compensa latência e evita saltos repetidos", () => {
+  const seeks = [];
+  const p = {
+    getPlayerState: () => 1,
+    getCurrentTime: () => 20,
+    seekTo: (t) => seeks.push(t),
+  };
+  const tick = followClock();
+  const send = (time, now, lag = 0) =>
+    tick(p, { time, at: now - lag, playing: true }, now);
+  send(14, 1000);
+  send(20, 2000);
+  send(26, 3000);
+  send(26, 4000, 3500);
+  assert.deepEqual(seeks, []);
+  send(26, 5000);
+  send(26, 6000, 200);
+  send(26, 7000);
+  send(26, 8000);
+  assert.deepEqual(seeks, [26.2]);
+});

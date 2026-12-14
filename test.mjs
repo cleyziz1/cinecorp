@@ -207,3 +207,64 @@ test("Recusa páginas não suportadas e canais inválidos também no fragmento",
   ])
     assert.equal(liveSource(key), null);
 });
+
+import { liveRoom } from "./live-room.js";
+test("Sala pública: controle exclusivo, entrada explícita, limite e fim da transmissão", () => {
+  const sockets = Array.from({ length: 13 }, () => ({
+    readyState: 1,
+    data: { role: "lobby" },
+    inbox: [],
+    send(raw) {
+      this.inbox.push(JSON.parse(raw));
+    },
+  }));
+  const [host, guest, visitor] = sockets;
+  const room = () =>
+    liveRoom(
+      sockets,
+      (p) => p.data,
+      (p, data) => (p.data = data),
+    );
+  const send = (p, m) => room().message(p, JSON.stringify(m));
+  const key = "M7lc1UVf-VE",
+    queue = ["kick/gaules"];
+  for (const bad of [
+    [key],
+    ["kick/x?url=foo"],
+    ["twitch/abc", "twitch/abc"],
+    Array.from({ length: 21 }, (_, i) => "kick/x" + i),
+  ]) {
+    send(host, { type: "open", key, queue: bad });
+    assert.equal(host.data.role, "lobby");
+  }
+  send(host, { type: "open", key, queue });
+  assert.equal(visitor.inbox.at(-1).key, key);
+  assert.equal(visitor.inbox.at(-1).queue, undefined);
+  send(guest, { type: "open", key, queue: [] });
+  send(guest, { type: "join", key: "kick/gaules" });
+  assert.equal(guest.data.role, "lobby");
+  send(guest, { type: "join", key });
+  assert.deepEqual(guest.inbox.at(-1).queue, queue);
+  send(guest, { type: "update", key: "kick/gaules", queue: [] });
+  assert.equal(host.data.key, key);
+  const clock = { type: "clock", key, time: 325, playing: true };
+  send(guest, clock);
+  send(host, { ...clock, time: -10 });
+  send(host, { ...clock, key: "kick/gaules" });
+  assert.equal(
+    guest.inbox.some((m) => m.type === "clock"),
+    false,
+  );
+  send(host, clock);
+  assert.deepEqual(guest.inbox.at(-1), clock);
+  assert.equal(
+    visitor.inbox.some((m) => m.type === "clock"),
+    false,
+  );
+  for (const p of sockets.slice(2)) send(p, { type: "join", key });
+  assert.equal(sockets.at(-1).data.role, "lobby");
+  assert.equal(sockets.at(-1).inbox.at(-1).type, "error");
+  send(host, { type: "leave" });
+  assert.ok(sockets.every((p) => p.data.role === "lobby"));
+  assert.equal(visitor.inbox.at(-1).key, "");
+});

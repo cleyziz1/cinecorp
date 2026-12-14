@@ -1197,3 +1197,188 @@ center .primary {
   max-width: min(700px, 100%);
   line-height: 1.6;
 }
+.stageGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 28%);
+  gap: 22px;
+  align-items: start;
+}
+.stageMedia {
+  min-width: 0;
+}
+.liveQueue,
+.roomBanner {
+  background: linear-gradient(135deg, #201c1c, #141416 65%);
+  border: 1px solid #ffffff1f;
+  border-radius: 16px;
+  padding: 18px;
+}
+.liveQueue {
+  min-width: 0;
+}
+.queueHead,
+.liveQueue form,
+.roomBanner,
+.queueHead h2,
+.roomOptions b,
+.roomBanner b,
+.liveQueue li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.queueHead,
+.roomBanner {
+  justify-content: space-between;
+}
+.queueHead h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.queueHead h2 svg,
+.roomBanner b,
+.roomOptions b,
+.playRow svg {
+  color: var(--accent);
+}
+.queueHead small {
+  color: #bbb;
+  font-size: 13px;
+}
+.queueHead button,
+.roomBanner b,
+.roomOptions b {
+  font-size: 13px;
+}
+.liveQueue form {
+  margin: 16px 0 0;
+}
+.liveQueue input {
+  min-width: 0;
+  font-size: 15px;
+  height: 44px;
+}
+.liveQueue form .primary {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.liveQueue ol {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  max-height: min(46vh, 430px);
+  overflow: auto;
+}
+.liveQueue li {
+  gap: 0;
+  min-height: 61px;
+  border-bottom: 1px solid #ffffff12;
+}
+.liveQueue li button {
+  height: 44px;
+  width: 34px;
+  flex-shrink: 0;
+}
+.liveQueue li .playRow {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+.queueTitle,
+.queueTitle small,
+.queueTitle strong {
+  display: block;
+  min-width: 0;
+}
+.queueTitle small {
+  font-size: 11px;
+  color: #aaa;
+  font-weight: 600;
+}
+.queueTitle strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  margin-top: 2px;
+}
+.roomOptions {
+  border-top: 1px solid #ffffff1f;
+  padding-top: 14px;
+  margin-top: 16px;
+}
+.liveQueue p {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 8px 0 12px;
+}
+.liveQueue p[role="alert"] {
+  color: #ff987e;
+}
+.roomOptions button {
+  width: 100%;
+  padding: 0 8px;
+  height: 44px;
+  font-size: 14px;
+}
+.roomBanner {
+  width: min(100%, 700px);
+  gap: 12px;
+  border-color: #ff582d66;
+  margin: 8px 0;
+}
+.roomBanner > div {
+  min-width: 0;
+}
+.roomBanner b {
+  margin-bottom: 6px;
+}
+.roomBanner button {
+  flex-shrink: 0;
+}
+@media (max-width: 950px) {
+  .stageGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .liveQueue,
+  .roomBanner {
+    padding: 14px;
+  }
+  .liveQueue li button {
+    width: 36px;
+  }
+  .liveQueue input {
+    font-size: 16px;
+  }
+  .roomBanner button {
+    padding: 0 15px;
+  }
+  .liveStage:has(.twitchScreen) > .stageGrid {
+    margin-inline: 0;
+  }
+  .liveStage:has(.twitchScreen)
+    :is(.stageMedia > p, .stageMedia > a, .liveQueue) {
+    margin-inline: var(--pad);
+  }
+}
+
+.roomBanner img {
+  width: clamp(92px, 12vw, 152px);
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.roomBanner > div {
+  flex: 1;
+}
+@media (max-width: 600px) {
+  .roomBanner img {
+    display: none;
+  }
+}

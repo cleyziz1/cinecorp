@@ -1,3 +1,4 @@
+import { liveRoom } from "./live-room.js";
 import { validAvatar as valid, updateProfile } from "./src/settings.js";
 import Fastify from "fastify";
 import cookies from "@fastify/cookie";
@@ -194,6 +195,25 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     ])
       if (response.headers.has(h)) res.header(h, response.headers.get(h));
     return res.code(response.status).send(response.body);
+  });
+  const livePeers = new Map();
+  const publicRoom = () =>
+    liveRoom(
+      livePeers.keys(),
+      (p) => livePeers.get(p),
+      (p, data) => livePeers.set(p, data),
+    );
+  app.get("/api/live-room", { websocket: true }, (ws, req) => {
+    if (!req.headers.origin || livePeers.size >= 64) return ws.close(1008);
+    livePeers.set(ws, { role: "lobby" });
+    publicRoom().announce();
+    ws.on("message", (data, binary) =>
+      publicRoom().message(ws, binary ? null : data.toString()),
+    );
+    ws.on("close", () => {
+      livePeers.delete(ws);
+      publicRoom().announce();
+    });
   });
   const rooms = new Map();
   app.get("/api/room/:movie/:key", { websocket: true }, (ws, req) => {

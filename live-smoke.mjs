@@ -4,17 +4,19 @@ import assert from "node:assert/strict";
 const app = await createApp(":memory:");
 const base = process.argv.includes("--production")
   ? "https://cinecorpomp.vercel.app"
-  : await app.listen({ host: "127.0.0.1", port: 0 });
+  : process.argv.includes("--edge")
+    ? "http://127.0.0.1:5197"
+    : await app.listen({ host: "127.0.0.1", port: 0 });
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   const context = await browser.newContext();
-  await context.route("https://www.youtube.com/iframe_api", (route) =>
+  const mockYoutube = (route) =>
     route.fulfill({
       contentType: "text/javascript",
       body: `
  window.YT={Player:class {
  constructor(node,options){
- this.time=100;this.started=Date.now();this.state=-1;this.seeks=0;this.events=options.events;window.liveTest=this;
+ this.id=options.videoId;this.time=100;this.started=Date.now();this.state=-1;this.seeks=0;this.events=options.events;window.liveTest=this;
  setTimeout(()=>this.events.onReady(),10)
  }
  mute(){} destroy(){}
@@ -26,8 +28,8 @@ try {
  }};
  window.onYouTubeIframeAPIReady();
  `,
-    }),
-  );
+    });
+  await context.route("https://www.youtube.com/iframe_api", mockYoutube);
   const page = await context.newPage();
   context.setDefaultTimeout(9000);
   await page.goto(base);
@@ -82,11 +84,11 @@ try {
   const opened = context.waitForEvent("page");
   await page.getByText("Abrir segunda aba").click();
   const other = await opened;
-  await other.getByText("Em sincronia").waitFor();
+  await other.getByText("Em sincronia", { exact: true }).waitFor();
   const initial = await other.evaluate(() => window.liveTest.seeks);
   await other.evaluate(() => (window.liveTest.time -= 6));
   await other.waitForFunction((n) => window.liveTest.seeks === n + 1, initial);
-  await other.getByText("Em sincronia").waitFor();
+  await other.getByText("Em sincronia", { exact: true }).waitFor();
   await page.waitForTimeout(6500);
   assert.equal(await other.evaluate(() => window.liveTest.seeks), initial + 1);
   assert.equal(await page.evaluate(() => window.liveTest.seeks), 0);
@@ -96,6 +98,71 @@ try {
   await other.waitForFunction(() => window.liveTest.state === 1);
   await page.close();
   await other.getByText("Aba principal", { exact: true }).waitFor();
+  if (!process.argv.includes("--production")) {
+    await other.setViewportSize({ width: 1280, height: 820 });
+    const viewer = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    viewer.setDefaultTimeout(9000);
+    await viewer.route("https://www.youtube.com/iframe_api", mockYoutube);
+    await viewer.goto(base + "/#live/");
+    await viewer.getByText("Lives e vídeos").waitFor();
+    assert.equal(await viewer.locator(".roomBanner").count(), 0);
+    const add = async (url) => {
+      await other.getByLabel("Link para adicionar à fila").fill(url);
+      await other.getByLabel("Adicionar à fila", { exact: true }).click();
+    };
+    await other.evaluate(() => {
+      window.first = window.liveTest;
+      window.first.time += 45;
+    });
+    await add("https://kick.com/gaules");
+    await add("https://youtu.be/aqz-KE-bpKQ");
+    await add("https://www.twitch.tv/gaules");
+    await other.getByLabel("Subir item 2").click();
+    await other.getByLabel("Descer item 2").click();
+    await add("https://kick.com/gaules");
+    await other.getByText("Este item já está na fila.").waitFor();
+    assert.equal(await other.locator(".liveQueue li").count(), 3);
+    assert.ok(await other.evaluate(() => window.first === window.liveTest));
+    await other.getByText("Abrir sala pública").click();
+    await viewer.locator(".roomBanner").waitFor();
+    await viewer.screenshot({ path: "lobby.jpg" });
+    await viewer.locator(".roomBanner button").click();
+    await viewer.getByText("Em sincronia", { exact: true }).waitFor();
+    const times = await Promise.all(
+      [viewer, other].map((p) =>
+        p.evaluate(() => window.liveTest.getCurrentTime()),
+      ),
+    );
+    assert.ok(Math.abs(times[0] - times[1]) < 1, JSON.stringify(times));
+    assert.equal(await viewer.locator(".liveQueue input").count(), 0);
+    await other.getByLabel("Link para adicionar à fila").fill("");
+    await other.screenshot({ path: "queue.jpg" });
+    await other.getByLabel("Remover item 3").click();
+    await viewer.waitForFunction(
+      () => document.querySelectorAll(".liveQueue li").length === 2,
+    );
+    await other.evaluate(() => window.liveTest.pauseVideo());
+    await viewer.waitForFunction(() => window.liveTest.state === 2);
+    await other.evaluate(() =>
+      window.liveTest.events.onStateChange({ data: 0 }),
+    );
+    for (const p of [other, viewer])
+      await p.waitForFunction(() => window.liveTest.id === "aqz-KE-bpKQ");
+    await other.getByText("Próximo", { exact: true }).click();
+
+    await viewer.getByText(/Gire o celular/).waitFor();
+    assert.equal(await viewer.locator(".liveQueue li").count(), 0);
+    await other.close();
+    await viewer.getByText("Lives e vídeos").waitFor();
+    assert.equal(await viewer.locator(".roomBanner").count(), 0);
+    await viewer.close();
+    console.log(
+      "Fila, entrada sem convite, posição, pausa, avanço e encerramento OK",
+      times,
+    );
+  }
   console.log(
     "OK",
     base,

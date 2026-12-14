@@ -55,3 +55,11 @@ A sincronia automática vale para vídeos do YouTube com incorporação permitid
 A coordenação é local por vídeo via Web Locks e BroadcastChannel, sem criar sala no servidor. A segunda aba confirma o desvio antes de reposicionar o player e aumenta o intervalo entre tentativas quando o vídeo não permite alcançar a posição. Anúncios, páginas suspensas e lives sem DVR podem impedir o alinhamento. Não sincroniza navegadores ou dispositivos distintos.
 
 Após o build, rode `node live-smoke.mjs` para testar no Chrome com duas abas e players simulados.
+
+### Fila e sala pública
+
+Ao assistir, cole um link na fila e use **+**. As setas mudam a ordem, o ícone de lixeira remove e o nome toca o item escolhido. A fila comporta 20 próximos itens diferentes e dura durante a reprodução. O YouTube avança ao terminar. Na Twitch e no Kick, use **Próximo**. A fila não altera o vídeo atual até você pedir a troca ou ele terminar.
+
+Por padrão a reprodução é privada. Quem escolher **Abrir sala pública** compartilha o conteúdo atual e a fila com quem entrar. Há uma sala pública de até 12 participantes, incluindo o anfitrião. Qualquer visitante em **Lives** vê o título ou canal e pode clicar em **Entrar**, sem conta ou convite. O anfitrião controla a ordem e as trocas. No YouTube, quem entra acompanha o tempo e a pausa. Nos outros players, cada pessoa recebe o mesmo canal ou vídeo, com controles e atrasos independentes. O anfitrião pode encerrar e continuar em particular. Ao sair da página ou perder a conexão, a sala fecha. Salas de filmes continuam separadas.
+
+O WebSocket em `/api/live-room` usa o mesmo protocolo no Fastify e no Worker. A lista pública anuncia apenas identificador e contagem. O socket que abriu a sala é o único autorizado a publicar posição e fila. A sessão fica nos anexos das conexões do objeto Room dedicado, sem alterar o banco de contas. Para testar com dois perfis no emulador, use `node live-smoke.mjs --edge` com Vite na porta 5197. O modo `--production` não cria sala pública.

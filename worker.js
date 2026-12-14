@@ -181,7 +181,8 @@ export default {
       const range = r.headers.get("range");
       if (range && !/^bytes=\d*-\d*$/.test(range))
         return bad("Intervalo inválido", 416);
-      const media = await fetch(
+      const source = env.MEDIA || globalThis;
+      const media = await source.fetch(
         "https://cine-pomp.cz-santosf.workers.dev" + streams[key],
         { headers: range ? { range } : {} },
       );

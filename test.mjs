@@ -24,7 +24,7 @@ test("origem e avatar inválidos", async () => {
     403,
   );
   assert.equal(
-    (await post("register", { ...creds, avatar: 7 })).statusCode,
+    (await post("register", { ...creds, avatar: 9 })).statusCode,
     400,
   );
 });
@@ -38,6 +38,29 @@ test("cadastro, login e senha incorreta", async () => {
     401,
   );
   cookie = (await post("login", creds)).headers["set-cookie"].split(";")[0];
+});
+test("apelido, nove avatares e preferências por conta", async () => {
+  const preferences = { quality: 720, volume: 37, speed: 1.25 };
+  for (let avatar = 0; avatar < 9; avatar++)
+    assert.equal(
+      (await post("save", { avatar, name: "  Sol ", preferences }, cookie))
+        .statusCode,
+      200,
+    );
+  for (const change of [
+    { name: " " },
+    { avatar: 9 },
+    { preferences: { ...preferences, volume: 110 } },
+    { preferences: { ...preferences, quality: 900 } },
+  ])
+    assert.equal(
+      (await post("save", { avatar: 8, ...change }, cookie)).statusCode,
+      400,
+    );
+  const { user } = (await post("login", creds)).json();
+  assert.equal(user.name, "Sol");
+  assert.equal(user.avatar, 8);
+  assert.deepEqual(user.preferences, preferences);
 });
 test("lista, posição, avatar e isolamento", async () => {
   assert.equal((await post("save", { movie, saved: true })).statusCode, 401);
@@ -84,3 +107,11 @@ test("mídia desconhecida e range inválido", async () => {
   );
 });
 test.after(() => app.close());
+import { edge, frontend, allowedOrigin, mediaOrigin } from "./src/settings.js";
+test("somente o domínio de produção usa a ponte Vercel", () => {
+  assert.equal(mediaOrigin(frontend), edge);
+  assert.equal(mediaOrigin("http://localhost:4173"), "http://localhost:4173");
+  assert.ok(allowedOrigin(edge, frontend));
+  assert.ok(!allowedOrigin(edge, frontend + ".example.org"));
+  assert.ok(!allowedOrigin(edge, "https://preview.vercel.app"));
+});

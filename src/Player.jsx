@@ -12,11 +12,20 @@ import {
   Copy,
   LoaderCircle,
 } from "lucide-react";
+import { mediaOrigin, speeds } from "./settings";
+const endpoint = mediaOrigin(location.origin);
 const clock = (t) =>
   new Date((Number.isFinite(t) ? t : 0) * 1000)
     .toISOString()
     .slice(t >= 3600 ? 11 : 14, 19);
-export default function Player({ movie, room, start, onSave, close }) {
+export default function Player({
+  preferences,
+  movie,
+  room,
+  start,
+  onSave,
+  close,
+}) {
   const ref = useRef(),
     sock = useRef(),
     host = useRef(!room),
@@ -24,12 +33,43 @@ export default function Player({ movie, room, start, onSave, close }) {
   const [playing, play] = use(false),
     [time, set] = use(0),
     [duration, total] = use(0),
-    [volume, level] = use(1),
+    [volume, level] = use(preferences.volume / 100),
     [loading, load] = use(true),
     [error, fail] = use(""),
     [count, people] = use(0),
     [controls, display] = use(true),
     [message, notice] = use("");
+  const surface = useRef();
+  useEffect(() => {
+    const v = ref.current,
+      canvas = surface.current;
+    v.volume = preferences.volume / 100;
+    v.defaultPlaybackRate = v.playbackRate = room ? 1 : preferences.speed;
+    if (!canvas) return;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) return;
+    let frame;
+    function draw() {
+      if (v.readyState >= 2 && v.videoHeight > preferences.quality) {
+        const h = preferences.quality,
+          w = Math.round((h * v.videoWidth) / v.videoHeight);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        context.drawImage(v, 0, 0, w, h);
+        canvas.hidden = false;
+      } else canvas.hidden = true;
+      frame = v.requestVideoFrameCallback
+        ? v.requestVideoFrameCallback(draw)
+        : requestAnimationFrame(draw);
+    }
+    draw();
+    return () =>
+      v.cancelVideoFrameCallback
+        ? v.cancelVideoFrameCallback(frame)
+        : cancelAnimationFrame(frame);
+  }, []);
   function reveal() {
     display(true);
     clearTimeout(timer.current);
@@ -73,12 +113,7 @@ export default function Player({ movie, room, start, onSave, close }) {
     let interval;
     if (room) {
       const ws = (sock.current = new WebSocket(
-        (location.protocol === "https:" ? "wss://" : "ws://") +
-          location.host +
-          "/api/room/" +
-          movie.id +
-          "/" +
-          room,
+        endpoint.replace(/^http/, "ws") + "/api/room/" + movie.id + "/" + room,
       ));
       ws.onmessage = (e) => {
         const data = JSON.parse(e.data);
@@ -156,7 +191,7 @@ export default function Player({ movie, room, start, onSave, close }) {
         ref={ref}
         playsInline
         autoPlay={!room}
-        src={"/api/play/" + movie.id}
+        src={endpoint + "/api/play/" + movie.id}
         onClick={toggle}
         onDoubleClick={full}
         onLoadedMetadata={(e) => {
@@ -187,6 +222,9 @@ export default function Player({ movie, room, start, onSave, close }) {
           );
         }}
       />
+      {preferences.quality > 0 && (
+        <canvas ref={surface} className="resolution" hidden aria-hidden />
+      )}
       <div className="top">
         <button aria-label="Voltar" onClick={close}>
           <ArrowLeft />
@@ -285,9 +323,9 @@ export default function Player({ movie, room, start, onSave, close }) {
             aria-label="Velocidade"
             disabled={!!room}
             onChange={(e) => (ref.current.playbackRate = +e.target.value)}
-            defaultValue={1}
+            defaultValue={room ? 1 : preferences.speed}
           >
-            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((n) => (
+            {speeds.map((n) => (
               <option value={n} key={n}>
                 {n}×
               </option>

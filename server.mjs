@@ -1,3 +1,4 @@
+import { validAvatar as valid, updateProfile } from "./src/settings.js";
 import Fastify from "fastify";
 import cookies from "@fastify/cookie";
 import rate from "@fastify/rate-limit";
@@ -26,6 +27,7 @@ export async function createApp(path = "cine.sqlite") {
   const app = Fastify({ bodyLimit: 8192 });
   const db = new DatabaseSync(path);
   db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name TEXT,salt TEXT,password BLOB,avatar INTEGER);
+CREATE TABLE IF NOT EXISTS preferences(uid INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
 CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 0,position REAL DEFAULT 0,duration REAL DEFAULT 0,stamp INTEGER DEFAULT 0,PRIMARY KEY(uid,movie))`);
   app.addHook("onClose", async () => db.close());
@@ -55,13 +57,17 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     u
       ? {
           ...u,
+          preferences: JSON.parse(
+            sql("SELECT data FROM preferences WHERE uid=?").get(u.id)?.data ||
+              "null",
+          ),
           library: sql(
             "SELECT movie,saved,position,duration FROM library WHERE uid=? ORDER BY stamp DESC",
           ).all(u.id),
         }
       : null;
   app.get("/api/me", async (r) => ({ user: account(r.user) }));
-  const valid = (n) => Number.isInteger(n) && n >= 0 && n < 4;
+
   const bad = (res, error, code = 400) => res.code(code).send({ error });
   for (const route of ["register", "login"])
     app.post(
@@ -129,9 +135,18 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     if (!r.user) return bad(res, "Entre para continuar.", 401);
     const { movie, saved, position, duration, avatar } = r.body || {};
     const uid = r.user.id;
-    if (valid(avatar)) {
-      sql("UPDATE users SET avatar=? WHERE id=?").run(avatar, uid);
-      r.user.avatar = avatar;
+    if (avatar !== undefined) {
+      const profile = updateProfile(account(r.user), r.body);
+      if (!profile) return bad(res, "Confira o apelido e as preferências.");
+      sql("UPDATE users SET avatar=?,name=? WHERE id=?").run(
+        avatar,
+        profile.name,
+        uid,
+      );
+      sql(
+        "INSERT INTO preferences VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET data=excluded.data",
+      ).run(uid, JSON.stringify(profile.preferences));
+      Object.assign(r.user, profile);
     } else {
       if (typeof movie !== "string" || !Object.hasOwn(streams, movie))
         return bad(res, "Filme inválido.");

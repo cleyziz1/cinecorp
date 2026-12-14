@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Radio, PanelsTopLeft, ArrowLeft, Play } from "lucide-react";
-import { followClock, videoId } from "./live";
+import { followClock, liveKey, liveSource, playerUrl } from "./live";
 
 let api;
 function youtube() {
@@ -24,6 +24,75 @@ function youtube() {
       document.head.append(script);
     });
   return api;
+}
+
+function Stage({ back, status, error, children }) {
+  return (
+    <main className="liveStage">
+      <div className="liveTools">
+        <button onClick={back}>
+          <ArrowLeft size={18} /> Lives
+        </button>
+        <span role="status">
+          <Radio size={17} />
+          {error ? "Vídeo indisponível" : status}
+        </span>
+        <button
+          className="secondary"
+          disabled={Boolean(error)}
+          onClick={() => window.open(location.href, "_blank", "noopener")}
+        >
+          <PanelsTopLeft size={18} /> Abrir segunda aba
+        </button>
+      </div>
+      {error ? <p role="alert">{error}</p> : children}
+    </main>
+  );
+}
+
+function Channel({ source, back }) {
+  const { provider, channel, video } = source;
+  const twitch = provider === "Twitch";
+  const original = twitch
+    ? "https://www.twitch.tv/" + (video ? "videos/" + video : channel)
+    : "https://kick.com/" + channel;
+  const [narrow, resize] = useState(() => window.innerWidth < 400);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 399px)");
+    const update = () => resize(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const title = provider + " · " + (channel || "Vídeo " + video);
+  return (
+    <Stage back={back} status={title}>
+      {twitch && narrow ? (
+        <p>Gire o celular para assistir aqui ou abra o vídeo na Twitch.</p>
+      ) : (
+        <div className={twitch ? "liveScreen twitchScreen" : "liveScreen"}>
+          <iframe
+            title={title}
+            src={playerUrl(source, location.hostname)}
+            allow="autoplay; fullscreen; picture-in-picture"
+            allowFullScreen
+          />
+        </div>
+      )}
+      <p>
+        Cada aba tem controles próprios. A sincronia automática está disponível
+        no YouTube.
+      </p>
+      <a
+        className="providerLink"
+        href={original}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Abrir {twitch ? "na Twitch" : "no Kick"} ↗
+      </a>
+    </Stage>
+  );
 }
 
 function Stream({ id, back }) {
@@ -121,7 +190,7 @@ function Stream({ id, back }) {
             onStateChange: publish,
             onError: () =>
               fail(
-                "A live está indisponível ou não permite reprodução aqui. Tente outro link.",
+                "O vídeo está indisponível ou não permite reprodução aqui. Tente outro link.",
               ),
           },
         });
@@ -139,49 +208,31 @@ function Stream({ id, back }) {
     };
   }, [id, error]);
   return (
-    <main className="liveStage">
-      <div className="liveTools">
-        <button onClick={back}>
-          <ArrowLeft size={18} /> Lives
-        </button>
-        <span role="status">
-          <Radio size={17} />
-          {error ? "Live indisponível" : status}
-        </span>
-        <button
-          className="secondary"
-          disabled={Boolean(error)}
-          onClick={() => window.open(location.href, "_blank", "noopener")}
-        >
-          <PanelsTopLeft size={18} /> Abrir segunda aba
-        </button>
-      </div>
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : (
-        <div className="liveScreen" ref={mount} />
-      )}
-      {!error && (
-        <p>
-          Controle a reprodução na aba principal. Ative o som em apenas uma aba
-          para evitar eco.
-        </p>
-      )}
-    </main>
+    <Stage back={back} status={status} error={error}>
+      <div className="liveScreen" ref={mount} />
+      <p>
+        Controle a reprodução na aba principal. Ative o som em apenas uma aba
+        para evitar eco.
+      </p>
+    </Stage>
   );
 }
 
 export default function Lives() {
-  const [id, select] = useState(
-    () => location.hash.match(/^#live\/([\w-]{11})$/)?.[1],
-  );
+  const [key, select] = useState(() => location.hash.slice("#live/".length));
+  const source = liveSource(key);
   const [error, fail] = useState("");
   function change(next) {
     history.replaceState(null, "", next ? "#live/" + next : "/");
-    select(next);
+    select(next || "");
     fail("");
   }
-  if (id) return <Stream id={id} back={() => change(null)} />;
+  if (source)
+    return source.provider === "YouTube" ? (
+      <Stream id={source.id} back={() => change(null)} />
+    ) : (
+      <Channel source={source} back={() => change(null)} />
+    );
   return (
     <main className="liveLanding">
       <div className="liveArt" aria-hidden="true">
@@ -191,41 +242,41 @@ export default function Lives() {
         </div>
       </div>
       <div className="eyebrow">
-        <span>///</span> TRANSMISSÃO AO VIVO
+        <span>///</span> YOUTUBE · TWITCH · KICK
       </div>
       <h1>
-        Lives em <em>sincronia</em>
+        Lives e <em>vídeos</em>
       </h1>
       <p>
-        Cole o link de uma live do YouTube. Depois, abra a segunda aba neste
-        navegador para acompanhar a mesma transmissão.
+        Cole o link de uma live do YouTube, Twitch ou Kick. Você também pode
+        assistir a vídeos gravados do YouTube e da Twitch.
       </p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const next = videoId(e.currentTarget.link.value);
+          const next = liveKey(e.currentTarget.link.value);
           if (next) change(next);
           else
             fail(
-              "Use um link do YouTube com o código do vídeo, como youtube.com/live/…",
+              "Use um link HTTPS de vídeo do YouTube, de canal ou vídeo da Twitch ou de canal do Kick.",
             );
         }}
       >
         <input
           name="link"
-          aria-label="Link da live do YouTube"
-          placeholder="https://www.youtube.com/live/…"
+          aria-label="Link da live ou do vídeo"
+          placeholder="Cole o link aqui"
           required
         />
         <button className="primary">
           <Play size={19} fill="currentColor" />
-          Abrir live
+          Assistir
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
       <small>
-        Para acompanhar o mesmo instante, escolha uma live que permita voltar no
-        vídeo.
+        No YouTube, abra uma segunda aba para assistir em sincronia. Lives
+        precisam permitir retrocesso.
       </small>
     </main>
   );

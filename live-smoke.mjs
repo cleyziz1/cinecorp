@@ -44,10 +44,40 @@ try {
     if ([1280, 390].includes(width))
       await page.screenshot({ path: "lives-" + width + ".jpg", quality: 88 });
   }
-  await page
-    .getByRole("textbox", { name: "Link da live do YouTube" })
-    .fill("https://youtube.com/live/M7lc1UVf-VE");
-  await page.getByText("Abrir live").click();
+  for (const domain of ["player.kick.com", "player.twitch.tv"]) {
+    await context.route("https://" + domain + "/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "player" }),
+    );
+  }
+  const field = page.getByRole("textbox", { name: "Link da live ou do vídeo" });
+  const watch = page.getByRole("button", { name: "Assistir", exact: true });
+  for (const [url, expected] of [
+    ["https://kick.com/cine-test", "player.kick.com"],
+    ["https://www.twitch.tv/gaules", "player.twitch.tv"],
+    ["https://twitch.tv/videos/123", "player.twitch.tv"],
+  ]) {
+    await field.fill(url);
+    await watch.click();
+    if (expected === "player.twitch.tv") {
+      await page.getByText(/Gire o celular/).waitFor();
+      await page.setViewportSize({ width: 768, height: 600 });
+    }
+    const frame = page.locator(".liveScreen iframe");
+    const src = await frame.getAttribute("src");
+    assert.equal(new URL(src).hostname, expected);
+    const popup = context.waitForEvent("page");
+    await page.getByText("Abrir segunda aba").click();
+    const copy = await popup;
+    assert.equal(
+      await copy.locator(".liveScreen iframe").getAttribute("src"),
+      src,
+    );
+    await copy.close();
+    await page.locator(".liveTools button").first().click();
+    await page.setViewportSize({ width: 390, height: 800 });
+  }
+  await field.fill("https://youtube.com/live/M7lc1UVf-VE");
+  await watch.click();
   await page.getByText("Aba principal", { exact: true }).waitFor();
   const opened = context.waitForEvent("page");
   await page.getByText("Abrir segunda aba").click();

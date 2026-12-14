@@ -1,3 +1,4 @@
+import { converted, upload } from "./drive.mjs";
 import { liveRoom } from "./live-room.js";
 import { DurableObject } from "cloudflare:workers";
 import { createCatalog, serveCatalog } from "./catalog-runtime.mjs";
@@ -208,6 +209,10 @@ export default {
       return bad("Origem inválida.", 403);
     const [, api, op, key, room] = pathname.split("/");
     if (api !== "api") return bad("Não encontrado", 404);
+    if (op === "avi" && r.method === "POST" && /^[a-f0-9]{12}$/.test(key))
+      return upload(r, env, catalog, key).catch(() =>
+        bad("Erro de conversão", 502),
+      );
     if ((op === "play" || op === "catalog") && r.method === "GET") {
       const response = await serveCatalog(
         catalog,
@@ -215,6 +220,7 @@ export default {
         pathname,
         r.headers.get("range"),
         r.signal,
+        (m, asset, range) => converted(env, m, asset, range),
       );
       if (r.headers.has("Origin")) {
         response.headers.set(

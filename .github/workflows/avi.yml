@@ -1,0 +1,30 @@
+name: Converter AVI
+on:
+  schedule:
+    - cron: "22 */2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: cinecorp-avi
+  cancel-in-progress: false
+jobs:
+  convert:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Converter filmes pendentes
+        run: |
+          if curl -fsS https://cinecorp.cz-santosf.workers.dev/api/catalog | jq -e 'any(.[]; .avi)' >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          node avi.mjs

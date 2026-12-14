@@ -114,7 +114,7 @@ function attachAudio(video, url, report) {
   return stop;
 }
 
-export function prepareMovie(video, endpoint, id, report, reset) {
+export function prepareMovie(video, endpoint, id, report, reset, pending) {
   const route = "/api/play/" + id,
     url = endpoint + route;
   let cancelled = false,
@@ -138,6 +138,18 @@ export function prepareMovie(video, endpoint, id, report, reset) {
       plan = { status: "unknown" };
     }
     if (cancelled) return;
+    pending(
+      plan.drivePending
+        ? "Aguardando conexão do CineCorp com o Drive."
+        : plan.converting
+          ? "Preparando a versão MP4. O filme será carregado automaticamente quando estiver pronto."
+          : "",
+    );
+    if (plan.converting) {
+      report("Conversão de AVI para MP4");
+      timer = setTimeout(check, 60000);
+      return;
+    }
     if (!detach)
       report(
         plan.videoPending

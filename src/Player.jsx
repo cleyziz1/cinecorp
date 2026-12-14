@@ -41,13 +41,21 @@ export default function Player({
     [controls, display] = use(true),
     [message, notice] = use("");
   const surface = useRef();
+  const [converting, pending] = use(false);
   const [language, report] = use("Verificando áudio…");
   useEffect(
     () =>
-      prepareMovie(ref.current, endpoint, movie.id, report, () => {
-        load(true);
-        fail("");
-      }),
+      prepareMovie(
+        ref.current,
+        endpoint,
+        movie.id,
+        report,
+        () => {
+          load(true);
+          fail("");
+        },
+        pending,
+      ),
     [],
   );
   useEffect(() => {
@@ -252,7 +260,9 @@ export default function Player({
           </button>
         )}
       </div>
-      {error ? (
+      {converting ? (
+        <center>{converting}</center>
+      ) : error ? (
         <center>
           {error}
           <button

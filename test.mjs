@@ -386,3 +386,53 @@ test("Áudio completo em português, HLS, ausência e prévia incompleta", async
   assert.equal((await plan()).audio, null);
   assert.equal((await plan()).status, "absent");
 });
+
+import { converted, upload } from "./drive.mjs";
+test("AVI usa a cópia exclusiva do CineCorp e restringe envios", async (t) => {
+  const fetch = async () =>
+    Response.json({
+      movies: [
+        {
+          ...newMovie,
+          fileName: "Teste.AVI",
+          title: "Teste (converted by happyscribe.com)",
+        },
+      ],
+    });
+  const [movie] = await createCatalog().list({ fetch });
+  assert.equal(movie.avi, true);
+  assert.equal(movie.title, "Teste");
+  assert.equal(
+    (await (await converted({}, movie, "plan")).json()).drivePending,
+    true,
+  );
+  const env = { CINECORP_DRIVE: JSON.stringify({ folder: "test" }) };
+  assert.equal(
+    (await upload(new Request("https://example.com"), env)).status,
+    403,
+  );
+  let count = 0;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    count++;
+    if (url.includes("oauth2"))
+      return Response.json({ access_token: "fixture" });
+    if (url.includes("files?"))
+      return Response.json({
+        files: [
+          { id: "copy", size: "4", appProperties: { bytes: "4", pt: "yes" } },
+        ],
+      });
+    assert.ok(url.endsWith("/copy?alt=media"));
+    assert.equal(options.headers.range, "bytes=0-1");
+    return new Response("mp", {
+      status: 206,
+      headers: { "content-range": "bytes 0-1/4" },
+    });
+  });
+  const plan = await (await converted(env, movie, "plan")).json();
+  assert.ok(plan.compat && !plan.converting);
+  const r = await converted(env, movie, "compat.mp4", "bytes=0-1");
+  assert.equal(r.status, 206);
+  assert.equal(await r.text(), "mp");
+  assert.equal(count, 4);
+});

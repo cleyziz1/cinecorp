@@ -65,3 +65,11 @@ Ao assistir, cole um link na fila e use **+**. As setas mudam a ordem, o ícone 
 Por padrão a reprodução é privada. Quem escolher **Abrir sala pública** compartilha o conteúdo atual e a fila com quem entrar. Há uma sala pública de até 12 participantes, incluindo o anfitrião. Qualquer visitante em **Lives** vê o título ou canal e pode clicar em **Entrar**, sem conta ou convite. O anfitrião controla a ordem e as trocas. No YouTube, quem entra acompanha o tempo e a pausa. Nos outros players, cada pessoa recebe o mesmo canal ou vídeo, com controles e atrasos independentes. O anfitrião pode encerrar e continuar em particular. Ao sair da página ou perder a conexão, a sala fecha. Salas de filmes continuam separadas.
 
 O WebSocket em `/api/live-room` usa o mesmo protocolo no Fastify e no Worker. A lista pública anuncia apenas identificador e contagem. O socket que abriu a sala é o único autorizado a publicar posição e fila. A sessão fica nos anexos das conexões do objeto Room dedicado, sem alterar o banco de contas. Para testar com dois perfis no emulador, use `node live-smoke.mjs --edge` com Vite na porta 5197. O modo `--production` não cria sala pública.
+
+## Prévias e AVI
+
+No desktop, deixar o mouse por 550 ms sobre a capa inicia uma prévia silenciosa de até 12 segundos. Sair da capa, trocar de aba ou abrir detalhes encerra a reprodução. Economia de dados e redução de movimento desativam a prévia.
+
+O workflow avi.yml verifica a fila a cada duas horas e admite execução manual na main. Para cada AVI novo, baixa a origem por intervalos, usa FFmpeg para criar um MP4 H.264/AAC e confere duração e codecs. Prefere áudio marcado como português e mantém a primeira faixa quando não há marcação. O original é somente lido. A cópia privada fica fora da pasta monitorada, identificada pelo filme e data de entrada. Falhas voltam à fila. Espaço no Drive, limites do runner e minutos do GitHub Actions se aplicam.
+
+O Worker cinecorp usa o segredo CINECORP_DRIVE com client_id, client_secret, refresh_token e folder de uma conexão própria com escopo drive.file. O robô autentica por OIDC e recebe uma sessão de envio só para a cópia. Sem conexão, o player sinaliza a pendência. Para reverter, desative o workflow e restaure o frontend e o Worker anteriores. Nenhum arquivo precisa ser apagado.

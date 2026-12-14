@@ -1,3 +1,4 @@
+import Preview from "./Preview";
 import React, {
   useState as use,
   useRef,
@@ -290,31 +291,15 @@ function App() {
   function card(m) {
     const s = status(m);
     return (
-      <button
-        key={m.id}
-        className="card"
-        onClick={() => open("info", m)}
-        aria-label={m.title}
-      >
-        <div>
-          {m.poster ? (
-            <img loading="lazy" src={m.poster} alt={m.title} />
-          ) : (
-            <span>Capa em processamento</span>
-          )}
-          {!!s.saved && <Bookmark className="flag" fill="currentColor" />}
-          <span className="hover">
-            <Play fill="white" />
-          </span>
-          {s.position > 3 && s.position < s.duration - 8 && (
-            <progress value={s.position} max={s.duration} />
-          )}
-        </div>
-        <b>{m.title}</b>
-        <small>
-          {m.year} · {m.genres[0] || "Filme"}
-        </small>
-      </button>
+      <Preview key={m.id} movie={m} open={open} disabled={!!modal}>
+        {!!s.saved && <Bookmark className="flag" fill="currentColor" />}
+        <span className="hover">
+          <Play fill="white" />
+        </span>
+        {s.position > 3 && s.position < s.duration - 8 && (
+          <progress value={s.position} max={s.duration} />
+        )}
+      </Preview>
     );
   }
   function actions(m, detail = false) {

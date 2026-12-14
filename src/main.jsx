@@ -33,6 +33,7 @@ import "@fontsource-variable/manrope";
 import "@fontsource/barlow-condensed/800.css";
 import "./style.css";
 import films from "./films.json";
+import Lives from "./Lives";
 import Player from "./Player";
 const Scene = lazy(() => import("./Scene"));
 const featured = [7, 5, 9, 2, 16].map((i) => films[i]);
@@ -128,7 +129,9 @@ function Row({ name, Icon, items, card, more }) {
 }
 function App() {
   const [user, setUser] = use(null),
-    [page, setPage] = use("Início"),
+    [page, setPage] = use(() =>
+      location.hash.startsWith("#live/") ? "Lives" : "Início",
+    ),
     [modal, show] = use(""),
     [film, select] = use(featured[0]),
     [index, setIndex] = use(0),
@@ -195,10 +198,11 @@ function App() {
     show("");
     fail("");
     saveAfter(null);
-    if (location.hash) history.replaceState(null, "", "/");
+    if (location.hash && page !== "Lives") history.replaceState(null, "", "/");
   }
   function go(p) {
     close();
+    if (page === "Lives" && p !== page) history.replaceState(null, "", "/");
     search("");
     filter("");
     setPage(p);
@@ -303,16 +307,18 @@ function App() {
           CINE<span>CORP</span>
         </button>
         <nav>
-          {["Início", "Filmes", "Minha lista", "Assistir junto"].map((p) => (
-            <button
-              key={p}
-              className={page === p ? "active" : ""}
-              onClick={() => go(p)}
-            >
-              {p === "Assistir junto" && <UsersRound size={18} />}
-              {p}
-            </button>
-          ))}
+          {["Início", "Filmes", "Minha lista", "Lives", "Assistir junto"].map(
+            (p) => (
+              <button
+                key={p}
+                className={page === p ? "active" : ""}
+                onClick={() => go(p)}
+              >
+                {p === "Assistir junto" && <UsersRound size={18} />}
+                {p}
+              </button>
+            ),
+          )}
         </nav>
         <div className="tools">
           <button aria-label="Pesquisar" onClick={() => go("Busca")}>
@@ -329,7 +335,9 @@ function App() {
           </button>
         </div>
       </header>
-      {home ? (
+      {page === "Lives" ? (
+        <Lives />
+      ) : home ? (
         <>
           <main className="hero">
             <img

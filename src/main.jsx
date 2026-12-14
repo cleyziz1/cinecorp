@@ -1,0 +1,671 @@
+import React, {
+  useState as use,
+  useRef,
+  useEffect,
+  lazy,
+  Suspense,
+} from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  Play,
+  Plus,
+  Check,
+  UsersRound,
+  Star,
+  X,
+  Search,
+  Bookmark,
+  Flame,
+  Clapperboard,
+  Orbit,
+  Popcorn,
+  History,
+  LogOut,
+  Dices,
+  Copy,
+  ArrowRight,
+  Ticket,
+} from "lucide-react";
+import "@fontsource-variable/manrope";
+import "@fontsource/barlow-condensed/800.css";
+import "./style.css";
+import films from "./films.json";
+import Player from "./Player";
+const Scene = lazy(() => import("./Scene"));
+const featured = [7, 5, 9, 2, 16].map((i) => films[i]);
+const picks = [5, 16, 2, 41, 9, 24, 22, 25, 4, 45, 7, 43].map((i) => films[i]);
+const genres = [...new Set(films.flatMap((m) => m.genres))].sort();
+const short = [
+  "Um professor acorda sozinho em uma nave, a anos-luz da Terra. Sem memória, ele precisa descobrir como salvar o Sol e toda a humanidade.",
+  "Um piloto veterano volta às pistas da Fórmula 1 para salvar uma equipe em crise e enfrentar o próprio passado.",
+  "Ao atravessar uma porta secreta, Coraline encontra uma versão perfeita de sua vida. Mas esse novo mundo esconde um preço assustador.",
+  "Durante a Segunda Guerra Mundial, um físico lidera o Projeto Manhattan e muda para sempre o destino da humanidade.",
+  "Uma pista leva Judy e Nick até um réptil misterioso. Para desvendar o caso, a dupla precisa explorar novos cantos de Zootopia.",
+];
+const clean = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+function Avatar({ n = 0 }) {
+  return (
+    <span
+      className="avatar"
+      style={{
+        backgroundPosition:
+          (n % 2) * 100 + "% " + Math.floor(n / 2) * 100 + "%",
+      }}
+    />
+  );
+}
+function Meta({ m }) {
+  return (
+    <div className="meta">
+      {m.rating && (
+        <strong>
+          <Star size={16} fill="currentColor" />
+          {Number(m.rating).toFixed(1).replace(".", ",")}
+        </strong>
+      )}
+      <span>{m.year}</span>
+      {m.minutes && (
+        <span>
+          {Math.floor(m.minutes / 60)}h {m.minutes % 60}min
+        </span>
+      )}
+      <span>{m.genres.slice(0, 2).join(" • ")}</span>
+    </div>
+  );
+}
+function Modal({ close, children }) {
+  const ref = useRef();
+  useEffect(() => {
+    ref.current.showModal();
+    return () => ref.current?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <article>
+        <button className="circle close" aria-label="Fechar" onClick={close}>
+          <X />
+        </button>
+        {children}
+      </article>
+    </dialog>
+  );
+}
+function Row({ name, Icon, items, card, more }) {
+  const rail = useRef();
+  const slide = (d) =>
+    rail.current.scrollBy({
+      left: d * rail.current.clientWidth * 0.94,
+      behavior: "smooth",
+    });
+  return items.length ? (
+    <section>
+      <div className="rowhead">
+        <h2>
+          <Icon />
+          {name}
+        </h2>
+        <div className="flex">
+          {more && (
+            <button className="all" onClick={more}>
+              Ver todos <ChevronRight size={16} />
+            </button>
+          )}
+          <button aria-label="Rolar para trás" onClick={() => slide(-1)}>
+            <ChevronLeft />
+          </button>
+          <button aria-label="Rolar para frente" onClick={() => slide(1)}>
+            <ChevronRight />
+          </button>
+        </div>
+      </div>
+      <div className="rail" ref={rail}>
+        {items.map(card)}
+      </div>
+    </section>
+  ) : null;
+}
+function App() {
+  const [user, setUser] = use(null),
+    [page, setPage] = use("Início"),
+    [modal, show] = use(""),
+    [film, select] = use(featured[0]),
+    [index, setIndex] = use(0),
+    [genre, filter] = use(""),
+    [query, search] = use(""),
+    [avatar, choose] = use(0),
+    [error, fail] = use(""),
+    [busy, wait] = use(false),
+    [room, setRoom] = use(""),
+    [pending, saveAfter] = use(null);
+  const hero = featured[index],
+    library = user?.library || [],
+    status = (m) => library.find((x) => x.movie === m.id) || {};
+  const keep = films.filter((m) => status(m).saved);
+  const progress = library
+    .filter((x) => x.position > 3 && x.position < x.duration - 8)
+    .map((x) => films.find((m) => m.id === x.movie))
+    .filter(Boolean);
+  const visible = (page === "Minha lista" ? keep : films).filter(
+    (m) =>
+      (!genre || m.genres.includes(genre)) &&
+      clean(m.title + " " + m.year + " " + m.genres.join(" ")).includes(
+        clean(query.trim()),
+      ),
+  );
+  async function api(route, data) {
+    const response = await fetch(
+      "/api/" + route,
+      data
+        ? {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+            keepalive: true,
+          }
+        : {},
+    );
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || "Tente novamente.");
+    setUser(result.user);
+    return result.user;
+  }
+  useEffect(() => {
+    api("me").catch(() => fail("Servidor indisponível."));
+    const [id, key] = location.hash.slice(1).split("/");
+    const movie = films.find((x) => x.id === id);
+    if (movie && /^[a-f0-9-]{36}$/.test(key)) {
+      select(movie);
+      setRoom(key);
+      show("room");
+    }
+  }, []);
+  function open(type, m = film) {
+    select(m);
+    show(type);
+    fail("");
+    choose(user?.avatar || 0);
+  }
+  function close() {
+    show("");
+    fail("");
+    saveAfter(null);
+    if (location.hash) history.replaceState(null, "", "/");
+  }
+  function go(p) {
+    close();
+    search("");
+    filter("");
+    setPage(p);
+    window.scrollTo(0, 0);
+  }
+  function save(m) {
+    if (!user) {
+      saveAfter(m);
+      open("register", m);
+      return;
+    }
+    api("save", { movie: m.id, saved: !status(m).saved }).catch((e) =>
+      fail(e.message),
+    );
+  }
+  function together(m) {
+    const key = crypto.randomUUID();
+    setRoom(key);
+    history.replaceState(null, "", "#" + m.id + "/" + key);
+    open("room", m);
+  }
+  async function submit(e) {
+    e.preventDefault();
+    wait(true);
+    fail("");
+    try {
+      const values = Object.fromEntries(new FormData(e.currentTarget));
+      await api(modal === "profile" ? "save" : modal, { ...values, avatar });
+      if (pending) await api("save", { movie: pending.id, saved: true });
+      close();
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  function card(m) {
+    const s = status(m);
+    return (
+      <button
+        key={m.id}
+        className="card"
+        onClick={() => open("info", m)}
+        aria-label={m.title}
+      >
+        <div>
+          <img loading="lazy" src={m.poster} alt={m.title} />
+          {!!s.saved && <Bookmark className="flag" fill="currentColor" />}
+          <span className="hover">
+            <Play fill="white" />
+          </span>
+          {s.position > 3 && s.position < s.duration - 8 && (
+            <progress value={s.position} max={s.duration} />
+          )}
+        </div>
+        <b>{m.title}</b>
+        <small>
+          {m.year} · {m.genres[0] || "Filme"}
+        </small>
+      </button>
+    );
+  }
+  function actions(m, detail = false) {
+    const Saved = status(m).saved ? Check : Plus;
+    return (
+      <div className="actions">
+        <button className="primary" onClick={() => open("play", m)}>
+          <Play size={21} fill="currentColor" />
+          {progress.includes(m) ? "Continuar" : "Assistir agora"}
+        </button>
+        <button
+          className="secondary"
+          aria-pressed={!!status(m).saved}
+          onClick={() => save(m)}
+        >
+          <Saved />
+          Minha lista
+        </button>
+        {detail && (
+          <button className="secondary" onClick={() => together(m)}>
+            <UsersRound />
+            Assistir junto
+          </button>
+        )}
+      </div>
+    );
+  }
+  const home = page === "Início";
+  return (
+    <>
+      <header>
+        <button className="brand" onClick={() => go("Início")}>
+          <svg width="40" height="42" viewBox="0 0 40 42" fill="currentColor">
+            <path d="M6 2q-5 0-5 6v26q0 8 8 5l26-14q7-4 0-8L10 3Z" />
+            <path d="M9 13l16 8-16 8Z" fill="#110e0e" />
+            <path d="M1 13l12-8M1 23l9-6" stroke="#110e0e" strokeWidth="3" />
+          </svg>
+          CINE<span>POMPEIA</span>
+        </button>
+        <nav>
+          {["Início", "Filmes", "Minha lista", "Assistir junto"].map((p) => (
+            <button
+              key={p}
+              className={page === p ? "active" : ""}
+              onClick={() => go(p)}
+            >
+              {p === "Assistir junto" && <UsersRound size={18} />}
+              {p}
+            </button>
+          ))}
+        </nav>
+        <div className="tools">
+          <button aria-label="Pesquisar" onClick={() => go("Busca")}>
+            <Search />
+          </button>
+          <i />
+          <button
+            className="profile"
+            aria-label={user ? "Minha conta" : "Entrar ou criar conta"}
+            onClick={() => open(user ? "profile" : "login")}
+          >
+            <Avatar n={user?.avatar} />
+            <ChevronDown size={16} />
+          </button>
+        </div>
+      </header>
+      {home ? (
+        <>
+          <main className="hero">
+            <img
+              className="back"
+              key={hero.id}
+              src={hero.backdrop}
+              alt=""
+              fetchPriority="high"
+            />
+            <Suspense fallback={null}>{!modal && <Scene />}</Suspense>
+            <div className="copy" key={index}>
+              <div className="eyebrow">
+                <span>///</span> EM DESTAQUE
+              </div>
+              <h1>
+                <button onClick={() => open("info", hero)}>
+                  {index === 0 ? (
+                    <>
+                      Devoradores
+                      <br />
+                      de Estrelas
+                    </>
+                  ) : (
+                    hero.title
+                  )}
+                </button>
+              </h1>
+              <Meta m={hero} />
+              <p>{short[index]}</p>
+              {actions(hero)}
+            </div>
+            <div className="slides">
+              <button
+                className="circle"
+                aria-label="Destaque anterior"
+                onClick={() => setIndex((index + 4) % 5)}
+              >
+                <ChevronLeft />
+              </button>
+              <div>
+                {featured.map((m, i) => (
+                  <button
+                    key={i}
+                    aria-label={m.title}
+                    className={index === i ? "on" : ""}
+                    onClick={() => setIndex(i)}
+                  />
+                ))}
+              </div>
+              <button
+                className="circle"
+                aria-label="Próximo destaque"
+                onClick={() => setIndex((index + 1) % 5)}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+          </main>
+          <div className="rows">
+            <Row
+              name="Continuar assistindo"
+              Icon={History}
+              items={progress}
+              card={card}
+            />
+            <Row
+              name="Em alta"
+              Icon={Flame}
+              items={picks}
+              card={card}
+              more={() => go("Filmes")}
+            />
+            <Row
+              name="Adicionados recentemente"
+              Icon={Clapperboard}
+              items={films.slice(0, 14)}
+              card={card}
+            />
+            {[
+              ["Ação", Orbit],
+              ["Animação", Popcorn],
+              ["Aventura", Ticket],
+              ["Drama", Clapperboard],
+            ].map(([g, Icon]) => (
+              <Row
+                name={g}
+                Icon={Icon}
+                items={films.filter((m) => m.genres.includes(g))}
+                key={g}
+                card={card}
+                more={() => {
+                  go("Filmes");
+                  filter(g);
+                }}
+              />
+            ))}
+          </div>
+        </>
+      ) : (
+        <main className="catalog">
+          <h2>{page}</h2>
+          {page === "Assistir junto" && (
+            <p>
+              Escolha um filme e compartilhe o convite. Quem entrar primeiro
+              controla a sessão.
+            </p>
+          )}
+          <div className="filters">
+            <label>
+              <Search />
+              <input
+                autoFocus={page === "Busca"}
+                placeholder="Buscar título, ano ou gênero"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <select
+              aria-label="Gênero"
+              value={genre}
+              onChange={(e) => filter(e.target.value)}
+            >
+              <option value="">Todos os gêneros</option>
+              {genres.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+            <button
+              className="secondary"
+              disabled={!visible.length}
+              onClick={() =>
+                open(
+                  "info",
+                  visible[Math.floor(Math.random() * visible.length)],
+                )
+              }
+            >
+              <Dices />
+              Surpreenda-me
+            </button>
+          </div>
+          <div className="grid">
+            {visible.map((m) =>
+              page === "Assistir junto"
+                ? React.cloneElement(card(m), { onClick: () => together(m) })
+                : card(m),
+            )}
+          </div>
+          {!visible.length && (
+            <center>
+              <p>
+                {page === "Minha lista" && !keep.length
+                  ? "Salve seus filmes favoritos para assistir depois."
+                  : "Nenhum filme encontrado."}
+              </p>
+              <button
+                className="primary"
+                onClick={() =>
+                  page === "Minha lista" && !user ? open("login") : go("Filmes")
+                }
+              >
+                {page === "Minha lista" && !user ? "Entrar" : "Explorar filmes"}
+              </button>
+            </center>
+          )}
+        </main>
+      )}
+      <footer>Cine Pompeia · {films.length} filmes</footer>
+      {modal === "play" ? (
+        <Player
+          movie={film}
+          room={location.hash ? room : ""}
+          start={status(film).position || 0}
+          onSave={
+            user
+              ? (data) =>
+                  api("save", { movie: film.id, ...data }).catch(() =>
+                    fail("Não foi possível salvar o progresso."),
+                  )
+              : null
+          }
+          close={close}
+        />
+      ) : (
+        modal && (
+          <Modal close={close}>
+            {modal === "info" ? (
+              <>
+                <img className="still" src={film.backdrop || film.poster} />
+                <div className="pad">
+                  <h2>{film.title}</h2>
+                  <Meta m={film} />
+                  <p>{film.overview}</p>
+                  {actions(film, true)}
+                </div>
+              </>
+            ) : modal === "room" ? (
+              <div className="pad">
+                <h2>Assistir junto</h2>
+                <p>{film.title}</p>
+                <input
+                  aria-label="Convite"
+                  readOnly
+                  value={location.href}
+                  onFocus={(e) => e.target.select()}
+                />
+                <button
+                  className="secondary"
+                  onClick={async (e) => {
+                    const btn = e.currentTarget;
+                    try {
+                      await navigator.clipboard.writeText(location.href);
+                      btn.textContent = "Convite copiado";
+                    } catch {
+                      fail("Selecione e copie o link acima.");
+                    }
+                  }}
+                >
+                  <Copy />
+                  Copiar convite
+                </button>
+                <button className="primary" onClick={() => open("play", film)}>
+                  <Play />
+                  Entrar na sala
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={submit} className="pad">
+                <Suspense fallback={<div className="bot" />}>
+                  <Scene bot avatar={avatar} />
+                </Suspense>
+                <h2>
+                  {modal === "profile"
+                    ? user.name
+                    : modal === "register"
+                      ? "Criar conta"
+                      : "Entrar no Cine Pompeia"}
+                </h2>
+                {pending && (
+                  <small>
+                    Entre ou crie uma conta para salvar {pending.title}.
+                  </small>
+                )}
+                {modal !== "login" && (
+                  <>
+                    <small>Escolha seu avatar</small>
+                    <div className="avatars">
+                      {["Rolo", "Violeta", "Faísca", "Lumi"].map((name, n) => (
+                        <button
+                          type="button"
+                          key={name}
+                          aria-label={name}
+                          aria-pressed={avatar === n}
+                          onClick={() => choose(n)}
+                        >
+                          <Avatar n={n} />
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {modal === "register" && (
+                  <input
+                    name="name"
+                    required
+                    maxLength={32}
+                    placeholder="Seu nome"
+                    aria-label="Seu nome"
+                  />
+                )}
+                {modal !== "profile" && (
+                  <>
+                    <input
+                      required
+                      type="email"
+                      name="email"
+                      autoComplete="email"
+                      placeholder="E-mail"
+                      aria-label="E-mail"
+                    />
+                    <input
+                      name="password"
+                      type="password"
+                      required
+                      autoComplete={
+                        modal === "login" ? "current-password" : "new-password"
+                      }
+                      minLength={8}
+                      maxLength={128}
+                      placeholder="Senha (mínimo 8 caracteres)"
+                      aria-label="Senha"
+                    />
+                  </>
+                )}
+                <button className="primary" disabled={busy}>
+                  {modal === "login"
+                    ? "Entrar"
+                    : modal === "register"
+                      ? "Criar conta"
+                      : "Salvar avatar"}
+                  <ArrowRight />
+                </button>
+                {modal === "profile" ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await api("logout", {});
+                      go("Início");
+                    }}
+                  >
+                    <LogOut />
+                    Sair da conta
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      open(modal === "register" ? "login" : "register")
+                    }
+                  >
+                    {modal === "register"
+                      ? "Já tenho uma conta"
+                      : "Criar conta"}
+                  </button>
+                )}
+              </form>
+            )}
+            {error && <p role="alert">{error}</p>}
+          </Modal>
+        )
+      )}
+      {error && !modal && (
+        <button className="toast" onClick={() => fail("")}>
+          {error} ×
+        </button>
+      )}
+    </>
+  );
+}
+createRoot(document.querySelector("#root")).render(<App />);

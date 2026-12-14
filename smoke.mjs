@@ -1,0 +1,75 @@
+import { chromium } from "playwright";
+import { createApp } from "./server.mjs";
+import assert from "node:assert/strict";
+const app = await createApp(":memory:");
+const base = await app.listen({ host: "127.0.0.1", port: 0 });
+const b = await chromium.launch({
+  channel: "chrome",
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  const p = await b.newPage();
+  p.setDefaultTimeout(7000);
+  p.on("pageerror", (e) => console.log(e.message));
+  await p.goto(base);
+  const click = (s) => p.locator(s).first().click();
+  await click(".hero .secondary");
+  await click("[aria-label=Violeta]");
+  for (const [name, value] of Object.entries({
+    name: "Cine",
+    email: "cine@example.test",
+    password: crypto.randomUUID(),
+  }))
+    await p.fill("[name=" + name + "]", value);
+  await click("form .primary");
+  await p.waitForSelector(".hero .secondary[aria-pressed=true]");
+  await p.reload();
+  await click("nav button:nth-child(3)");
+  await p.waitForSelector(".card");
+  console.log("Conta e lista OK");
+  await click(".card");
+  await click("dialog .primary");
+  await p.waitForFunction(
+    () => document.querySelector("video")?.currentTime > 5,
+    null,
+    { timeout: 35000 },
+  );
+  console.log("Vídeo OK");
+  await p.mouse.move(200, 200);
+  await click(".top button");
+  await click("nav button:first-child");
+  await p.waitForSelector("progress");
+  await click(".hero .primary");
+  await p.waitForFunction(
+    () => document.querySelector("video")?.currentTime > 4,
+    null,
+    { timeout: 15000 },
+  );
+  console.log("Retomada OK");
+  await p.mouse.move(200, 200);
+  await click(".top button");
+  await click("h1 button");
+  await click("dialog .secondary:last-child");
+  const url = p.url();
+  await click("dialog .primary");
+  await p.waitForSelector('.top button:last-child:has-text("Controle")');
+  const q = await b.newPage();
+  await q.goto(url);
+  await q.locator("dialog .primary").click();
+  await q.waitForSelector('.top button:last-child:has-text("Espectador")', {
+    timeout: 6000,
+  });
+  await p.locator(".big").click({ timeout: 22000 });
+  await q.waitForFunction(
+    () => document.querySelector("video")?.currentTime > 2,
+    null,
+    { timeout: 30000 },
+  );
+  const pos = (page) => page.locator("video").evaluate((v) => v.currentTime);
+  const gap = Math.abs((await pos(q)) - (await pos(p)));
+  assert.ok(gap < 2);
+  console.log("Sala OK, diferença", gap);
+} finally {
+  await b.close();
+  await app.close();
+}

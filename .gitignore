@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.sqlite*
+check.json
+streams.json
+/*.jpg
+/*.png
+*.log
+.env
+*.mp4
+update.local.mjs

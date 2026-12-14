@@ -915,7 +915,27 @@ center .primary {
   gap: 12px;
   width: 100%;
 }
-.profileFields .bot {
+.mascotPreview {
+  position: relative;
+  aspect-ratio: 1;
+  flex: none;
+  animation: mascot-in 0.26s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.mascotPreview .avatar {
+  height: 100%;
+  width: auto;
+  box-shadow:
+    0 0 0 3px #16161c,
+    0 0 0 5px var(--accent),
+    0 6px 24px #ff582d30;
+}
+@keyframes mascot-in {
+  from {
+    opacity: 0.4;
+    transform: scale(0.88) translateY(3px);
+  }
+}
+.profileFields :is(.bot, .mascotPreview) {
   height: clamp(68px, 11vh, 105px);
 }
 .profileFields small b {
@@ -984,7 +1004,7 @@ center .primary {
   .profileFields:not([hidden]) {
     gap: 9px;
   }
-  .profileFields .bot {
+  .profileFields :is(.bot, .mascotPreview) {
     height: 70px;
   }
   .avatars .avatar {

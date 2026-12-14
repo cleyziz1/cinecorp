@@ -13,7 +13,7 @@ const json = (body, status = 200, headers = {}) =>
     headers: { "Cache-Control": "no-store", ...headers },
   });
 const bad = (error, status = 400) => json({ error }, status);
-const validAvatar = (a) => Number.isInteger(a) && a >= 0 && a < 4;
+import { validAvatar, updateProfile, allowedOrigin } from "./src/settings.js";
 const movie = (id) => typeof id === "string" && Object.hasOwn(streams, id);
 async function derive(password, salt) {
   const key = await crypto.subtle.importKey(
@@ -99,8 +99,11 @@ export class Account extends DurableObject {
       return op === "me" ? json({ user: null }) : bad("Entre novamente.", 401);
     if (op === "me") return result();
     const { avatar, movie: key, saved, position, duration } = data;
-    if (validAvatar(avatar)) db.put("profile", { ...user, avatar });
-    else {
+    if (avatar !== undefined) {
+      const profile = updateProfile(user, data);
+      if (!profile) return bad("Confira o apelido e as preferências.");
+      db.put("profile", profile);
+    } else {
       if (!movie(key)) return bad("Filme inválido.");
       const lib = db.get("library") || {};
       const entry = lib[key] || {
@@ -173,7 +176,10 @@ export class Room extends DurableObject {
 export default {
   async fetch(r, env, ctx) {
     const { pathname, origin } = new URL(r.url);
-    if (r.headers.has("Origin") && r.headers.get("Origin") !== origin)
+    if (
+      r.headers.has("Origin") &&
+      !allowedOrigin(origin, r.headers.get("Origin"))
+    )
       return bad("Origem inválida.", 403);
     const [, api, op, key, room] = pathname.split("/");
     if (api !== "api") return bad("Não encontrado", 404);
@@ -206,7 +212,7 @@ export default {
       movie(key) &&
       /^[a-f0-9-]{36}$/.test(room) &&
       r.headers.get("Upgrade") === "websocket" &&
-      r.headers.get("Origin") === origin
+      allowedOrigin(origin, r.headers.get("Origin"))
     )
       return ctx.exports.Room.getByName(key + room).fetch(r);
     if (

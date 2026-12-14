@@ -1,0 +1,27 @@
+{
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/me",
+      "destination": "https://cinecorp.cz-santosf.workers.dev/api/me"
+    },
+    {
+      "source": "/api/save",
+      "destination": "https://cinecorp.cz-santosf.workers.dev/api/save"
+    },
+    {
+      "source": "/api/login",
+      "destination": "https://cinecorp.cz-santosf.workers.dev/api/login"
+    },
+    {
+      "source": "/api/register",
+      "destination": "https://cinecorp.cz-santosf.workers.dev/api/register"
+    },
+    {
+      "source": "/api/logout",
+      "destination": "https://cinecorp.cz-santosf.workers.dev/api/logout"
+    }
+  ]
+}

@@ -12,3 +12,4 @@ update.local.mjs
 .cloudflare/
 .wrangler/
 .dev.vars
+.vercel/

@@ -565,11 +565,12 @@ form h2 {
   border-radius: 50%;
 }
 .avatars {
-  display: flex;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px 22px;
 }
 .avatars .avatar {
-  width: min(15vw, 65px);
+  width: clamp(44px, 7vh, 62px);
 }
 .avatars button[aria-pressed="true"] span {
   outline: 3px solid var(--accent);
@@ -904,5 +905,95 @@ center .primary {
   * {
     animation: none !important;
     transition: none !important;
+  }
+}
+.profileFields:not([hidden]),
+.pref {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.profileFields .bot {
+  height: clamp(68px, 11vh, 105px);
+}
+.profileFields small b {
+  color: white;
+}
+.nickname,
+.pref label {
+  width: 100%;
+  font-size: 14px;
+  font-weight: 750;
+}
+.nickname input,
+.pref select {
+  width: 100%;
+  margin-top: 6px;
+  height: 44px;
+  font-weight: 500;
+}
+.profileFields input {
+  height: 44px;
+}
+.tabs {
+  background: #26262e;
+  border-radius: 12px;
+  padding: 4px;
+  display: flex;
+  align-self: flex-start;
+  margin-right: 40px;
+  max-width: calc(100% - 40px);
+}
+.tabs button {
+  font-size: 14px;
+  padding: 10px 14px;
+  border-radius: 9px;
+}
+.tabs [aria-pressed="true"] {
+  background: #484850;
+  color: white;
+}
+.pref {
+  align-items: stretch;
+  gap: 16px;
+}
+.pref small {
+  line-height: 1.5;
+}
+.pref input {
+  height: 25px;
+  padding: 0;
+  margin: 10px 0 0;
+}
+.resolution {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+@media (max-height: 800px) {
+  form.pad {
+    padding: 15px;
+    gap: 10px;
+  }
+  .profileFields:not([hidden]) {
+    gap: 9px;
+  }
+  .profileFields .bot {
+    height: 70px;
+  }
+  .avatars .avatar {
+    width: 46px;
+  }
+  .profileFields h2 {
+    font-size: 22px;
+  }
+  .avatars {
+    gap: 11px 20px;
   }
 }

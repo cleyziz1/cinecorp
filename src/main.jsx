@@ -46,16 +46,9 @@ const short = [
   "Uma pista leva Judy e Nick até um réptil misterioso. Para desvendar o caso, a dupla precisa explorar novos cantos de Zootopia.",
 ];
 const clean = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+import { avatars, portrait, defaults, qualities, speeds } from "./settings";
 function Avatar({ n = 0 }) {
-  return (
-    <span
-      className="avatar"
-      style={{
-        backgroundPosition:
-          (n % 2) * 100 + "% " + Math.floor(n / 2) * 100 + "%",
-      }}
-    />
-  );
+  return <span className="avatar" style={portrait(n)} />;
 }
 function Meta({ m }) {
   return (
@@ -142,6 +135,8 @@ function App() {
     [genre, filter] = use(""),
     [query, search] = use(""),
     [avatar, choose] = use(0),
+    [settings, tab] = use(false),
+    [prefs, change] = use(defaults),
     [error, fail] = use(""),
     [busy, wait] = use(false),
     [room, setRoom] = use(""),
@@ -193,6 +188,8 @@ function App() {
     show(type);
     fail("");
     choose(user?.avatar || 0);
+    tab(false);
+    change(user?.preferences || defaults);
   }
   function close() {
     show("");
@@ -229,7 +226,11 @@ function App() {
     fail("");
     try {
       const values = Object.fromEntries(new FormData(e.currentTarget));
-      await api(modal === "profile" ? "save" : modal, { ...values, avatar });
+      await api(modal === "profile" ? "save" : modal, {
+        ...values,
+        avatar,
+        ...(modal === "profile" ? { preferences: prefs } : {}),
+      });
       if (pending) await api("save", { movie: pending.id, saved: true });
       close();
     } catch (e) {
@@ -501,6 +502,7 @@ function App() {
         <Player
           movie={film}
           room={location.hash ? room : ""}
+          preferences={user?.preferences || defaults}
           start={status(film).position || 0}
           onSave={
             user
@@ -557,78 +559,165 @@ function App() {
               </div>
             ) : (
               <form onSubmit={submit} className="pad">
-                <Suspense fallback={<div className="bot" />}>
-                  <Scene bot avatar={avatar} />
-                </Suspense>
-                <h2>
-                  {modal === "profile"
-                    ? user.name
-                    : modal === "register"
-                      ? "Criar conta"
-                      : "Entrar no CineCorp"}
-                </h2>
-                {pending && (
-                  <small>
-                    Entre ou crie uma conta para salvar {pending.title}.
-                  </small>
+                {modal === "profile" && (
+                  <div className="tabs">
+                    <button
+                      type="button"
+                      aria-pressed={!settings}
+                      onClick={() => tab(false)}
+                    >
+                      Perfil
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={settings}
+                      onClick={() => tab(true)}
+                    >
+                      Configurações
+                    </button>
+                  </div>
                 )}
-                {modal !== "login" && (
-                  <>
-                    <small>Escolha seu avatar</small>
-                    <div className="avatars">
-                      {["Rolo", "Violeta", "Faísca", "Lumi"].map((name, n) => (
-                        <button
-                          type="button"
-                          key={name}
-                          aria-label={name}
-                          aria-pressed={avatar === n}
-                          onClick={() => choose(n)}
-                        >
-                          <Avatar n={n} />
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-                {modal === "register" && (
-                  <input
-                    name="name"
-                    required
-                    maxLength={32}
-                    placeholder="Seu nome"
-                    aria-label="Seu nome"
-                  />
-                )}
-                {modal !== "profile" && (
-                  <>
-                    <input
-                      required
-                      type="email"
-                      name="email"
-                      autoComplete="email"
-                      placeholder="E-mail"
-                      aria-label="E-mail"
-                    />
-                    <input
-                      name="password"
-                      type="password"
-                      required
-                      autoComplete={
-                        modal === "login" ? "current-password" : "new-password"
-                      }
-                      minLength={8}
-                      maxLength={128}
-                      placeholder="Senha (mínimo 8 caracteres)"
-                      aria-label="Senha"
-                    />
-                  </>
+                <div className="profileFields" hidden={settings}>
+                  <Suspense fallback={<div className="bot" />}>
+                    <Scene bot avatar={avatar} />
+                  </Suspense>
+                  <h2>
+                    {modal === "profile"
+                      ? "Meu perfil"
+                      : modal === "register"
+                        ? "Criar conta"
+                        : "Entrar no CineCorp"}
+                  </h2>
+                  {pending && (
+                    <small>
+                      Entre ou crie uma conta para salvar {pending.title}.
+                    </small>
+                  )}
+                  {modal !== "login" && (
+                    <>
+                      <small>
+                        Escolha seu avatar · <b>{avatars[avatar]}</b>
+                      </small>
+                      <div className="avatars">
+                        {avatars.map((name, n) => (
+                          <button
+                            type="button"
+                            key={name}
+                            aria-label={name}
+                            aria-pressed={avatar === n}
+                            onClick={() => choose(n)}
+                          >
+                            <Avatar n={n} />
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {modal !== "login" && (
+                    <label className="nickname">
+                      Apelido
+                      <input
+                        defaultValue={user?.name}
+                        onInvalid={() => tab(false)}
+                        name="name"
+                        required
+                        maxLength={32}
+                        placeholder="Como quer ser chamado?"
+                        aria-label="Apelido"
+                      />
+                    </label>
+                  )}
+                  {modal !== "profile" && (
+                    <>
+                      <input
+                        required
+                        type="email"
+                        name="email"
+                        autoComplete="email"
+                        placeholder="E-mail"
+                        aria-label="E-mail"
+                      />
+                      <input
+                        name="password"
+                        type="password"
+                        required
+                        autoComplete={
+                          modal === "login"
+                            ? "current-password"
+                            : "new-password"
+                        }
+                        minLength={8}
+                        maxLength={128}
+                        placeholder="Senha (mínimo 8 caracteres)"
+                        aria-label="Senha"
+                      />
+                    </>
+                  )}
+                </div>
+                {settings && (
+                  <div className="pref">
+                    <h2>Reprodução</h2>
+                    <label>
+                      Qualidade padrão
+                      <select
+                        value={prefs.quality}
+                        onChange={(e) =>
+                          change({ ...prefs, quality: +e.target.value })
+                        }
+                      >
+                        {qualities.map((n) => (
+                          <option value={n} key={n}>
+                            {n ? "Até " + n + "p" : "Original"}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <small>
+                      Limita a resolução exibida. O arquivo original continua
+                      sendo transmitido com o mesmo consumo de dados.
+                    </small>
+                    <label>
+                      Volume inicial · {prefs.volume}%
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={prefs.volume}
+                        onChange={(e) =>
+                          change({ ...prefs, volume: +e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Velocidade inicial
+                      <select
+                        value={prefs.speed}
+                        onChange={(e) =>
+                          change({ ...prefs, speed: +e.target.value })
+                        }
+                      >
+                        {speeds.map((n) => (
+                          <option value={n} key={n}>
+                            {n}×
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <small>
+                      Nas salas, a velocidade fica em 1× para manter a
+                      sincronização.
+                    </small>
+                    <button type="button" onClick={() => change(defaults)}>
+                      Restaurar padrões
+                    </button>
+                  </div>
                 )}
                 <button className="primary" disabled={busy}>
                   {modal === "login"
                     ? "Entrar"
                     : modal === "register"
                       ? "Criar conta"
-                      : "Salvar avatar"}
+                      : "Salvar alterações"}
                   <ArrowRight />
                 </button>
                 {modal === "profile" ? (

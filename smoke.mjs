@@ -16,7 +16,9 @@ try {
   await p.goto(base);
   const click = (s) => p.locator(s).first().click();
   await click(".hero .secondary");
-  await click("[aria-label=Violeta]");
+  await p.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await p.locator(".avatars button").count(), 9);
+  await click("[aria-label=Jazz]");
   for (const [name, value] of Object.entries({
     name: "Cine",
     email: crypto.randomUUID() + "@example.test",
@@ -26,6 +28,27 @@ try {
   await click("form .primary");
   await p.waitForSelector(".hero .secondary[aria-pressed=true]");
   await p.reload();
+  await click('[aria-label="Minha conta"]');
+  assert.equal(
+    await p.locator(".avatars [aria-pressed=true]").getAttribute("aria-label"),
+    "Jazz",
+  );
+  await p.fill("[name=name]", "Sol");
+  await click("[aria-label=Jade]");
+  await click(".tabs button:last-child");
+  await p.locator(".pref select").first().selectOption("720");
+  await p.locator(".pref select").last().selectOption("1.25");
+  await click("form .primary");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  await p.reload();
+  await click('[aria-label="Minha conta"]');
+  assert.equal(await p.inputValue("[name=name]"), "Sol");
+  assert.equal(
+    await p.locator(".avatars [aria-pressed=true]").getAttribute("aria-label"),
+    "Jade",
+  );
+  await click(".close");
+  await p.setViewportSize({ width: 1280, height: 800 });
   await click("nav button:nth-child(3)");
   await p.waitForSelector(".card");
   console.log("Conta e lista OK");
@@ -36,7 +59,12 @@ try {
     null,
     { timeout: 35000 },
   );
-  console.log("Vídeo OK");
+  assert.equal(await p.locator("video").evaluate((v) => v.playbackRate), 1.25);
+  assert.equal(
+    await p.locator("canvas.resolution").evaluate((c) => c.height),
+    720,
+  );
+  console.log("Vídeo, 720p e velocidade OK");
   await p.mouse.move(200, 200);
   await click(".top button");
   await click("nav button:first-child");

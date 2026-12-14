@@ -39,3 +39,9 @@ O build de produção usa Vite com o plugin da Cloudflare, Workers Static Assets
 Após instalar as dependências e gerar o catálogo, use `npm run edge` e `npx cf deploy --prebuilt --dry-run`. Para testar o Worker localmente, execute `npx vite --host 127.0.0.1 --port 5197 --strictPort` e em outro terminal `npm run smoke -- --edge`. O teste cria uma conta somente no emulador local.
 
 A publicação é manual pelo CLI cf com `npx cf deploy --prebuilt`, após verificar o plano Free e o destino cinecorp. O GitHub privado guarda o código. Não há Actions, contratação de domínio ou deploy automático. O plano Free compartilha as cotas da conta com outros Workers. Ao atingir limites gratuitos, operações podem falhar. Para reverter código, gere um novo build do commit anterior compatível com as classes persistentes, sem remover as classes nem apagar dados de produção.
+
+## Vercel e Cloudflare
+
+A integração Git da Vercel publica a interface em https://cinecorpomp.vercel.app a partir da main. As cinco rotas de conta passam pelo proxy da Vercel, com sessões separadas por domínio. Os dois sites usam a mesma base de contas. Vídeo e WebSocket vão direto para https://cinecorp.cz-santosf.workers.dev. Apenas a origem exata de produção da Vercel foi adicionada à lista de origens confiáveis. Não use URLs de preview para testar login de produção.
+
+Em Perfil, escolha um dos nove avatares e edite o apelido. Em Configurações, selecione volume inicial, velocidade e resolução máxima de exibição. Cada arquivo tem uma única versão. O navegador pode reduzir a resolução de exibição, sem diminuir o tráfego. As salas sempre usam velocidade 1× para sincronizar os espectadores.

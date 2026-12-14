@@ -116,7 +116,13 @@ test("somente o domínio de produção usa a ponte Vercel", () => {
   assert.ok(!allowedOrigin(edge, "https://preview.vercel.app"));
 });
 
-import { videoId, followClock } from "./src/live.js";
+import {
+  videoId,
+  followClock,
+  liveKey,
+  liveSource,
+  playerUrl,
+} from "./src/live.js";
 test("Lives aceita somente IDs do YouTube em origens conhecidas", () => {
   const id = "M7lc1UVf-VE";
   for (const url of [
@@ -153,4 +159,51 @@ test("Lives filtra oscilações e mensagens antigas, compensa latência e evita 
   send(26, 7000);
   send(26, 8000);
   assert.deepEqual(seeks, [26.2]);
+});
+
+test("Links da aba Lives mantêm só o canal ou vídeo e usam os players oficiais", () => {
+  assert.equal(
+    liveKey("https://youtube.com/shorts/M7lc1UVf-VE"),
+    "M7lc1UVf-VE",
+  );
+  for (const [url, key, embed] of [
+    [
+      "https://kick.com/Cine-Test/?foo=bar",
+      "kick/cine-test",
+      "https://player.kick.com/cine-test?autoplay=true&muted=true",
+    ],
+    [
+      "https://www.twitch.tv/Gaules?parent=foo",
+      "twitch/gaules",
+      "https://player.twitch.tv/?parent=cinecorpomp.vercel.app&autoplay=true&muted=true&channel=gaules",
+    ],
+    [
+      "https://m.twitch.tv/videos/123456",
+      "twitch/videos/123456",
+      "https://player.twitch.tv/?parent=cinecorpomp.vercel.app&autoplay=true&muted=true&video=v123456",
+    ],
+  ]) {
+    assert.equal(liveKey(url), key);
+    assert.equal(playerUrl(liveSource(key), "cinecorpomp.vercel.app"), embed);
+  }
+});
+test("Recusa páginas não suportadas e canais inválidos também no fragmento", () => {
+  for (const link of [
+    "https://kick.com.evil.test/x",
+    "https://www.twitch.tv/directory",
+    "http://kick.com/a",
+    "https://kick.com/a/videos/1",
+    "https://twitch.tv/abc/clip/123",
+    "https://user@kick.com/a",
+    "https://kick.com:8443/a",
+  ])
+    assert.equal(liveKey(link), null);
+  for (const key of [
+    "kick/channel?test",
+    "twitch/videos/abc",
+    "twitch/abc&parent=other",
+    "kick/%2f",
+    "twitch//",
+  ])
+    assert.equal(liveSource(key), null);
 });

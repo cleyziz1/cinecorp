@@ -46,10 +46,12 @@ A integração Git da Vercel publica a interface em https://cinecorpomp.vercel.a
 
 Em Perfil, escolha um dos nove avatares e edite o apelido. Em Configurações, selecione volume inicial, velocidade e resolução máxima de exibição. Cada arquivo tem uma única versão. O navegador pode reduzir a resolução de exibição, sem diminuir o tráfego. As salas sempre usam velocidade 1× para sincronizar os espectadores.
 
-## Lives em duas abas
+## Lives e vídeos
 
-Em **Lives**, cole um link de transmissão do YouTube com reprodução incorporada e retrocesso disponíveis. Use **Abrir segunda aba** no mesmo navegador, perfil e domínio. As abas começam sem som para evitar eco. Ative o áudio em uma delas. A aba principal controla pausa e retomada. Ao fechá-la, a próxima assume.
+Em **Lives**, cole o link HTTPS de um canal da Twitch ou do Kick, de um vídeo gravado da Twitch ou de um vídeo, Short ou live do YouTube. Os players oficiais da Twitch e do Kick têm controles independentes por aba e não são recarregados automaticamente. A Twitch exige largura mínima de 400 px. Em telas menores, gire o celular ou use o link para a Twitch.
+
+A sincronia automática vale para vídeos do YouTube com incorporação permitida e lives com retrocesso disponível. Use **Abrir segunda aba** no mesmo navegador, perfil e domínio. As abas começam sem som para evitar eco. Ative o áudio em uma delas. A aba principal controla pausa e retomada. Ao fechá-la, a próxima assume.
 
 A coordenação é local por vídeo via Web Locks e BroadcastChannel, sem criar sala no servidor. A segunda aba confirma o desvio antes de reposicionar o player e aumenta o intervalo entre tentativas quando o vídeo não permite alcançar a posição. Anúncios, páginas suspensas e lives sem DVR podem impedir o alinhamento. Não sincroniza navegadores ou dispositivos distintos.
 
-Após o build, rode `node live-smoke.mjs` para testar no Chrome com duas abas e API do YouTube simulada.
+Após o build, rode `node live-smoke.mjs` para testar no Chrome com duas abas e players simulados.

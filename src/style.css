@@ -1173,3 +1173,27 @@ center .primary {
     filter: drop-shadow(0 0 14px #ff4e2088);
   }
 }
+
+.providerLink {
+  color: var(--accent);
+  font-weight: 700;
+}
+.twitchScreen {
+  min-height: 300px;
+  min-width: 400px;
+}
+@media (min-width: 400px) and (max-width: 450px) {
+  .liveStage:has(.twitchScreen) {
+    padding-inline: 0;
+  }
+  .liveStage:has(.twitchScreen) > :not(.twitchScreen) {
+    margin-inline: var(--pad);
+  }
+  .twitchScreen {
+    border-radius: 0;
+  }
+}
+.liveLanding small {
+  max-width: min(700px, 100%);
+  line-height: 1.6;
+}

@@ -814,3 +814,25 @@ test("Convite local aceita outra cópia renomeada e detecta conteúdo diferente"
   assert.equal(a.id, (await localVideo(new File(["abc"], "b.mp4"))).id);
   assert.notEqual(a.id, (await localVideo(new File(["abd"], "a.mp4"))).id);
 });
+
+import { detailPlan } from "./src/movieDetail.js";
+test("Nitidez automática respeita fontes HD, proporção e limite do perfil", () => {
+  assert.equal(detailPlan(0, 0, 0, "auto"), null);
+  assert.equal(detailPlan(1920, 800, 0, "auto"), null);
+  assert.equal(detailPlan(1280, 536, 0, "auto"), null);
+  assert.equal(detailPlan(640, 352, 0, "off"), null);
+  assert.deepEqual(detailPlan(640, 352, 0, "auto"), {
+    width: 1280,
+    height: 704,
+    strength: 0.55,
+  });
+  assert.deepEqual(detailPlan(1920, 1080, 720, "strong"), {
+    width: 1280,
+    height: 720,
+    strength: 0,
+  });
+  assert.ok(
+    detailPlan(656, 360, 0, "strong").strength >
+      detailPlan(656, 360, 0, "light").strength,
+  );
+});

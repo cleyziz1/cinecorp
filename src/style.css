@@ -1487,3 +1487,52 @@ center .primary {
     right: 2vw;
   }
 }
+.movieInfo,
+.pictureMode,
+.pictureMode label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.movieInfo {
+  margin-bottom: 4px;
+  text-shadow: 0 1px 4px #000;
+}
+.pictureMode {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pictureMode span {
+  font-variant-numeric: tabular-nums;
+  color: #e5e5e8;
+}
+.pictureMode select,
+.pictureMode button {
+  height: 34px;
+  border-radius: 8px;
+  padding: 0 8px;
+  border: 1px solid #ffffff42;
+  background: #17171cee;
+  font-size: 13px;
+}
+.pictureMode select:focus-visible,
+.pictureMode button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+@media (max-width: 600px) {
+  .pictureMode,
+  .pictureMode label {
+    gap: 6px;
+    font-size: 11px;
+  }
+  .pictureMode select,
+  .pictureMode button {
+    font-size: 11px;
+    padding: 0 4px;
+  }
+  .movieInfo {
+    gap: 3px;
+  }
+}

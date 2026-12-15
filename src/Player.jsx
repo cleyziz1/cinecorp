@@ -1,3 +1,4 @@
+import { detailPlan, renderMovie } from "./movieDetail";
 import { prepareMovie } from "./portuguese";
 import React, { useEffect, useRef, useState as use } from "react";
 import {
@@ -41,6 +42,28 @@ export default function Player({
     [controls, display] = use(true),
     [message, notice] = use("");
   const surface = useRef();
+  const [[width, height], dimensions] = use([0, 0]);
+  const [limit, cap] = use(preferences.quality);
+  const [mode, selectMode] = use(() => {
+    try {
+      return localStorage.getItem("cinecorp.movieDetail") || "auto";
+    } catch {
+      return "auto";
+    }
+  });
+  const [unavailable, disable] = use(false);
+  const capped = limit > 0 && height > limit;
+  const plan = unavailable ? null : detailPlan(width, height, limit, mode);
+  function changeMode(value) {
+    selectMode(value);
+    try {
+      localStorage.setItem("cinecorp.movieDetail", value);
+    } catch {}
+  }
+  useEffect(() => {
+    if (!plan || !surface.current) return;
+    return renderMovie(ref.current, surface.current, plan, () => disable(true));
+  }, [width, height, mode, limit, unavailable]);
   const [converting, pending] = use(false);
   const [language, report] = use("Verificando áudio…");
   useEffect(
@@ -59,34 +82,9 @@ export default function Player({
     [],
   );
   useEffect(() => {
-    const v = ref.current,
-      canvas = surface.current;
+    const v = ref.current;
     v.volume = preferences.volume / 100;
     v.defaultPlaybackRate = v.playbackRate = room ? 1 : preferences.speed;
-    if (!canvas) return;
-    const context = canvas.getContext("2d", { alpha: false });
-    if (!context) return;
-    let frame;
-    function draw() {
-      if (v.readyState >= 2 && v.videoHeight > preferences.quality) {
-        const h = preferences.quality,
-          w = Math.round((h * v.videoWidth) / v.videoHeight);
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
-        }
-        context.drawImage(v, 0, 0, w, h);
-        canvas.hidden = false;
-      } else canvas.hidden = true;
-      frame = v.requestVideoFrameCallback
-        ? v.requestVideoFrameCallback(draw)
-        : requestAnimationFrame(draw);
-    }
-    draw();
-    return () =>
-      v.cancelVideoFrameCallback
-        ? v.cancelVideoFrameCallback(frame)
-        : cancelAnimationFrame(frame);
   }, []);
   function reveal() {
     display(true);
@@ -170,7 +168,7 @@ export default function Player({
   useEffect(() => {
     function keys(e) {
       if (
-        e.target.nodeName === "INPUT" ||
+        ["INPUT", "SELECT"].includes(e.target.nodeName) ||
         (e.target.nodeName === "BUTTON" && e.key === " ")
       )
         return;
@@ -207,12 +205,17 @@ export default function Player({
     >
       <video
         ref={ref}
+        crossOrigin="anonymous"
+        onResize={(e) =>
+          dimensions([e.target.videoWidth, e.target.videoHeight])
+        }
         playsInline
         autoPlay={!room}
         onClick={toggle}
         onDoubleClick={full}
         onLoadedMetadata={(e) => {
           const v = e.target;
+          dimensions([v.videoWidth, v.videoHeight]);
           total(v.duration);
           if (!room && start < v.duration - 8) v.currentTime = start;
         }}
@@ -239,8 +242,14 @@ export default function Player({
           );
         }}
       />
-      {preferences.quality > 0 && (
-        <canvas ref={surface} className="resolution" hidden aria-hidden />
+      {plan && (
+        <canvas
+          key={plan.strength ? "detail" : "limit"}
+          ref={surface}
+          className="resolution"
+          hidden
+          aria-hidden
+        />
       )}
       <div className="top">
         <button aria-label="Voltar" onClick={close}>
@@ -287,7 +296,45 @@ export default function Player({
         )
       )}
       <div className="bar">
-        {(message || language) && <small>{message || language}</small>}
+        <div className="movieInfo">
+          {(message || language) && <small>{message || language}</small>}
+          {width > 0 && (
+            <div className="pictureMode">
+              <span title="Resolução do vídeo recebido">
+                {width} × {height}
+              </span>
+              {unavailable ? (
+                <small>Imagem original · Filtro indisponível</small>
+              ) : capped ? (
+                <button onClick={() => cap(0)}>
+                  Limite de {limit}p · Usar original
+                </button>
+              ) : (
+                <label>
+                  Nitidez
+                  <select
+                    aria-label="Nitidez"
+                    value={mode}
+                    onChange={(e) => {
+                      changeMode(e.target.value);
+                      reveal();
+                    }}
+                  >
+                    <option value="auto">
+                      Auto ·{" "}
+                      {detailPlan(width, height, 0, "auto")
+                        ? "Leve"
+                        : "Original"}
+                    </option>
+                    <option value="off">Original</option>
+                    <option value="light">Leve</option>
+                    <option value="strong">Forte</option>
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+        </div>
         <input
           aria-label="Posição"
           type="range"

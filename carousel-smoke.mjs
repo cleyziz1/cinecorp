@@ -127,6 +127,8 @@ try {
     await frame.getAttribute("src"),
     "https://www.blogger.com/video.g?token=example",
   );
+  await page.locator(".animeDuo .primary").click();
+  await control("Cancelar");
   await control("Fechar episódio");
   await page.locator(".animeGrid button").first().click();
   assert.match(

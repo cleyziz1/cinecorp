@@ -4,7 +4,7 @@ import { Radio, PanelsTopLeft, ArrowLeft, Play } from "lucide-react";
 import { followClock, liveKey, liveSource, playerUrl } from "./live";
 
 let api;
-function youtube() {
+export function youtube() {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (!api)
     api = new Promise((resolve, reject) => {

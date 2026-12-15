@@ -619,3 +619,51 @@ test("Animes restringe as páginas, ignora iframes na busca e rejeita redirecion
     502,
   );
 });
+
+import {
+  animeRoute,
+  canJoin,
+  announceAnime,
+  relayAnime,
+} from "./anime-room.js";
+test("Convite de anime admite apenas uma dupla e encerra quando o anfitrião sai", () => {
+  const path = "/api/anime-room/" + crypto.randomUUID();
+  assert.ok(animeRoute.test(path + "/guest"));
+  assert.ok(!animeRoute.test(path + "/guest/other"));
+  assert.ok(!animeRoute.test("/api/anime-room/test/host"));
+  const messages = [];
+  let closed = false;
+  const host = {
+    role: "host",
+    ws: { send: (m) => messages.push(JSON.parse(m)) },
+  };
+  const guest = {
+    role: "guest",
+    ws: {
+      send: (m) => messages.push(JSON.parse(m)),
+      close: () => (closed = true),
+    },
+  };
+  const peers = [host, guest];
+  assert.ok(!canJoin([], "guest"));
+  assert.ok(canJoin([], "host"));
+  assert.ok(canJoin([host], "guest"));
+  assert.ok(!canJoin([host], "host"));
+  assert.ok(!canJoin(peers, "guest"));
+  const clock = { type: "clock", time: 36, playing: false, rate: 1 };
+  for (const msg of [
+    clock,
+    { type: "offer", sdp: "v=0" },
+    { type: "count", count: 1 },
+  ])
+    relayAnime(peers, guest.ws, JSON.stringify(msg));
+  relayAnime(peers, host.ws, JSON.stringify({ ...clock, time: -1 }));
+  assert.equal(messages.length, 0);
+  relayAnime(peers, host.ws, JSON.stringify(clock));
+  assert.deepEqual(messages.pop(), clock);
+  const offer = { type: "offer", sdp: "v=0" };
+  relayAnime(peers, host.ws, JSON.stringify(offer));
+  assert.deepEqual(messages.pop(), offer);
+  announceAnime([guest]);
+  assert.ok(closed);
+});

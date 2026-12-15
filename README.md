@@ -52,6 +52,12 @@ A integração Git da Vercel publica a interface em https://cinecorpomp.vercel.a
 
 Em Perfil, escolha um dos nove avatares e edite o apelido. Em Configurações, selecione volume inicial, velocidade e resolução máxima de exibição. Cada arquivo tem uma única versão. O navegador pode reduzir a resolução de exibição, sem diminuir o tráfego. As salas sempre usam velocidade 1× para sincronizar os espectadores.
 
+## Assistir junto em Animes
+
+Abra o episódio, escolha **Assistir junto** e copie o convite privado. A outra pessoa abre o link e escolhe **Entrar na sala**. Só há uma vaga. Encerrar a sala ou sair da aba Animes fecha a transmissão. O convite não aparece em Lives.
+
+O YouTube usa o relógio do anfitrião. Para o Blogger, use Chrome ou Edge com captura de elemento no computador, escolha a aba atual e inclua o áudio. O convidado recebe a imagem do player e todo o áudio da aba por WebRTC. Não há acesso ao microfone nem envio da tela inteira. Uma rede que bloqueie conexões diretas pode impedir a transmissão. Não há relay TURN pago. O servidor local e o Worker usam WebSocket em /api/anime-room/:id/:role apenas para controle e negociação.
+
 ## Lives e vídeos
 
 Em **Lives**, cole o link HTTPS de um canal da Twitch ou do Kick, de um vídeo gravado da Twitch ou de um vídeo, Short ou live do YouTube. Os players oficiais da Twitch e do Kick têm controles independentes por aba e não são recarregados automaticamente. A Twitch exige largura mínima de 400 px. Em telas menores, gire o celular ou use o link para a Twitch.

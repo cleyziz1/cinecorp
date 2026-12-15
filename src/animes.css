@@ -131,7 +131,7 @@
   aspect-ratio: 16/9;
   max-height: 76dvh;
 }
-.animeStage iframe:fullscreen {
+.animeStage .animeVideo:fullscreen {
   height: 100%;
   max-height: none;
   border-radius: 0;
@@ -242,4 +242,44 @@
   width: auto;
   flex: none;
   margin: 0;
+}
+
+.animeSurface {
+  isolation: isolate;
+  transform: translateZ(0);
+  background: #000;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.animeSurface video {
+  position: static;
+  height: auto;
+  display: block;
+  width: 100%;
+  background: #000;
+  object-fit: contain;
+}
+.animeDuo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 0 16px;
+}
+.animeDuo .primary,
+.animeDuo .secondary {
+  height: 40px;
+  font-size: 14px;
+  padding: 0 16px;
+}
+.animeDuo p {
+  width: 100%;
+  margin: 0;
+}
+.animeDuo span {
+  color: #ddd;
+  font-size: 14px;
+}
+.animeSurface:empty {
+  display: none;
 }

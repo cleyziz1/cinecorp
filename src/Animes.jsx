@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   ArrowUpRight,
   Search,
@@ -38,7 +38,18 @@ export default function Animes() {
     [active, set] = useState(null),
     [error, warn] = useState("");
   const stage = useRef(null);
-  function open(input, title) {
+
+  const pending = useRef(null);
+  const panel = useRef(null);
+  useEffect(() => {
+    if (active?.embed) panel.current?.scrollIntoView({ block: "start" });
+  }, [active?.embed]);
+  useEffect(() => () => pending.current?.abort(), []);
+  function close() {
+    pending.current?.abort();
+    set(null);
+  }
+  async function open(input, title) {
     const source = animeSource(input);
     if (!source) {
       warn(
@@ -47,8 +58,42 @@ export default function Animes() {
       return;
     }
     warn("");
-    set({ ...source, title: title || source.title });
+
+    pending.current?.abort();
     window.scrollTo(0, 0);
+    if (source.video) {
+      set({ ...source, title: title || source.title });
+      return;
+    }
+    const controller = new AbortController();
+    pending.current = controller;
+    set({ ...source, loading: true });
+    const url = new URL(source.url);
+    try {
+      const response = await fetch(
+        "/api/anime?" +
+          new URLSearchParams({
+            path:
+              url.pathname === "/" ? url.pathname + url.search : url.pathname,
+          }),
+        { signal: controller.signal },
+      );
+      const result = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok)
+        set({
+          ...source,
+          message: result.error || "Não foi possível abrir este link.",
+        });
+      else set({ ...source, ...result });
+    } catch {
+      if (!controller.signal.aborted)
+        set({
+          ...source,
+          message:
+            "Não foi possível carregar. Tente novamente ou abra no site.",
+        });
+    }
   }
   return (
     <main className="animePage">
@@ -95,42 +140,65 @@ export default function Animes() {
         </p>
       )}
       {active && (
-        <section className="animeStage">
+        <section ref={panel} className="animeStage">
           <div className="animeBar">
             <strong>{active.title}</strong>
             <a href={active.url} target="_blank" rel="noopener noreferrer">
               Abrir no site <ArrowUpRight size={17} />
             </a>
-            <button
-              aria-label="Tela cheia"
-              onClick={() =>
-                stage.current
-                  ?.requestFullscreen?.()
-                  .catch(() =>
-                    warn(
-                      "Use a opção Abrir no site para assistir em tela cheia.",
-                    ),
-                  )
-              }
-            >
-              <Maximize size={18} />
-            </button>
-            <button aria-label="Fechar episódio" onClick={() => set(null)}>
+            {active.embed && (
+              <button
+                aria-label="Tela cheia"
+                onClick={() =>
+                  stage.current
+                    ?.requestFullscreen?.()
+                    .catch(() =>
+                      warn(
+                        "Use a opção Abrir no site para assistir em tela cheia.",
+                      ),
+                    )
+                }
+              >
+                <Maximize size={18} />
+              </button>
+            )}
+            <button aria-label="Fechar episódio" onClick={close}>
               <X size={22} />
             </button>
           </div>
-          <iframe
-            key={active.embed}
-            ref={stage}
-            title={active.title}
-            src={active.embed}
-            allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-            allowFullScreen
-            sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
-            referrerPolicy="strict-origin-when-cross-origin"
-            className={active.video ? "animeVideo" : "animeSite"}
-          />
-          <p>Se o provedor bloquear a reprodução aqui, use “Abrir no site”.</p>
+          {active.loading && <p role="status">Carregando…</p>}
+          {active.message && <p role="alert">{active.message}</p>}
+          {active.embed && (
+            <iframe
+              key={active.embed}
+              ref={stage}
+              title={active.title}
+              src={active.embed}
+              allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+              allowFullScreen
+              sandbox="allow-scripts allow-same-origin allow-presentation"
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="animeVideo"
+            />
+          )}
+          {active.episode && !active.embed && (
+            <p role="status">
+              Este episódio não oferece um player compatível. Use “Abrir no
+              site” para assistir.
+            </p>
+          )}
+          {active.items?.length > 0 && (
+            <div className="animeLinks">
+              {active.items.map((item) => (
+                <button key={item.url} onClick={() => open(item.url)}>
+                  {item.title}
+                </button>
+              ))}
+            </div>
+          )}
+          {!active.episode && active.items?.length === 0 && (
+            <p role="status">Nenhum resultado encontrado. Tente outro nome.</p>
+          )}
         </section>
       )}
       <h3>

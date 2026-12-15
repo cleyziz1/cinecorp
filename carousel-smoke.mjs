@@ -82,8 +82,28 @@ try {
     }
   }
 
-  await page.route("https://animesonlinecc.to/**", (route) =>
-    route.fulfill({ body: "Busca" }),
+  await page.route("**/api/anime?*", (route) => {
+    const path = new URL(route.request().url()).searchParams.get("path");
+    return route.fulfill({
+      json:
+        path === "/?s=Naruto"
+          ? {
+              items: [
+                {
+                  title: "Naruto · Episódio 1",
+                  url: "https://animesonlinecc.to/episodio/naruto-episodio-1/",
+                },
+              ],
+            }
+          : {
+              episode: true,
+              embed: "https://www.blogger.com/video.g?token=example",
+              items: [],
+            },
+    });
+  });
+  await page.route("https://www.blogger.com/**", (route) =>
+    route.fulfill({ body: "Player" }),
   );
   await page.route("https://www.youtube-nocookie.com/**", (route) =>
     route.fulfill({ body: "Player" }),
@@ -100,9 +120,12 @@ try {
   await input.fill("Naruto");
   await control("Abrir");
   const frame = page.locator(".animeStage iframe");
+  await page.getByText("Naruto · Episódio 1").waitFor();
+  assert.equal(await frame.count(), 0);
+  await control("Naruto · Episódio 1");
   assert.equal(
     await frame.getAttribute("src"),
-    "https://animesonlinecc.to/?s=Naruto",
+    "https://www.blogger.com/video.g?token=example",
   );
   await control("Fechar episódio");
   await page.locator(".animeGrid button").first().click();

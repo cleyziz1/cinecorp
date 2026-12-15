@@ -566,12 +566,56 @@ test("Animes limita links, preserva a busca e incorpora vídeos", () => {
     "https://animesonlinecc.to/episodio/x/",
   );
   assert.equal(
-    animeSource("Naruto & Boruto").embed,
+    animeSource("Naruto & Boruto").url,
     "https://animesonlinecc.to/?s=Naruto+%26+Boruto",
   );
   assert.ok(
     animeSource("https://youtu.be/38HUKzKrA7Q").embed.startsWith(
       "https://www.youtube-nocookie.com/embed/38HUKzKrA7Q?",
     ),
+  );
+});
+
+import { lookupAnime, parseAnime } from "./anime-catalog.mjs";
+test("Animes entrega apenas o iframe de vídeo permitido e os controles de episódio", () => {
+  const url =
+    "https://animesonlinecc.to/episodio/kusuriya-no-hitorigoto-episodio-1/";
+  const html =
+    '<title>Kusuriya no Hitorigoto Episodio 1 Online - Animes Online</title><iframe src="https://www.blogger.com.evil.org/video.g?token=x"></iframe><a href="https://animesonlinecc.to/episodio/outro/">Populares</a><a href="https://animesonlinecc.to/episodio/seguinte/"><span>Proximo episodio</span></a>';
+  assert.equal(parseAnime(html, url).embed, null);
+  const player = "https://www.blogger.com/video.g?token=example";
+  const page = parseAnime(html + '<iframe src="' + player + '"></iframe>', url);
+  assert.equal(page.embed, player);
+  assert.equal(page.title, "Kusuriya no Hitorigoto Episódio 1");
+  assert.deepEqual(
+    page.items.map((i) => i.title),
+    ["Próximo episódio"],
+  );
+});
+test("Animes restringe as páginas, ignora iframes na busca e rejeita redirecionamentos", async () => {
+  for (const path of [
+    "//example.org",
+    "/episodio/../test",
+    "/wp-admin",
+    "https://animesonlinecc.to/",
+    "/?s=..",
+  ])
+    assert.equal((await lookupAnime(path)).status, 400);
+  let target;
+  const result = await lookupAnime("/?s=One+Piece", async (url, opts) => {
+    target = url;
+    assert.equal(opts.redirect, "error");
+    return new Response(
+      '<iframe src="https://www.blogger.com/video.g?token=a"></iframe><a href="https://animesonlinecc.to/anime/one-piece/">One Piece</a>',
+      { headers: { "content-type": "text/html" } },
+    );
+  });
+  assert.equal(target, "https://animesonlinecc.to/search/One+Piece");
+  assert.equal(result.body.embed, null);
+  assert.equal(result.body.items[0].title, "One Piece");
+  assert.equal(
+    (await lookupAnime("/", async () => new Response(null, { status: 302 })))
+      .status,
+    502,
   );
 });

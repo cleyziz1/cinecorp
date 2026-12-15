@@ -283,3 +283,24 @@
 .animeSurface:empty {
   display: none;
 }
+
+.syncSetup {
+  width: 100%;
+  padding: 18px;
+  background: #19191e;
+  border: 1px solid #ffffff20;
+  border-radius: 12px;
+  line-height: 1.6;
+}
+.syncSetup p {
+  margin: 8px 0;
+}
+.syncSetup a {
+  color: #ff9977;
+  font-weight: 700;
+}
+.syncSetup ol {
+  padding-left: 22px;
+  margin-bottom: 0;
+  font-size: 14px;
+}

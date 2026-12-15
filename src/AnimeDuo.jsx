@@ -1,3 +1,4 @@
+import { episodeSync } from "./episodeSync";
 import React, { useEffect, useRef, useState } from "react";
 import { UsersRound, Copy } from "lucide-react";
 import { youtube } from "./Lives";
@@ -5,17 +6,40 @@ import { mediaOrigin } from "./settings";
 import { animePeer, capturePlayer, stopCapture } from "./animePeer";
 
 export function animeInvite() {
-  const match = /^#anime\/([a-f0-9-]{36})\/(tab|[\w-]{11})$/.exec(
-    location.hash,
-  );
-  if (match) return { id: match[1], key: match[2] };
+  const match =
+    /^#anime\/([a-f0-9-]{36})\/(tab|[\w-]{11}|episode\/([a-zA-Z0-9_-]{1,300}))$/.exec(
+      location.hash,
+    );
+  if (match) return { id: match[1], key: match[2], slug: match[3] };
 }
 export default function AnimeDuo({ active, stage, invite, leave }) {
+  const guest = !!invite;
+  const [share, chooseShare] = useState(false);
+  const [setup, showSetup] = useState(false);
+  const [installed, detect] = useState(
+    () => document.documentElement.dataset.cinecorpSync === "1",
+  );
+  useEffect(() => {
+    const check = () =>
+      detect(document.documentElement.dataset.cinecorpSync === "1");
+    check();
+    window.addEventListener("cinecorp-installed", check);
+    return () => window.removeEventListener("cinecorp-installed", check);
+  }, []);
+  const blogger = guest ? !!invite.slug || invite.key === "tab" : !active.video;
+  const slug =
+    invite?.slug ||
+    (active.episode && new URL(active.url).pathname.split("/")[2]);
   const key =
     invite?.key ||
-    (active.video ? new URL(active.url).searchParams.get("v") : "tab");
+    (active.video
+      ? new URL(active.url).searchParams.get("v")
+      : share
+        ? "tab"
+        : "episode/" + slug);
   const tab = key === "tab",
-    guest = !!invite;
+    local = blogger && !tab;
+
   const [room, setRoom] = useState(null),
     [status, notify] = useState(""),
     [link, linkTo] = useState(""),
@@ -24,7 +48,7 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
   const box = useRef(null),
     player = useRef(null),
     session = useRef(null);
-  const src = tab
+  const src = blogger
     ? active?.embed
     : "https://www.youtube-nocookie.com/embed/" +
       key +
@@ -33,7 +57,7 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
       "&origin=" +
       encodeURIComponent(location.origin);
   useEffect(() => {
-    if (tab || (guest && !room)) return;
+    if (blogger || (guest && !room)) return;
     let disposed = false;
     const frame = stage.current;
     youtube()
@@ -71,6 +95,7 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
 
   async function connect() {
     ask(false);
+    copy(false);
     wait(true);
     notify("");
     let stream;
@@ -81,8 +106,9 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
         stopCapture(stream);
         return;
       }
-      setRoom({ id: invite?.id || crypto.randomUUID(), stream });
+      setRoom({ id: invite?.id || crypto.randomUUID(), stream, key });
     } catch (e) {
+      chooseShare(false);
       notify(
         e.name === "Error"
           ? e.message
@@ -94,6 +120,12 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
   }
   useEffect(() => {
     if (!room) return;
+    if (room.key !== key) {
+      setRoom(null);
+      linkTo("");
+      notify("Episódio alterado. Crie um novo convite para assistir junto.");
+      return;
+    }
     const { id, stream } = room;
     const ws = new WebSocket(
       mediaOrigin(location.origin).replace(/^http/, "ws") +
@@ -117,6 +149,7 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
       peer?.close();
       ws.close();
       setRoom(null);
+      chooseShare(false);
       linkTo("");
       notify(message);
     }
@@ -160,7 +193,7 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
     }
     session.current = { sample, ready: () => (guest ? follow() : sample()) };
     notify("Conectando…");
-    const timer = !tab && !guest ? setInterval(sample, 1500) : null;
+    const timer = !blogger && !guest ? setInterval(sample, 1500) : null;
     ws.onmessage = (e) => {
       if (closed) return;
       const m = JSON.parse(e.data);
@@ -174,7 +207,8 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
           return;
         }
         notify(tab ? "Conectando o player…" : "Em dupla · 2 pessoas");
-        if (tab)
+        if (local) peer = episodeSync(stage.current, guest, send, notify);
+        else if (tab)
           peer = animePeer(
             send,
             stream,
@@ -184,7 +218,7 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
             },
           );
         else sample();
-      } else if (tab) peer?.receive(m);
+      } else if (blogger) peer?.receive(m);
       else if (m.type === "clock") {
         last = { ...m, at: performance.now() };
         follow();
@@ -204,7 +238,7 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
       peer?.close();
       ws.close();
     };
-  }, [room]);
+  }, [room, key]);
   const [copied, copy] = useState(false);
   return (
     <>
@@ -213,18 +247,73 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
           <p>
             {tab
               ? "Você receberá o vídeo e o áudio do anfitrião por conexão direta."
-              : "A reprodução acompanha o YouTube do anfitrião."}
+              : local
+                ? "O episódio abre no seu player. Dê play uma vez para acompanhar o anfitrião."
+                : "A reprodução acompanha o YouTube do anfitrião."}
           </p>
         )}
         {!room && !confirm && (
           <button
             className="primary"
-            disabled={busy}
-            onClick={() => (tab && !guest ? ask(true) : connect())}
+            disabled={busy || (guest && local && !installed)}
+            onClick={() =>
+              local && !installed
+                ? showSetup(true)
+                : tab && !guest
+                  ? ask(true)
+                  : connect()
+            }
           >
             <UsersRound size={17} />
             {guest ? "Entrar na sala" : "Assistir junto"}
           </button>
+        )}
+
+        {local && !room && !guest && !busy && (
+          <button
+            className="secondary"
+            onClick={() => {
+              chooseShare(true);
+              ask(true);
+              showSetup(false);
+            }}
+          >
+            Compartilhar player
+          </button>
+        )}
+        {local && !room && installed && (
+          <span>Player próprio · Extensão ativa</span>
+        )}
+        {local && !room && (setup || guest) && !installed && (
+          <div
+            className="syncSetup"
+            role="region"
+            aria-label="Instalar a extensão"
+          >
+            <strong>Assistir sem compartilhar a aba</strong>
+            <p>
+              As duas pessoas precisam da extensão CineCorp no computador. Ela
+              sincroniza os controles do episódio sem transmitir a tela ou o
+              áudio.
+            </p>
+            <a href="/cinecorp-sync.zip" download>
+              Baixar extensão do CineCorp (.zip)
+            </a>
+            <ol>
+              <li>Extraia o ZIP em uma pasta permanente.</li>
+              <li>
+                No Chrome, Edge ou Brave, abra Extensões → Gerenciar extensões e
+                ative o modo do desenvolvedor.
+              </li>
+              <li>
+                Clique em “Carregar sem compactação” e selecione a pasta que
+                contém manifest.json.
+              </li>
+              <li>
+                Recarregue esta página e abra o episódio ou o convite novamente.
+              </li>
+            </ol>
+          </div>
         )}
         {confirm && (
           <>
@@ -236,7 +325,14 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
             <button className="primary" onClick={connect}>
               Compartilhar player
             </button>
-            <button onClick={() => ask(false)}>Cancelar</button>
+            <button
+              onClick={() => {
+                ask(false);
+                chooseShare(false);
+              }}
+            >
+              Cancelar
+            </button>
           </>
         )}
         {link && (
@@ -261,6 +357,7 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
             className="secondary"
             onClick={() => {
               setRoom(null);
+              chooseShare(false);
               linkTo("");
               notify("");
               if (guest) leave();

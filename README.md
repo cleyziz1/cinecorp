@@ -56,7 +56,11 @@ Em Perfil, escolha um dos nove avatares e edite o apelido. Em Configurações, s
 
 Abra o episódio, escolha **Assistir junto** e copie o convite privado. A outra pessoa abre o link e escolhe **Entrar na sala**. Só há uma vaga. Encerrar a sala ou sair da aba Animes fecha a transmissão. O convite não aparece em Lives.
 
-O YouTube usa o relógio do anfitrião. Para o Blogger, use Chrome ou Edge com captura de elemento no computador, escolha a aba atual e inclua o áudio. O convidado recebe a imagem do player e todo o áudio da aba por WebRTC. Não há acesso ao microfone nem envio da tela inteira. Uma rede que bloqueie conexões diretas pode impedir a transmissão. Não há relay TURN pago. O servidor local e o Worker usam WebSocket em /api/anime-room/:id/:role apenas para controle e negociação.
+O YouTube usa o relógio do anfitrião. No Animes Online, **Assistir junto** usa dois players independentes. Em cada computador, baixe [a extensão do CineCorp](https://cinecorpomp.vercel.app/cinecorp-sync.zip), extraia a pasta e use a opção de carregar uma extensão sem compactação no modo de desenvolvedor do Chrome, Edge ou Brave. Recarregue a página e dê play uma vez em cada aparelho. O convite corresponde a um episódio. Ao mudar de episódio, crie outro convite.
+
+O build da Vercel gera o ZIP a partir de extension/. A extensão só atua no CineCorp e no vídeo de youtube.googleapis.com incorporado pelo Blogger dentro dele. Ela usa eventos e controles do vídeo local. A sala transmite apenas o relógio e o estado de reprodução. Não há captura de tela nesse modo.
+
+Para usar **Compartilhar player** como alternativa no Blogger, use Chrome ou Edge com captura de elemento no computador, escolha a aba atual e inclua o áudio. O convidado recebe a imagem do player e todo o áudio da aba por WebRTC. Não há acesso ao microfone nem envio da tela inteira. Uma rede que bloqueie conexões diretas pode impedir a transmissão. Não há relay TURN pago. O servidor local e o Worker usam WebSocket em /api/anime-room/:id/:role apenas para controle e negociação.
 
 ## Lives e vídeos
 

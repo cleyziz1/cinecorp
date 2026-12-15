@@ -64,7 +64,22 @@ try {
     await p.locator("canvas.resolution").evaluate((c) => c.height),
     720,
   );
-  console.log("Vídeo, 720p e velocidade OK");
+  await p.mouse.move(200, 200);
+  await click(".pictureMode button");
+  const detail = p.locator('[aria-label="Nitidez"]');
+  await detail.selectOption("light");
+  await p.waitForSelector("canvas.resolution:visible");
+  assert.equal(
+    await p.locator("canvas.resolution").evaluate((c) => c.height),
+    await p.locator(".player video").evaluate((v) => v.videoHeight),
+  );
+  await detail.selectOption("off");
+  assert.equal(await p.locator("canvas.resolution").count(), 0);
+  assert.equal(
+    await p.locator(".player video").evaluate((v) => v.paused),
+    false,
+  );
+  console.log("Vídeo, 720p, nitidez e velocidade OK");
   await p.mouse.move(200, 200);
   await click(".top button");
   await click("nav button:first-child");

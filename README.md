@@ -52,6 +52,8 @@ A integração Git da Vercel publica a interface em https://cinecorpomp.vercel.a
 
 Em Perfil, escolha um dos nove avatares e edite o apelido. Em Configurações, selecione volume inicial, velocidade e resolução máxima de exibição. Cada arquivo tem uma única versão. O navegador pode reduzir a resolução de exibição, sem diminuir o tráfego. As salas sempre usam velocidade 1× para sincronizar os espectadores.
 
+O player de filmes mostra a resolução recebida. Use **Usar original** para suspender um limite do perfil durante o filme. A opção **Nitidez** fica salva neste navegador. Auto aplica o filtro leve em vídeos com largura inferior a 1280 e altura inferior a 720. Original exibe o vídeo sem filtro. Leve e Forte ajustam o contraste dos contornos via WebGL, com ampliação de até 2× nas fontes menores. Isso consome recursos gráficos locais e não recupera detalhes perdidos. Se o filtro estiver indisponível, o vídeo continua no player nativo. Não há alteração no Drive, na faixa de áudio ou na sincronia.
+
 ## Assistir junto em Animes
 
 **Em dupla · Grátis** é o catálogo padrão. Escolha uma série, use a lista de episódios e abra uma sala. Cada pessoa reproduz o vídeo no player oficial incorporado. A mensagem de relógio pode incluir o ID do episódio, e o convidado acompanha apenas trocas dentro da mesma série. Este fluxo dispensa extensões e compartilhamento de tela. O YouTube pode exibir anúncios ou limitar a disponibilidade por região.

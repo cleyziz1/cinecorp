@@ -10,7 +10,7 @@ Na aba Animes, busque pelo nome no Animes Online ou cole uma URL HTTPS de animes
 
 - Clique no avatar no topo para entrar ou criar conta. Cada personagem tem um retrato no atlas `public/elenco.png` e um modelo geométrico animado em `src/Scene.jsx`. A geração dos retratos está documentada em [prompt.md](prompt.md).
 - Abra o título em destaque ou um cartaz para ver detalhes. O botão Minha lista salva o filme. Na versão local, contas e histórico ficam no arquivo local `cine.sqlite`. Não há recuperação por e-mail.
-- No player, use espaço para pausar, setas para saltar 10 segundos, F para tela cheia e Esc para voltar. A posição é salva a cada dez segundos e na saída para usuários conectados.
+- No player, use espaço para pausar, setas para saltar 10 segundos, F para tela cheia e Esc para fechar as opções abertas ou voltar. Se a conexão da sala cair, o filme continua em modo individual. Use **Reconectar à sala** para voltar sem recarregar o vídeo. Votos, sugestões e confirmação de presença precisam ser enviados novamente. A posição é salva a cada dez segundos e na saída para usuários conectados.
 - Em Assistir junto, escolha o filme e entre antes de enviar o link. A primeira conexão assume os controles. Cada sala aceita até 12 conexões e desaparece ao esvaziar. No endereço local, use janelas do mesmo computador.
 - Para conectar outros dispositivos, o servidor aceita um proxy HTTPS no mesmo host com a variável PUBLIC_ORIGIN definida como a origem HTTPS exata. Preserve o cabeçalho Host e encaminhe WebSocket e Range. Essa configuração externa não foi publicada nem testada. Use uma instância com disco persistente. Revise os direitos sobre mídia e imagens antes de publicar.
 
@@ -44,7 +44,7 @@ A rota de mídia transmite os bytes sob demanda. Disponibilidade, áudio e víde
 ## Validação
 
 - `npm run lint` verifica formatação com Prettier. O build valida a compilação.
-- `npm test` testa a API com SQLite em memória.
+- `npm test` testa a API com SQLite em memória e mapa de mídia sintético. Basta instalar as dependências com Node 22.15 ou superior compatível com `module.registerHooks`. A suíte dispensa `npm run catalog`.
 - `npm run smoke` abre Chrome pelo Playwright em servidor isolado com banco em memória. Usa mídia real para testar conta, lista, reprodução, retomada e sala entre duas janelas.
 - `node preview.mjs` captura a interface no servidor local em desktop e celular e confere as prévias de avatar.
 

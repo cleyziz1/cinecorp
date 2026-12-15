@@ -21,8 +21,24 @@ export function captions(text) {
         text: lines
           .slice(index + 1)
           .join("\n")
-          .replace(/<[^>]+>/g, ""),
+          .replace(/<[^<>]+>/g, ""),
       });
   }
-  return rows;
+  return rows.sort((a, b) => a.from - b.from);
+}
+
+// O maior fim acumulado preserva a primeira fala ativa mesmo com sobreposições.
+export function indexCaptions(rows) {
+  let end = 0;
+  const ends = rows.map((row) => (end = Math.max(end, row.to)));
+  return (time) => {
+    let lo = 0,
+      hi = rows.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (ends[mid] <= time) lo = mid + 1;
+      else hi = mid;
+    }
+    return rows[lo]?.from <= time ? rows[lo] : undefined;
+  };
 }

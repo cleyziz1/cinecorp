@@ -39,9 +39,12 @@ export default function Player({
 }) {
   const ref = useRef(),
     sock = useRef(),
+    reconnect = useRef(),
     host = useRef(!room),
     timer = useRef();
   const [playing, play] = use(false),
+    [offline, disconnected] = use(false),
+    [panel, show] = use(false),
     [time, set] = use(0),
     [duration, total] = use(0),
     [volume, level] = use(preferences.volume / 100),
@@ -174,35 +177,50 @@ export default function Player({
     window.addEventListener("pagehide", save);
     let interval;
     if (room) {
-      const ws = (sock.current = new WebSocket(
-        endpoint.replace(/^http/, "ws") + "/api/room/" + movie.id + "/" + room,
-      ));
-      ws.onmessage = (e) => {
-        const data = JSON.parse(e.data);
-        if (data.session) {
-          updateSession(data.session);
-          if (data.activity || !("host" in data)) return;
-        }
-        if ("host" in data) {
-          host.current = data.host;
-          people(data.count);
-          sync();
-          return;
-        }
-        if (!Number.isFinite(data.time) || typeof data.paused !== "boolean")
-          return;
-        if (Math.abs(v.currentTime - data.time) > 1.25 && v.readyState)
-          v.currentTime = data.time;
-        if (data.paused) v.pause();
-        else if (v.paused && v.readyState)
-          v.play().catch(() => notice("Toque em reproduzir para acompanhar."));
+      reconnect.current = () => {
+        if (sock.current && sock.current.readyState < 2) return;
+        disconnected(false);
+        notice("");
+        host.current = false;
+        lastAction.current = 0;
+        const ws = (sock.current = new WebSocket(
+          endpoint.replace(/^http/, "ws") +
+            "/api/room/" +
+            movie.id +
+            "/" +
+            room,
+        ));
+        ws.onmessage = (e) => {
+          const data = JSON.parse(e.data);
+          if (data.session) {
+            updateSession(data.session);
+            if (data.activity || !("host" in data)) return;
+          }
+          if ("host" in data) {
+            host.current = data.host;
+            people(data.count);
+            sync();
+            return;
+          }
+          if (!Number.isFinite(data.time) || typeof data.paused !== "boolean")
+            return;
+          if (Math.abs(v.currentTime - data.time) > 1.25 && v.readyState)
+            v.currentTime = data.time;
+          if (data.paused) v.pause();
+          else if (v.paused && v.readyState)
+            v.play().catch(() =>
+              notice("Toque em reproduzir para acompanhar."),
+            );
+        };
+        ws.onclose = () => {
+          disconnected(true);
+          notice("Sala desconectada. Reprodução individual.");
+          host.current = true;
+          updateSession(null);
+          people(0);
+        };
       };
-      ws.onclose = () => {
-        notice("Sala desconectada. Reprodução individual.");
-        host.current = true;
-        updateSession(null);
-        people(0);
-      };
+      reconnect.current();
       interval = setInterval(sync, 2000);
     }
     reveal();
@@ -213,7 +231,10 @@ export default function Player({
       window.removeEventListener("pagehide", save);
       clearInterval(progress);
       clearInterval(interval);
-      sock.current?.close();
+      if (sock.current) {
+        sock.current.onmessage = sock.current.onclose = null;
+        sock.current.close();
+      }
       v.pause();
       v.removeAttribute("src");
       v.load();
@@ -221,6 +242,21 @@ export default function Player({
   }, []);
   useEffect(() => {
     function keys(e) {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey
+      )
+        return;
+      if (e.key === "Escape" && panel) {
+        e.preventDefault();
+        show(false);
+        reveal();
+        return;
+      }
+      if (e.key === "Escape" && e.repeat) return;
       if (
         ["INPUT", "SELECT"].includes(e.target.nodeName) ||
         (e.target.nodeName === "BUTTON" && e.key === " ")
@@ -250,7 +286,7 @@ export default function Player({
     return () => window.removeEventListener("keydown", keys);
   });
   const [previewing, preview] = use(false);
-  const hidden = playing && !controls && !error && !previewing;
+  const hidden = playing && !controls && !error && !previewing && !panel;
   return (
     <div
       className={"player " + (hidden ? "hidden" : "")}
@@ -314,6 +350,8 @@ export default function Player({
         {...{
           movie,
           video: ref,
+          panel,
+          show,
           options,
           extras,
           patch,
@@ -336,17 +374,24 @@ export default function Player({
           <ArrowLeft />
         </button>
         <b>{movie.title}</b>
-        {room && (
-          <button
-            onClick={() =>
-              navigator.clipboard
-                .writeText(location.href)
-                .then(() => notice("Convite copiado"))
-            }
-          >
-            <UsersRound />
-            {count} · {host.current ? "Controle" : "Espectador"} <Copy />
-          </button>
+        {offline ? (
+          <button onClick={() => reconnect.current()}>Reconectar à sala</button>
+        ) : (
+          room && (
+            <button
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(location.href)
+                  .then(() => notice("Convite copiado"))
+              }
+            >
+              <UsersRound />
+              {count
+                ? `${count} · ${host.current ? "Controle" : "Espectador"}`
+                : "Conectando…"}{" "}
+              <Copy />
+            </button>
+          )
         )}
       </div>
       {converting ? (

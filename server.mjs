@@ -198,15 +198,17 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
         req.headers.range,
         controller.signal,
         (m, asset, range) =>
-          fetch(
-            "https://cinecorp.cz-santosf.workers.dev/api/play/" +
-              m.id +
-              (asset ? "/" + asset : ""),
-            { headers: range ? { range } : {} },
-          ).then(
-            (r) =>
-              new Response(r.body, { status: r.status, headers: r.headers }),
-          ),
+          source
+            .fetch(
+              "https://cinecorp.cz-santosf.workers.dev/api/play/" +
+                m.id +
+                (asset ? "/" + asset : ""),
+              { headers: range ? { range } : {} },
+            )
+            .then(
+              (r) =>
+                new Response(r.body, { status: r.status, headers: r.headers }),
+            ),
       );
       response.headers.forEach((value, key) => res.header(key, value));
       return res.code(response.status).send(response.body);

@@ -11,7 +11,7 @@ import {
   browse,
   shelfKey,
 } from "./src/library.js";
-import { captions } from "./src/captions.js";
+import { captions, indexCaptions } from "./src/captions.js";
 
 test("Biblioteca distingue convidados, progresso, lista e conclusão", () => {
   assert.notEqual(shelfKey(null), shelfKey({ id: 1 }));
@@ -62,6 +62,21 @@ test("Lê legendas SRT e VTT sem interpretar marcação", () => {
     "Teste",
   );
   assert.deepEqual(captions("00:03.000 --> 00:01.000\nInválida"), []);
+});
+test("Busca de legendas respeita intervalos, sobreposições e retrocessos", () => {
+  const at = indexCaptions(
+    captions(
+      "00:07.000 --> 00:08.000\nFinal\n\n00:03.000 --> 00:06.000\nSegunda\n\n00:01.000 --> 00:05.000\nPrimeira",
+    ),
+  );
+  assert.equal(at(0), undefined);
+  assert.equal(at(4).text, "Primeira");
+  assert.equal(at(5).text, "Segunda");
+  assert.equal(at(6), undefined);
+  assert.equal(at(7).text, "Final");
+  assert.equal(at(8), undefined);
+  assert.equal(at(1).text, "Primeira");
+  assert.equal(indexCaptions([])(0), undefined);
 });
 test("Votos e fila duram por conexão, apenas anfitrião abre intervalo", () => {
   const peer = () => ({
@@ -595,6 +610,24 @@ test("Consulta alternativa exige título sem ambiguidade e preserva dados existe
     }),
   );
   assert.equal(b.poster, undefined);
+});
+test("Servidor local usa a fonte injetada também para o plano AVI", async (t) => {
+  const requests = [];
+  const server = await createApp(":memory:", {
+    async fetch(url) {
+      requests.push(new URL(url).pathname);
+      if (requests.length === 1)
+        return Response.json({
+          movies: [{ ...newMovie, fileName: "teste.avi" }],
+        });
+      return Response.json({ status: "native", fixture: true });
+    },
+  });
+  t.after(() => server.close());
+  const [film] = (await server.inject("/api/catalog")).json();
+  const route = "/api/play/" + film.id + "/plan";
+  assert.equal((await server.inject(route)).json().fixture, true);
+  assert.deepEqual(requests, ["/api/drive/catalog", route]);
 });
 test("Nome AVI com MP4 completo na origem funciona sem esperar outra conversão", async () => {
   let complete = true;

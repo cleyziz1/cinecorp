@@ -1,9 +1,11 @@
-import React, { useEffect, useState, useRef } from "react";
-import { captions } from "./captions";
+import React, { useEffect, useState, useRef, useMemo } from "react";
+import { captions, indexCaptions } from "./captions";
 const clock = (t) =>
   new Date(Math.max(0, t || 0) * 1000).toISOString().slice(11, 19);
 export function Extras({
   movie,
+  panel,
+  show,
   video,
   options,
   extras,
@@ -21,14 +23,16 @@ export function Extras({
   rate,
   ended,
 }) {
-  const [panel, show] = useState(false),
-    [timer, sleep] = useState(0),
+  const [timer, sleep] = useState(0),
     [notice, tell] = useState(""),
     [subs, subtitle] = useState([]),
     [delay, offset] = useState(0),
     [choice, choose] = useState(""),
     [count, tick] = useState(null);
   const [ready, check] = useState(false);
+  useEffect(() => {
+    if (!session) check(false);
+  }, [!!session]);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!session?.until) return;
@@ -67,7 +71,14 @@ export function Extras({
   }, [ended, room, next?.id, options.auto]);
   useEffect(() => {
     if (count === null) return;
-    if (!ended || document.hidden || room) {
+    if (
+      !ended ||
+      document.hidden ||
+      document.pictureInPictureElement ||
+      room ||
+      !options.auto ||
+      !next
+    ) {
       tick(null);
       return;
     }
@@ -75,10 +86,19 @@ export function Extras({
       active.current();
       return;
     }
+    const cancel = () => tick(null);
+    const element = video.current;
+    document.addEventListener("visibilitychange", cancel);
+    element?.addEventListener("enterpictureinpicture", cancel);
     const handle = setTimeout(() => tick(count - 1), 1000);
-    return () => clearTimeout(handle);
-  }, [count, ended, room]);
-  const cue = subs.find((c) => time - delay >= c.from && time - delay < c.to);
+    return () => {
+      clearTimeout(handle);
+      document.removeEventListener("visibilitychange", cancel);
+      element?.removeEventListener("enterpictureinpicture", cancel);
+    };
+  }, [count, ended, room, options.auto, next?.id]);
+  const captionAt = useMemo(() => indexCaptions(subs), [subs]);
+  const cue = captionAt(time - Math.max(-60, Math.min(60, Number(delay) || 0)));
   const canSkip = !room && extras.intro > time && extras.intro < duration;
   const credits =
     !room && extras.credits > 0 && time >= extras.credits && time < duration;
@@ -357,7 +377,7 @@ export function Extras({
                     max="60"
                     step=".25"
                     value={delay}
-                    onChange={(e) => offset(+e.target.value)}
+                    onChange={(e) => offset(e.target.value)}
                   />
                 </label>
                 <label>

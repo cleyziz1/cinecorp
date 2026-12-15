@@ -22,6 +22,10 @@ Melhorar filmes no desktop, biblioteca e experiência de assistir em grupo. Recu
 
 Claude pode começar escrevendo os cenários contra a interface atual. Antes de validar o resultado, usar o commit de implementação comunicado pelo Codex. Se houver defeito em arquivo do Codex, documentar o caso e o patch sugerido. Não editar simultaneamente.
 
+## Revisão remota após a primeira entrega
+
+A suíte do Claude está em `origin/claude/corp-qa` no commit `c2f644f`. Para revisar o PR #24, use `git fetch origin codex/corp-livre` e registre o resultado de `git rev-parse origin/codex/corp-livre`. Mantenha a branch do Claude separada. Aponte QA_ROOT para uma exportação limpa desse SHA com dependências e build local, sem streams.json real. O harness cria seu próprio mapa sintético nessa exportação. Execute `node --test qa/desktop.test.mjs` a partir da cópia do Claude. Não use a URL de preview para login ou cadastro.
+
 ## Preparação do Claude em PowerShell
 
 ```powershell
@@ -42,7 +46,7 @@ git status --short --branch
 git check-ignore streams.json
 ```
 
-O mapa local de mídia é ignorado. Não imprimir nem versionar seu conteúdo. Não copiar .env, cine.sqlite, tokens ou pastas de configuração. Quando o Codex comunicar um novo SHA e a árvore estiver limpa, usar `git merge --ff-only codex/corp-livre` antes de fazer commits de QA. Se já houver commits próprios, alinhar a base com o Codex. Evitar reset, clean, stash de terceiros e force push.
+O mapa local de mídia é ignorado. Não imprimir nem versionar seu conteúdo. Não copiar .env, cine.sqlite, tokens ou pastas de configuração. Somente se a branch local ainda não tiver trabalho próprio, quando o Codex comunicar um novo SHA e a árvore estiver limpa, usar `git merge --ff-only codex/corp-livre` antes de fazer commits de QA. Se já houver commits próprios, alinhar a base com o Codex. Evitar reset, clean, stash de terceiros e force push.
 
 ## Critérios de aceite do Claude
 

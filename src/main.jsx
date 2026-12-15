@@ -1,3 +1,4 @@
+import { useCarousel } from "./useCarousel";
 import Preview from "./Preview";
 import React, {
   useState as use,
@@ -12,6 +13,7 @@ import {
   ChevronRight,
   ChevronDown,
   Play,
+  Pause,
   Plus,
   Check,
   UsersRound,
@@ -37,7 +39,7 @@ import seed from "./films.json";
 import Lives from "./Lives";
 import Player from "./Player";
 const Scene = lazy(() => import("./Scene"));
-const highlights = [7, 5, 9, 2, 16].map((i) => seed[i].id);
+const highlights = [7, 5, 9, 2, 16, 10, 3].map((i) => seed[i].id);
 const selection = [5, 16, 2, 41, 9, 24, 22, 25, 4, 45, 7, 43].map(
   (i) => seed[i].id,
 );
@@ -48,6 +50,8 @@ const short = [
   "Ao atravessar uma porta secreta, Coraline encontra uma versão perfeita de sua vida. Mas esse novo mundo esconde um preço assustador.",
   "Durante a Segunda Guerra Mundial, um físico lidera o Projeto Manhattan e muda para sempre o destino da humanidade.",
   "Uma pista leva Judy e Nick até um réptil misterioso. Para desvendar o caso, a dupla precisa explorar novos cantos de Zootopia.",
+  "Em 1993, Chun-Li reúne os antigos rivais Ryu e Ken para disputar um torneio que esconde uma conspiração.",
+  "Para reencontrar seu pai no Olimpo, Hércules precisa provar que ser um herói exige muito mais que força.",
 ];
 const clean = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 import { avatars, portrait, defaults, qualities, speeds } from "./settings";
@@ -145,7 +149,6 @@ function App() {
     ),
     [modal, show] = use(""),
     [selected, select] = use(featured[0]),
-    [index, setIndex] = use(0),
     [genre, filter] = use(""),
     [query, search] = use(""),
     [avatar, choose] = use(0),
@@ -156,7 +159,11 @@ function App() {
     [room, setRoom] = use(""),
     [pending, saveAfter] = use(null);
   const film = byId.get(selected.id) || selected;
-  const hero = featured[index] || featured[0],
+  const { heroRef, index, paused, toggle, goTo, setFocused } = useCarousel(
+    featured.length,
+    page === "Início" && !modal,
+  );
+  const hero = featured[index],
     slide = highlights.indexOf(hero.id),
     library = user?.library || [],
     status = (m) => library.find((x) => x.movie === m.id) || {};
@@ -373,16 +380,28 @@ function App() {
         <Lives />
       ) : home ? (
         <>
-          <main className="hero">
-            <img
-              className="back"
-              key={hero.id}
-              src={hero.backdrop}
-              alt=""
-              fetchPriority="high"
-            />
+          <main
+            className="hero"
+            ref={heroRef}
+            aria-label="Filmes em destaque"
+            aria-roledescription="carrossel"
+          >
+            {featured.map((m) => (
+              <img
+                className={m.id === hero.id ? "back current" : "back"}
+                key={m.id}
+                src={m.backdrop || m.poster}
+                alt=""
+                fetchPriority={m.id === hero.id ? "high" : "low"}
+              />
+            ))}
             <Suspense fallback={null}>{!modal && <Scene />}</Suspense>
-            <div className="copy" key={index}>
+            <div
+              className="copy"
+              key={hero.id}
+              onFocus={(e) => setFocused(e.target.matches(":focus-visible"))}
+              onBlur={() => setFocused(false)}
+            >
               <div className="eyebrow">
                 <span>///</span> EM DESTAQUE
               </div>
@@ -403,34 +422,46 @@ function App() {
               <p>{short[slide] || hero.overview.slice(0, 156)}</p>
               {actions(hero)}
             </div>
-            <div className="slides">
-              <button
-                className="circle"
-                aria-label="Destaque anterior"
-                onClick={() =>
-                  setIndex((index + featured.length - 1) % featured.length)
-                }
-              >
-                <ChevronLeft />
-              </button>
-              <div>
-                {featured.map((m, i) => (
-                  <button
-                    key={i}
-                    aria-label={m.title}
-                    className={index === i ? "on" : ""}
-                    onClick={() => setIndex(i)}
-                  />
-                ))}
+            {featured.length > 1 && (
+              <div className="slides">
+                <button
+                  className="circle"
+                  onClick={toggle}
+                  aria-label={paused ? "Retomar destaques" : "Pausar destaques"}
+                >
+                  {paused ? (
+                    <Play size={16} fill="currentColor" />
+                  ) : (
+                    <Pause size={16} fill="currentColor" />
+                  )}
+                </button>
+                <button
+                  className="circle"
+                  aria-label="Destaque anterior"
+                  onClick={() => goTo(index - 1)}
+                >
+                  <ChevronLeft />
+                </button>
+                <div>
+                  {featured.map((m, i) => (
+                    <button
+                      key={m.id}
+                      aria-current={index === i ? "true" : undefined}
+                      aria-label={m.title}
+                      className={index === i ? "on" : ""}
+                      onClick={() => goTo(i)}
+                    />
+                  ))}
+                </div>
+                <button
+                  className="circle"
+                  aria-label="Próximo destaque"
+                  onClick={() => goTo(index + 1)}
+                >
+                  <ChevronRight />
+                </button>
               </div>
-              <button
-                className="circle"
-                aria-label="Próximo destaque"
-                onClick={() => setIndex((index + 1) % featured.length)}
-              >
-                <ChevronRight />
-              </button>
-            </div>
+            )}
           </main>
           <div className="rows">
             <Row

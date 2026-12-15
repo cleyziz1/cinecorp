@@ -4,6 +4,8 @@ Projeto independente em React, Vite, Three.js, Fastify e SQLite. Use o arquivo *
 
 ## Uso
 
+Os destaques da página inicial alternam a cada sete segundos. Use os controles para pausar, retomar ou escolher um filme. A rotação para enquanto a aba ou o destaque estão fora de vista, quando há uma janela aberta ou durante a navegação pelo teclado na ficha. Com redução de movimento, o carrossel começa pausado.
+
 - Clique no avatar no topo para entrar ou criar conta. Cada personagem tem um retrato no atlas `public/elenco.png` e um modelo geométrico animado em `src/Scene.jsx`. A geração dos retratos está documentada em [prompt.md](prompt.md).
 - Abra o título em destaque ou um cartaz para ver detalhes. O botão Minha lista salva o filme. Na versão local, contas e histórico ficam no arquivo local `cine.sqlite`. Não há recuperação por e-mail.
 - No player, use espaço para pausar, setas para saltar 10 segundos, F para tela cheia e Esc para voltar. A posição é salva a cada dez segundos e na saída para usuários conectados.

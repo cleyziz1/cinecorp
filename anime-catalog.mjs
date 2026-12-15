@@ -96,13 +96,16 @@ export async function lookupAnime(path, request = fetch) {
   const url = pageURL(path);
   if (!url)
     return { status: 400, body: { error: "Endereço de anime inválido." } };
+  let reason = "network";
   try {
     const r = await request(url, {
       redirect: "error",
       signal: AbortSignal.timeout(9000),
     });
+    reason = r.ok ? "format" : "http-" + r.status;
     if (!r.ok || !r.headers.get("content-type")?.includes("text/html"))
       throw Error();
+    reason = "body";
     const chunks = [];
     let size = 0;
     for await (const chunk of r.body) {
@@ -110,6 +113,7 @@ export async function lookupAnime(path, request = fetch) {
       if (size > 3000000) throw Error();
       chunks.push(chunk);
     }
+    reason = "parse";
     return {
       status: 200,
       body: parseAnime(Buffer.concat(chunks).toString("utf8"), url),
@@ -117,6 +121,7 @@ export async function lookupAnime(path, request = fetch) {
   } catch {
     return {
       status: 502,
+      reason,
       body: {
         error:
           "O Animes Online não respondeu. Tente novamente ou abra no site.",

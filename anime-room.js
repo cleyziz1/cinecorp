@@ -38,6 +38,9 @@ export function relayAnime(peers, ws, raw) {
   ) {
     send({
       type: "clock",
+      ...(typeof m.video === "string" && /^[\w-]{11}$/.test(m.video)
+        ? { video: m.video }
+        : {}),
       time: m.time,
       playing: m.playing,
       rate: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(m.rate)

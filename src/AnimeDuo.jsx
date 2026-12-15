@@ -12,7 +12,7 @@ export function animeInvite() {
     );
   if (match) return { id: match[1], key: match[2], slug: match[3] };
 }
-export default function AnimeDuo({ active, stage, invite, leave }) {
+export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
   const guest = !!invite;
   const [share, chooseShare] = useState(false);
   const [setup, showSetup] = useState(false);
@@ -31,12 +31,18 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
     invite?.slug ||
     (active.episode && new URL(active.url).pathname.split("/")[2]);
   const key =
+    active.id ||
     invite?.key ||
     (active.video
       ? new URL(active.url).searchParams.get("v")
       : share
         ? "tab"
         : "episode/" + slug);
+  const group = active.show?.ids[0] || key;
+  const current = useRef(key);
+  useEffect(() => {
+    current.current = key;
+  }, [key]);
   const tab = key === "tab",
     local = blogger && !tab;
 
@@ -106,7 +112,7 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
         stopCapture(stream);
         return;
       }
-      setRoom({ id: invite?.id || crypto.randomUUID(), stream, key });
+      setRoom({ id: invite?.id || crypto.randomUUID(), stream, key: group });
     } catch (e) {
       chooseShare(false);
       notify(
@@ -120,7 +126,7 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
   }
   useEffect(() => {
     if (!room) return;
-    if (room.key !== key) {
+    if (room.key !== group) {
       setRoom(null);
       linkTo("");
       notify("Episódio alterado. Crie um novo convite para assistir junto.");
@@ -162,6 +168,7 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
       const state = p.getPlayerState();
       send({
         type: "clock",
+        video: active.show ? current.current : undefined,
         time: p.getCurrentTime(),
         playing: state === 1,
         rate: p.getPlaybackRate(),
@@ -199,7 +206,8 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
       const m = JSON.parse(e.data);
       if (m.type === "count") {
         paired = m.count === 2;
-        if (!guest) linkTo(location.origin + "/#anime/" + id + "/" + key);
+        if (!guest)
+          linkTo(location.origin + "/#anime/" + id + "/" + current.current);
         peer?.close();
         peer = null;
         if (!paired) {
@@ -221,6 +229,13 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
       } else if (blogger) peer?.receive(m);
       else if (m.type === "clock") {
         last = { ...m, at: performance.now() };
+        if (active.show && m.video && current.current !== m.video) {
+          if (active.show.ids.includes(m.video)) {
+            initial = true;
+            onEpisode(m.video);
+          }
+          return;
+        }
         follow();
       }
     };
@@ -238,7 +253,15 @@ export default function AnimeDuo({ active, stage, invite, leave }) {
       peer?.close();
       ws.close();
     };
-  }, [room, key]);
+  }, [room, group]);
+  useEffect(() => {
+    if (room && !guest && active.show)
+      linkTo((previous) =>
+        previous
+          ? location.origin + "/#anime/" + room.id + "/" + key
+          : previous,
+      );
+  }, [room, guest, key]);
   const [copied, copy] = useState(false);
   return (
     <>

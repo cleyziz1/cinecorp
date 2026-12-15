@@ -661,6 +661,18 @@ test("Convite de anime admite apenas uma dupla e encerra quando o anfitrião sai
   assert.equal(messages.length, 0);
   relayAnime(peers, host.ws, JSON.stringify(clock));
   assert.deepEqual(messages.pop(), clock);
+
+  const episode = { ...clock, video: "wKhayTDRXmc" };
+  relayAnime(peers, guest.ws, JSON.stringify(episode));
+  assert.equal(messages.length, 0);
+  relayAnime(peers, host.ws, JSON.stringify(episode));
+  assert.deepEqual(messages.pop(), episode);
+  relayAnime(
+    peers,
+    host.ws,
+    JSON.stringify({ ...clock, video: "https://example.org/" }),
+  );
+  assert.deepEqual(messages.pop(), clock);
   const offer = { type: "offer", sdp: "v=0" };
   relayAnime(peers, host.ws, JSON.stringify(offer));
   assert.deepEqual(messages.pop(), offer);
@@ -731,4 +743,25 @@ test("Extensão controla apenas o vídeo local da dupla e ignora outras origens"
   });
   assert.equal(messages.at(-1).time, 96);
   assert.equal(messages.at(-1).playing, true);
+});
+
+import { filterSeries, episodeFor, series, total } from "./src/freeAnime.js";
+test("Catálogo gratuito tem convites únicos e filtros por nome e idioma", () => {
+  assert.equal(new Set(series.flatMap((s) => s.ids)).size, total);
+  for (const show of series) {
+    assert.ok(show.ids.length > 1);
+    for (const [i, id] of show.ids.entries()) {
+      const item = episodeFor(id);
+      assert.equal(item.index, i);
+      assert.equal(item.show, show);
+      assert.ok(item.video);
+      assert.ok(
+        item.embed.startsWith("https://www.youtube-nocookie.com/embed/"),
+      );
+    }
+  }
+  assert.equal(episodeFor("invalido"), null);
+  assert.equal(filterSeries("cavaleiros zodiaco", "Dublado")[0].ids.length, 13);
+  assert.equal(filterSeries("devil may cry", "Dublado").length, 0);
+  assert.equal(filterSeries("devil may cry", "Legendado").length, 1);
 });

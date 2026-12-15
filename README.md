@@ -54,6 +54,10 @@ Em Perfil, escolha um dos nove avatares e edite o apelido. Em Configurações, s
 
 ## Assistir junto em Animes
 
+**Em dupla · Grátis** é o catálogo padrão. Escolha uma série, use a lista de episódios e abra uma sala. Cada pessoa reproduz o vídeo no player oficial incorporado. A mensagem de relógio pode incluir o ID do episódio, e o convidado acompanha apenas trocas dentro da mesma série. Este fluxo dispensa extensões e compartilhamento de tela. O YouTube pode exibir anúncios ou limitar a disponibilidade por região.
+
+A seleção em src/freeAnime.json foi feita a partir de links de canais oficiais encontrados na [Sessão Grátis](https://cosmonautageek.com/sessao-gratis/) e conferidos no YouTube. A busca é local. O catálogo guarda IDs públicos dos vídeos, sem cópias de mídia ou chave de API.
+
 Abra o episódio, escolha **Assistir junto** e copie o convite privado. A outra pessoa abre o link e escolhe **Entrar na sala**. Só há uma vaga. Encerrar a sala ou sair da aba Animes fecha a transmissão. O convite não aparece em Lives.
 
 O YouTube usa o relógio do anfitrião. No Animes Online, **Assistir junto** usa dois players independentes. Em cada computador, baixe [a extensão do CineCorp](https://cinecorpomp.vercel.app/cinecorp-sync.zip), extraia a pasta e use a opção de carregar uma extensão sem compactação no modo de desenvolvedor do Chrome, Edge ou Brave. Recarregue a página e dê play uma vez em cada aparelho. O convite corresponde a um episódio. Ao mudar de episódio, crie outro convite.

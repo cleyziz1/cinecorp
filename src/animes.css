@@ -304,3 +304,106 @@
   margin-bottom: 0;
   font-size: 14px;
 }
+
+.animeTabs,
+.seriesFilters,
+.seriesNav,
+.seriesHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.animeTabs {
+  margin: 0 0 20px;
+  border-bottom: 1px solid #ffffff20;
+  gap: 24px;
+}
+.animeTabs button {
+  border-bottom: 3px solid transparent;
+  padding: 12px 0;
+  color: #aaaab2;
+}
+.animeTabs button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: white;
+}
+.seriesHeading {
+  justify-content: space-between;
+  margin: 32px 0 18px;
+}
+.seriesHeading h3 {
+  margin: 0;
+}
+.seriesHeading p {
+  margin: 6px 0 0;
+}
+.seriesFilters button,
+.seriesNav button,
+.seriesNav select {
+  font-size: 14px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #1c1c21;
+  border: 1px solid #ffffff22;
+}
+.seriesFilters button[aria-pressed="true"] {
+  background: #ff582f1a;
+  border-color: #ff582f99;
+  color: #ff967b;
+}
+.seriesNav {
+  margin: 16px auto 30px;
+}
+.seriesNav div {
+  margin-right: auto;
+}
+.seriesNav small {
+  display: block;
+  color: #b8b6bf;
+  margin-top: 4px;
+}
+.seriesNav button {
+  display: grid;
+  place-items: center;
+}
+.seriesNav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.seriesNav select {
+  width: auto;
+}
+.animeGrid em {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  background: #08080bea;
+  border-radius: 6px;
+  font-style: normal;
+  font-size: 12px;
+  padding: 5px 9px;
+  color: white;
+}
+@media (max-width: 650px) {
+  .seriesNav div {
+    width: 100%;
+  }
+  .seriesNav select {
+    flex: 1;
+  }
+  .animeTabs {
+    gap: 15px;
+  }
+  .animeTabs button {
+    font-size: 13px;
+  }
+  .seriesFilters {
+    gap: 6px;
+  }
+  .seriesFilters button {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}

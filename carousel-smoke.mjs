@@ -117,6 +117,16 @@ try {
       await page.evaluate(() => document.body.scrollWidth <= innerWidth),
     );
   }
+  await input.fill("lost canvas");
+  await control("Buscar");
+  await page.locator(".seriesNav").waitFor();
+  assert.equal(await page.locator(".syncSetup").count(), 0);
+  await control("Próximo episódio");
+  assert.ok(
+    (await page.locator(".animeBar strong").innerText()).endsWith("Episódio 2"),
+  );
+  await control("Fechar episódio");
+  await control("Animes Online");
   await input.fill("Naruto");
   await control("Abrir");
   const frame = page.locator(".animeStage iframe");

@@ -215,6 +215,45 @@ export async function media(source, path, asset, range, signal) {
   return new Response(upstream.body, { status: upstream.status, headers });
 }
 
+// A grade é pública, mas o cliente só precisa da imagem e da geometria.
+async function storyboard(source, path, signal) {
+  const base = origin + "/api/videos/" + fileOf(path) + "/";
+  const options = { redirect: "manual", signal };
+  const missing = () => new Response(null, { status: 404 });
+  const meta = await source.fetch(base + "thumbnails/meta", options);
+  if (!meta.ok) {
+    await meta.body?.cancel();
+    return missing();
+  }
+  const { available, source: kind, cols, rows, count } = await meta.json();
+  if (
+    !available ||
+    kind !== "storyboard" ||
+    ![cols, rows, count].every((n) => Number.isInteger(n) && n > 0) ||
+    cols > 64 ||
+    rows > 64 ||
+    count > cols * rows
+  )
+    return missing();
+  const image = await source.fetch(base + "storyboard.jpg", options);
+  if (
+    image.status !== 200 ||
+    image.headers.get("content-type")?.split(";")[0] !== "image/jpeg"
+  ) {
+    await image.body?.cancel();
+    return missing();
+  }
+  return new Response(image.body, {
+    headers: {
+      "content-type": "image/jpeg",
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, max-age=3600",
+      "x-storyboard": [cols, rows, count].join(","),
+      "access-control-expose-headers": "X-Storyboard",
+    },
+  });
+}
+
 export async function serveCatalog(
   catalog,
   source,
@@ -231,6 +270,8 @@ export async function serveCatalog(
   const path = match && (await catalog.lookup(source, match[1]));
   if (!path) return new Response(null, { status: 404 });
   try {
+    if (match[2] === "storyboard.jpg")
+      return await storyboard(source, path, signal);
     if (converted && (!match[2] || ["plan", "compat.mp4"].includes(match[2]))) {
       const film = (await catalog.list(source)).find((m) => m.id === match[1]);
       if (film?.avi) {

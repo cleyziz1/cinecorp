@@ -857,3 +857,46 @@ test("IA só nos quatro filmes selecionados, com proporção e opção de deslig
   }
   assert.ok(!detailPlan(853, 480, 0, "auto", "b5f3e7ba55ef").ai);
 });
+
+test("Prévia usa a grade do filme sem aceitar URLs externas ou mídia inválida", async (t) => {
+  let meta = {
+    available: true,
+    source: "storyboard",
+    cols: 12,
+    rows: 12,
+    count: 144,
+    spriteUrl: "https://example.org",
+  };
+  let type = "image/jpeg";
+  const requests = [];
+  const server = await createApp(":memory:", {
+    async fetch(url, options) {
+      const path = new URL(url).pathname;
+      requests.push(path);
+      if (path === "/api/drive/catalog")
+        return Response.json({ movies: [newMovie] });
+      if (path === base + "thumbnails/meta") return Response.json(meta);
+      assert.equal(path, base + "storyboard.jpg");
+      assert.equal(options.redirect, "manual");
+      return new Response("jpeg", { headers: { "content-type": type } });
+    },
+  });
+  t.after(() => server.close());
+  const [m] = (await server.inject("/api/catalog")).json();
+  const route = "/api/play/" + m.id + "/storyboard.jpg";
+  const result = await server.inject(route);
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.headers["x-storyboard"], "12,12,144");
+  assert.equal(result.headers["content-type"], "image/jpeg");
+  assert.equal(result.body, "jpeg");
+  assert.equal(requests.at(-1), base + "storyboard.jpg");
+  type = "text/html";
+  assert.equal((await server.inject(route)).statusCode, 404);
+  meta.count = 145;
+  assert.equal((await server.inject(route)).statusCode, 404);
+  assert.equal(requests.at(-1), base + "thumbnails/meta");
+  assert.equal(
+    (await server.inject("/api/play/abcdef123456/storyboard.jpg")).statusCode,
+    404,
+  );
+});

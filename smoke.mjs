@@ -110,6 +110,30 @@ try {
     null,
     { timeout: 30000 },
   );
+  await q.mouse.move(100, 100);
+  const line = q.locator(".movieTimeline");
+  const bounds = await line.boundingBox();
+  assert.ok(await line.locator("input").isDisabled());
+  const frames = new Set();
+  for (const fraction of [0.01, 0.5, 0.99]) {
+    await q.mouse.move(bounds.x + fraction * bounds.width, bounds.y + 10);
+    const thumb = q.locator(".seekPreview canvas");
+    await thumb.waitFor({ timeout: 12000 });
+    await q.waitForFunction(
+      () =>
+        document
+          .querySelector(".seekPreview canvas")
+          ?.getContext("2d")
+          .getImageData(0, 0, 1, 1).data[3] === 255,
+    );
+    const rect = await thumb.boundingBox();
+    assert.ok(rect.x >= 0 && rect.x + rect.width <= q.viewportSize().width);
+    frames.add(await thumb.evaluate((c) => c.toDataURL()));
+  }
+  assert.ok(frames.size >= 2);
+  await q.mouse.move(100, 100);
+  assert.equal(await q.locator(".seekPreview").count(), 0);
+  console.log("Prévia do espectador OK");
   const pos = (page) => page.locator("video").evaluate((v) => v.currentTime);
   const gap = Math.abs((await pos(q)) - (await pos(p)));
   assert.ok(gap < 2);

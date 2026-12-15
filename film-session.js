@@ -52,7 +52,16 @@ export function filmSession(peers, read, write) {
     else return false;
     write(peer, { ...s, sent: now });
     const session = snapshot();
-    for (const p of peers) p.send(JSON.stringify({ session }));
+    // Clientes antigos só distinguem avisos de presença e o relógio.
+    for (const p of peers)
+      p.send(
+        JSON.stringify({
+          host: p === peers[0],
+          count: peers.length,
+          session,
+          activity: true,
+        }),
+      );
     return true;
   }
   return { snapshot, update };

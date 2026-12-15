@@ -29,6 +29,16 @@ export function Extras({
     [choice, choose] = useState(""),
     [count, tick] = useState(null);
   const [ready, check] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!session?.until) return;
+    setNow(Date.now());
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, session.until - Date.now()) + 10,
+    );
+    return () => clearTimeout(timer);
+  }, [session?.until]);
   const active = useRef(advance);
   active.current = advance;
   useEffect(() => {
@@ -219,14 +229,22 @@ export function Extras({
                 {host && (
                   <button
                     onClick={() => {
-                      video.current.pause();
-                      action("break", 5);
+                      if (
+                        send({
+                          kind: "break",
+                          value: session.until > now ? 0 : 5,
+                        })
+                      ) {
+                        if (!(session.until > now)) video.current.pause();
+                      } else tell("Aguarde um instante e tente novamente.");
                     }}
                   >
-                    Intervalo de 5 min
+                    {session.until > now
+                      ? "Encerrar intervalo"
+                      : "Intervalo de 5 min"}
                   </button>
                 )}
-                {session.until > Date.now() && (
+                {session.until > now && (
                   <small>
                     Intervalo até{" "}
                     {new Date(session.until).toLocaleTimeString("pt-BR")}

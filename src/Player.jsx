@@ -181,7 +181,7 @@ export default function Player({
         const data = JSON.parse(e.data);
         if (data.session) {
           updateSession(data.session);
-          if (!("host" in data)) return;
+          if (data.activity || !("host" in data)) return;
         }
         if ("host" in data) {
           host.current = data.host;
@@ -189,6 +189,8 @@ export default function Player({
           sync();
           return;
         }
+        if (!Number.isFinite(data.time) || typeof data.paused !== "boolean")
+          return;
         if (Math.abs(v.currentTime - data.time) > 1.25 && v.readyState)
           v.currentTime = data.time;
         if (data.paused) v.pause();

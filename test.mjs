@@ -174,6 +174,17 @@ test("lista, posição, avatar e isolamento", async () => {
     await post("save", { movie, duration: 50, position: 12 }, cookie)
   ).json().user;
   assert.equal(u.library[0].position, 12);
+  assert.ok(u.library[0].stamp > 0);
+  assert.equal(
+    (
+      await post(
+        "save",
+        { movie, accountId: "outra-conta", position: 14, duration: 50 },
+        cookie,
+      )
+    ).statusCode,
+    409,
+  );
   assert.equal(u.library[0].saved, 1);
   assert.equal(
     (await post("save", { avatar: 3 }, cookie)).json().user.avatar,

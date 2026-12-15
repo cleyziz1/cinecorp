@@ -167,6 +167,7 @@ function App() {
   const [shelf, patch, warning] = useShelf(user);
   const [filters, refine] = use({});
   const [restart, resetPosition] = use(false);
+  const epoch = useRef(0);
   const { heroRef, order, index, paused, toggle, goTo, setFocused } =
     useCarousel(films, highlights, page === "Início" && !modal);
   const featured = available(order);
@@ -236,6 +237,9 @@ function App() {
     else patch(m.id, { ...data, ...changes });
   }
   async function api(route, data) {
+    const requestEpoch = ["login", "register", "logout"].includes(route)
+      ? ++epoch.current
+      : epoch.current;
     const response = await fetch(
       "/api/" + route,
       data
@@ -251,7 +255,7 @@ function App() {
     );
     const result = await response.json();
     if (!response.ok) throw Error(result.error || "Tente novamente.");
-    setUser(result.user);
+    if (requestEpoch === epoch.current) setUser(result.user);
     return result.user;
   }
   useEffect(() => {
@@ -299,6 +303,7 @@ function App() {
   function open(type, m = film) {
     resetPosition(false);
     select(m);
+    if (type === "info") document.querySelector("dialog")?.scrollTo(0, 0);
     show(type);
     fail("");
     choose(user?.avatar || 0);

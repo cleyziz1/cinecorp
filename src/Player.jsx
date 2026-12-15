@@ -1,3 +1,4 @@
+import Timeline from "./Timeline";
 import { aiMovies, detailPlan } from "./detailPlan";
 import { renderMovie } from "./movieDetail";
 import { prepareMovie } from "./portuguese";
@@ -205,7 +206,8 @@ export default function Player({
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   });
-  const hidden = playing && !controls && !error;
+  const [previewing, preview] = use(false);
+  const hidden = playing && !controls && !error && !previewing;
   return (
     <div
       className={"player " + (hidden ? "hidden" : "")}
@@ -352,15 +354,15 @@ export default function Player({
             </div>
           )}
         </div>
-        <input
-          aria-label="Posição"
-          type="range"
-          min={0}
-          max={duration || 1}
-          value={time}
-          step=".1"
+        <Timeline
+          key={movie.id}
+          src={endpoint + "/api/play/" + movie.id + "/storyboard.jpg"}
+          time={time}
+          duration={duration}
           disabled={!host.current}
-          onChange={(e) => seek(+e.target.value)}
+          seek={seek}
+          clock={clock}
+          preview={preview}
         />
         <div className="flex">
           <button

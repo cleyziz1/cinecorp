@@ -1541,3 +1541,52 @@ center .primary {
   color: #ff9c7b;
   white-space: nowrap;
 }
+.movieTimeline {
+  position: relative;
+  height: 24px;
+}
+.movieTimeline input {
+  display: block;
+  margin: 0;
+}
+.movieTimeline input:disabled {
+  pointer-events: none;
+}
+.seekPreview {
+  --half: min(84px, 48%, 13vh);
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: clamp(var(--half), var(--cursor), calc(100% - var(--half)));
+  transform: translateX(-50%);
+  width: calc(2 * var(--half));
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 3;
+}
+.seekPreview canvas {
+  width: 100%;
+  height: auto;
+  border: 1px solid #ffffff50;
+  background: #101015;
+  box-shadow: 0 8px 24px #000c;
+  border-radius: 8px;
+}
+.seekPreview span {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid #ffffff30;
+  border-radius: 20px;
+  padding: 3px 10px;
+  background: #0b0b10f5;
+  box-shadow: 0 3px 10px #0009;
+}
+@media (max-height: 360px) {
+  .seekPreview canvas {
+    max-height: 16vh;
+    width: auto;
+    max-width: 100%;
+  }
+}

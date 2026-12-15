@@ -128,6 +128,8 @@ try {
     "https://www.blogger.com/video.g?token=example",
   );
   await page.locator(".animeDuo .primary").click();
+  await page.locator(".syncSetup a").waitFor();
+  await control("Compartilhar player");
   await control("Cancelar");
   await control("Fechar episódio");
   await page.locator(".animeGrid button").first().click();

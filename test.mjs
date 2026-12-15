@@ -667,3 +667,68 @@ test("Convite de anime admite apenas uma dupla e encerra quando o anfitrião sai
   announceAnime([guest]);
   assert.ok(closed);
 });
+
+import { runInNewContext } from "node:vm";
+import { readFileSync as readSyncFile } from "node:fs";
+test("Extensão controla apenas o vídeo local da dupla e ignora outras origens", async () => {
+  const script = readSyncFile(
+    new URL("./extension/player.js", import.meta.url),
+    "utf8",
+  );
+  const site = "https://cinecorpomp.vercel.app";
+  const messages = [];
+  const top = { postMessage: (m) => messages.push(m) };
+  const video = {
+    readyState: 4,
+    currentTime: 22,
+    paused: false,
+    playbackRate: 1,
+    pause() {
+      this.paused = true;
+    },
+    async play() {
+      this.paused = false;
+    },
+  };
+  let receive;
+  function load(parent) {
+    runInNewContext(script, {
+      location: { ancestorOrigins: [parent, site] },
+      window: { addEventListener: (_, fn) => (receive = fn) },
+      document: { querySelector: () => video, addEventListener() {} },
+      top,
+      performance,
+    });
+  }
+  load("https://example.org");
+  assert.equal(receive, undefined);
+  load("https://www.blogger.com");
+  const data = {
+    type: "cinecorp:sync",
+    role: "guest",
+    time: 96,
+    playing: false,
+    rate: 1,
+  };
+  receive({ origin: "https://example.org", source: top, data });
+  receive({ origin: site, source: {}, data });
+  assert.equal(video.currentTime, 22);
+  assert.equal(messages.length, 0);
+  receive({ origin: site, source: top, data });
+  assert.equal(video.currentTime, 96);
+  assert.equal(video.paused, true);
+  receive({
+    origin: site,
+    source: top,
+    data: { ...data, time: 96.1, playing: true },
+  });
+  assert.equal(video.paused, false);
+  assert.equal(video.currentTime, 96);
+  receive({
+    origin: site,
+    source: top,
+    data: { type: "cinecorp:sync", role: "host" },
+  });
+  assert.equal(messages.at(-1).time, 96);
+  assert.equal(messages.at(-1).playing, true);
+});

@@ -50,6 +50,10 @@ export default function Animes() {
       panel.current?.scrollIntoView({ block: "start" });
   }, [active?.embed, invite]);
   useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (invite?.slug)
+      open(provider + "episodio/" + invite.slug + "/", null, false, true);
+  }, [invite]);
   function close() {
     if (invite) {
       setInvite(null);
@@ -58,8 +62,8 @@ export default function Animes() {
     pending.current?.abort();
     set(null);
   }
-  async function open(input, title, next = false) {
-    if (invite) close();
+  async function open(input, title, next = false, joining = false) {
+    if (invite && !joining) close();
     const source = animeSource(input);
     if (!source) {
       warn(
@@ -158,7 +162,7 @@ export default function Animes() {
                 Abrir no site <ArrowUpRight size={17} />
               </a>
             )}
-            {(active.embed || invite) && (
+            {(active.embed || (invite && !invite.slug)) && (
               <button
                 aria-label="Tela cheia"
                 onClick={() =>
@@ -180,7 +184,7 @@ export default function Animes() {
           </div>
           {active.loading && <p role="status">Carregando…</p>}
           {active.message && <p role="alert">{active.message}</p>}
-          {(active.embed || invite) && (
+          {(active.embed || (invite && !invite.slug)) && (
             <AnimeDuo
               key={active.video ? active.url : invite?.id || "episode"}
               active={active}

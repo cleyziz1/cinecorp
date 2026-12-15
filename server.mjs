@@ -1,3 +1,9 @@
+import {
+  animeRoute,
+  canJoin,
+  announceAnime,
+  relayAnime,
+} from "./anime-room.js";
 import { lookupAnime } from "./anime-catalog.mjs";
 import { liveRoom } from "./live-room.js";
 import { validAvatar as valid, updateProfile } from "./src/settings.js";
@@ -37,7 +43,7 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
   const sql = (s) => db.prepare(s);
   await app.register(cookies);
   await app.register(rate, { global: false });
-  await app.register(websocket, { options: { maxPayload: 1024 } });
+  await app.register(websocket, { options: { maxPayload: 24576 } });
   app.addHook("onRequest", async (req, res) => {
     res
       .header("X-Content-Type-Options", "nosniff")
@@ -221,6 +227,27 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       publicRoom().announce();
     });
   });
+
+  const animeRooms = new Map();
+  app.get("/api/anime-room/:id/:role", { websocket: true }, (ws, req) => {
+    const match = animeRoute.exec(req.url);
+    if (!req.headers.origin || !match) return ws.close(1008);
+    const [, id, role] = match;
+    const peers = animeRooms.get(id) || [];
+    if (!canJoin(peers, role)) return ws.close(1008);
+    const peer = { ws, role };
+    peers.push(peer);
+    animeRooms.set(id, peers);
+    announceAnime(peers);
+    ws.on("message", (data, binary) =>
+      relayAnime(peers, ws, binary ? null : data.toString()),
+    );
+    ws.on("close", () => {
+      peers.splice(peers.indexOf(peer), 1);
+      if (!peers.length) animeRooms.delete(id);
+      else announceAnime(peers);
+    });
+  });
   const rooms = new Map();
   app.get("/api/room/:movie/:key", { websocket: true }, async (ws, req) => {
     const { movie, key } = req.params;
@@ -246,6 +273,7 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       );
     announce();
     ws.on("message", (raw) => {
+      if (raw.length > 1024) return ws.close(1008);
       if (peers.values().next().value !== ws) return;
       try {
         const { time, paused } = JSON.parse(raw);

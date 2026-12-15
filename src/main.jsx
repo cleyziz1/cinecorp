@@ -144,7 +144,11 @@ function App() {
 
   const [user, setUser] = use(null),
     [page, setPage] = use(() =>
-      location.hash.startsWith("#live/") ? "Lives" : "Início",
+      location.hash.startsWith("#anime/")
+        ? "Animes"
+        : location.hash.startsWith("#live/")
+          ? "Lives"
+          : "Início",
     ),
     [modal, show] = use(""),
     [selected, select] = use(seed[7]),

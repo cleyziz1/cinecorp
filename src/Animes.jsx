@@ -1,3 +1,4 @@
+import AnimeDuo, { animeInvite } from "./AnimeDuo";
 import React, { useState, useRef, useEffect } from "react";
 import {
   ArrowUpRight,
@@ -34,22 +35,31 @@ const shows = [
   ],
 ];
 export default function Animes() {
+  const [invite, setInvite] = useState(animeInvite);
   const [value, setValue] = useState(""),
-    [active, set] = useState(null),
+    [active, set] = useState(
+      invite ? { title: "Convite para assistir junto" } : null,
+    ),
     [error, warn] = useState("");
   const stage = useRef(null);
 
   const pending = useRef(null);
   const panel = useRef(null);
   useEffect(() => {
-    if (active?.embed) panel.current?.scrollIntoView({ block: "start" });
-  }, [active?.embed]);
+    if (active?.embed || invite)
+      panel.current?.scrollIntoView({ block: "start" });
+  }, [active?.embed, invite]);
   useEffect(() => () => pending.current?.abort(), []);
   function close() {
+    if (invite) {
+      setInvite(null);
+      history.replaceState(null, "", "/");
+    }
     pending.current?.abort();
     set(null);
   }
-  async function open(input, title) {
+  async function open(input, title, next = false) {
+    if (invite) close();
     const source = animeSource(input);
     if (!source) {
       warn(
@@ -67,7 +77,7 @@ export default function Animes() {
     }
     const controller = new AbortController();
     pending.current = controller;
-    set({ ...source, loading: true });
+    if (!next) set({ ...source, loading: true });
     const url = new URL(source.url);
     try {
       const response = await fetch(
@@ -143,10 +153,12 @@ export default function Animes() {
         <section ref={panel} className="animeStage">
           <div className="animeBar">
             <strong>{active.title}</strong>
-            <a href={active.url} target="_blank" rel="noopener noreferrer">
-              Abrir no site <ArrowUpRight size={17} />
-            </a>
-            {active.embed && (
+            {active.url && (
+              <a href={active.url} target="_blank" rel="noopener noreferrer">
+                Abrir no site <ArrowUpRight size={17} />
+              </a>
+            )}
+            {(active.embed || invite) && (
               <button
                 aria-label="Tela cheia"
                 onClick={() =>
@@ -168,17 +180,13 @@ export default function Animes() {
           </div>
           {active.loading && <p role="status">Carregando…</p>}
           {active.message && <p role="alert">{active.message}</p>}
-          {active.embed && (
-            <iframe
-              key={active.embed}
-              ref={stage}
-              title={active.title}
-              src={active.embed}
-              allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-              allowFullScreen
-              sandbox="allow-scripts allow-same-origin allow-presentation"
-              referrerPolicy="strict-origin-when-cross-origin"
-              className="animeVideo"
+          {(active.embed || invite) && (
+            <AnimeDuo
+              key={active.video ? active.url : invite?.id || "episode"}
+              active={active}
+              stage={stage}
+              invite={invite}
+              leave={close}
             />
           )}
           {active.episode && !active.embed && (
@@ -190,7 +198,16 @@ export default function Animes() {
           {active.items?.length > 0 && (
             <div className="animeLinks">
               {active.items.map((item) => (
-                <button key={item.url} onClick={() => open(item.url)}>
+                <button
+                  key={item.url}
+                  onClick={() =>
+                    open(
+                      item.url,
+                      null,
+                      active.episode && item.url.includes("/episodio/"),
+                    )
+                  }
+                >
                   {item.title}
                 </button>
               ))}

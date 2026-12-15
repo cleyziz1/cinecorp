@@ -1,3 +1,9 @@
+import {
+  animeRoute,
+  canJoin,
+  announceAnime,
+  relayAnime,
+} from "./anime-room.js";
 import { converted, upload } from "./drive.mjs";
 import { liveRoom } from "./live-room.js";
 import { DurableObject } from "cloudflare:workers";
@@ -134,6 +140,12 @@ export class Account extends DurableObject {
   }
 }
 export class Room extends DurableObject {
+  animePeers(exclude) {
+    return this.ctx
+      .getWebSockets("anime")
+      .filter((ws) => ws !== exclude && ws.readyState === 1)
+      .map((ws) => ({ ws, role: ws.deserializeAttachment().anime }));
+  }
   publicRoom(exclude) {
     return liveRoom(
       this.ctx.getWebSockets("live").filter((ws) => ws !== exclude),
@@ -154,6 +166,17 @@ export class Room extends DurableObject {
     );
   }
   fetch(request) {
+    const match = animeRoute.exec(new URL(request.url).pathname);
+    if (match) {
+      const role = match[2];
+      if (!canJoin(this.animePeers(), role))
+        return bad("Sala indisponível", 409);
+      const [client, server] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(server, ["anime"]);
+      server.serializeAttachment({ anime: role });
+      announceAnime(this.animePeers());
+      return new Response(null, { status: 101, webSocket: client });
+    }
     if (new URL(request.url).pathname === "/api/live-room") {
       if (this.ctx.getWebSockets("live").length >= 64)
         return bad("Sala cheia", 409);
@@ -175,13 +198,19 @@ export class Room extends DurableObject {
   }
   webSocketClose(ws, code, reason) {
     if (code !== 1006) ws.close(1000);
+    if (ws.deserializeAttachment()?.anime)
+      return announceAnime(this.animePeers(ws));
     if (ws.deserializeAttachment()?.role) return this.publicRoom(ws).announce();
     this.announce();
   }
   webSocketError(ws) {
+    if (ws.deserializeAttachment()?.anime)
+      return announceAnime(this.animePeers(ws));
     if (ws.deserializeAttachment()?.role) this.publicRoom(ws).announce();
   }
   webSocketMessage(ws, raw) {
+    if (ws.deserializeAttachment()?.anime)
+      return relayAnime(this.animePeers(), ws, raw);
     if (ws.deserializeAttachment()?.role)
       return this.publicRoom().message(ws, raw);
     if (typeof raw !== "string" || raw.length > 512) return ws.close(1008);
@@ -231,6 +260,14 @@ export default {
       }
       return response;
     }
+    const anime = animeRoute.exec(pathname);
+    if (
+      anime &&
+      r.method === "GET" &&
+      r.headers.get("Upgrade") === "websocket" &&
+      allowedOrigin(origin, r.headers.get("Origin"))
+    )
+      return ctx.exports.Room.getByName("anime-" + anime[1]).fetch(r);
     if (
       pathname === "/api/live-room" &&
       r.method === "GET" &&

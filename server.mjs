@@ -1,3 +1,4 @@
+import { lookupAnime } from "./anime-catalog.mjs";
 import { liveRoom } from "./live-room.js";
 import { validAvatar as valid, updateProfile } from "./src/settings.js";
 import Fastify from "fastify";
@@ -68,6 +69,13 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
           ).all(u.id),
         }
       : null;
+  app.get("/api/anime", async (req, res) => {
+    const { status, body } = await lookupAnime(
+      req.query.path,
+      source.fetch.bind(source),
+    );
+    return res.code(status).send(body);
+  });
   app.get("/api/me", async (r) => ({ user: account(r.user) }));
 
   const bad = (res, error, code = 400) => res.code(code).send({ error });

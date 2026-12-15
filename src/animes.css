@@ -55,6 +55,7 @@
   color: #ff987f;
 }
 .animeStage {
+  scroll-margin-top: 16px;
   margin: 28px 0 0;
 }
 .animeBar {
@@ -85,9 +86,47 @@
   background: #111116;
   border-radius: 14px;
 }
-.animeSite {
-  height: 78dvh;
+
+.animeLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  max-height: 56dvh;
+  overflow: auto;
+  padding: 3px;
 }
+.animeLinks button {
+  padding: 12px 16px;
+  border: 1px solid #ffffff24;
+  background: #19191e;
+  border-radius: 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.animeLinks button:hover,
+.animeLinks button:focus-visible {
+  border-color: var(--accent);
+  color: white;
+  background: #35231d;
+}
+@media (max-width: 600px) {
+  .animeLinks button {
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+  .animeBar {
+    flex-wrap: wrap;
+  }
+  .animeBar strong {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  .animeBar a {
+    margin-right: auto;
+  }
+}
+
 .animeVideo {
   aspect-ratio: 16/9;
   max-height: 76dvh;

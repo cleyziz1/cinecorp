@@ -42,7 +42,7 @@ export function animeSource(input) {
     return {
       title: "Animes Online",
       url: url.href,
-      embed: url.href,
+      embed: null,
       video: false,
     };
   } catch {

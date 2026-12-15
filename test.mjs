@@ -436,3 +436,101 @@ test("AVI usa a cópia exclusiva do CineCorp e restringe envios", async (t) => {
   assert.equal(await r.text(), "mp");
   assert.equal(count, 4);
 });
+
+import { cleanTitle, editorial, complete } from "./identification.mjs";
+import { serveCatalog } from "./catalog-runtime.mjs";
+test("Recupera a ficha mesmo com marca, espaços, extensão ou ID diferentes", async () => {
+  const raw = "Barbie_ E as Sapatilhas Magicas @drivefilmesz .avi";
+  const m = editorial(cleanTitle(raw));
+  assert.equal(m.year, "2013");
+  assert.equal(m.title, "Barbie e as Sapatilhas Mágicas");
+  assert.match(m.poster, /tt2630134/);
+  assert.equal(m.minutes, 75);
+  assert.equal(editorial(m.title, 1990), undefined);
+  const [item] = await createCatalog().list({
+    fetch: async () =>
+      Response.json({
+        movies: [
+          {
+            ...newMovie,
+            year: "",
+            fileName: raw,
+            title: raw,
+            poster: "/media_cache/" + file + "/poster_fallback.jpg",
+          },
+        ],
+      }),
+  });
+  assert.equal(item.poster, m.poster);
+  assert.equal(item.year, "2013");
+  assert.equal(item.avi, true);
+});
+test("Consulta alternativa exige título sem ambiguidade e preserva dados existentes", async () => {
+  const testMovie = {
+    title: "Teste do catálogo",
+    genres: [],
+    minutes: 82,
+    rating: "8.3",
+  };
+  const meta = {
+    id: "tt1234567",
+    name: testMovie.title,
+    releaseInfo: "2011",
+    type: "movie",
+    imdbRating: "6.3",
+  };
+  const [a] = await complete([testMovie], async () =>
+    Response.json({ metas: [meta], meta }),
+  );
+  assert.equal(a.year, "2011");
+  assert.equal(a.rating, "8.3");
+  assert.equal(a.minutes, 82);
+  const ambiguous = { ...testMovie, title: "Duplicado" };
+  const [b] = await complete([ambiguous], async () =>
+    Response.json({
+      metas: [1, 2].map(() => ({ ...meta, name: ambiguous.title })),
+    }),
+  );
+  assert.equal(b.poster, undefined);
+});
+test("Nome AVI com MP4 completo na origem funciona sem esperar outra conversão", async () => {
+  let complete = true;
+  const source = {
+    fetch: async (url) =>
+      url.endsWith("diagnostics")
+        ? Response.json({
+            hasCompatMp4: true,
+            compatComplete: complete,
+            compatMp4Url: base + "compat.mp4",
+            portugueseStatus: "native",
+          })
+        : Response.json({ movies: [{ ...newMovie, fileName: "teste.avi" }] }),
+  };
+  const catalog = createCatalog(),
+    [movie] = await catalog.list(source);
+  const plan = async () =>
+    (
+      await serveCatalog(
+        catalog,
+        source,
+        "/api/play/" + movie.id + "/plan",
+        null,
+        null,
+        () => converted({}, movie, "plan"),
+      )
+    ).json();
+  assert.equal((await plan()).compat, true);
+  assert.equal((await plan()).status, "native");
+  complete = false;
+  assert.equal((await plan()).converting, true);
+});
+test("Lista genérica do diagnóstico não confirma o idioma da faixa", async () => {
+  const plan = await playback(
+    {
+      fetch: async () =>
+        Response.json({ languages: [{ code: "pt-BR" }], audioCodecs: ["AAC"] }),
+    },
+    base + "stream",
+  );
+  assert.equal(plan.status, "unknown");
+});

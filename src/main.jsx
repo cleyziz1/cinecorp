@@ -144,7 +144,7 @@ function App() {
       location.hash.startsWith("#live/") ? "Lives" : "Início",
     ),
     [modal, show] = use(""),
-    [film, select] = use(featured[0]),
+    [selected, select] = use(featured[0]),
     [index, setIndex] = use(0),
     [genre, filter] = use(""),
     [query, search] = use(""),
@@ -155,6 +155,7 @@ function App() {
     [busy, wait] = use(false),
     [room, setRoom] = use(""),
     [pending, saveAfter] = use(null);
+  const film = byId.get(selected.id) || selected;
   const hero = featured[index] || featured[0],
     slide = highlights.indexOf(hero.id),
     library = user?.library || [],
@@ -567,7 +568,20 @@ function App() {
           <Modal close={close}>
             {modal === "info" ? (
               <>
-                <img className="still" src={film.backdrop || film.poster} />
+                {(film.backdrop || film.poster) && (
+                  <img
+                    key={film.backdrop || film.poster}
+                    alt=""
+                    className="still"
+                    src={film.backdrop || film.poster}
+                    onError={(e) => {
+                      const el = e.currentTarget;
+                      if (film.poster && el.getAttribute("src") !== film.poster)
+                        el.src = film.poster;
+                      else el.hidden = true;
+                    }}
+                  />
+                )}
                 <div className="pad">
                   <h2>{film.title}</h2>
                   <Meta m={film} />

@@ -1,3 +1,4 @@
+import { cleanTitle, editorial, complete } from "./identification.mjs";
 import seed from "./src/films.json" with { type: "json" };
 import streams from "./streams.json" with { type: "json" };
 const origin = "https://cine-pomp.cz-santosf.workers.dev";
@@ -59,18 +60,24 @@ async function normalize(rows) {
     const genres = Array.isArray(m.genres)
       ? m.genres.map(clean).filter(Boolean)
       : [];
+    const title =
+      old?.title ||
+      cleanTitle(clean(m.title) || clean(m.fileName)) ||
+      "Filme em processamento";
     paths.set(id, m.streamUrl);
     films.push({
       ...(/\.avi$/i.test(clean(m.fileName)) ? { avi: true } : {}),
       id,
-      title:
-        old?.title ||
-        clean(m.title).replace(/\s*\(converted by [^)]*\)\s*$/i, "") ||
-        "Filme em processamento",
+      title,
       year: String(m.year || old?.year || ""),
       genres: genres.length ? genres : old?.genres || [],
       overview:
-        (old && !m.tmdbId ? old.overview : clean(m.overview)) ||
+        (old && !m.tmdbId
+          ? old.overview
+          : clean(m.overview).replace(
+              /^Arquivo sincronizado automaticamente.*/i,
+              "",
+            )) ||
         old?.overview ||
         "Sinopse em processamento.",
       rating:
@@ -83,21 +90,7 @@ async function normalize(rows) {
         ) || null,
       poster,
       backdrop: old?.backdrop || art(m.backdrop, file) || poster,
-      // Ficha editorial de reserva enquanto a identificação da origem está pendente.
-      ...(id === "589d83a21656" && !m.tmdbId
-        ? {
-            title: "Barbie: A Princesa e a Pop Star",
-            year: "2012",
-            genres: ["Animação", "Família", "Música"],
-            minutes: 86,
-            overview:
-              "Tori sonha em cantar nos palcos e Keira quer conhecer a vida no palácio. Uma troca de identidades leva as duas a descobrir um segredo que ameaça o reino de Meribella.",
-            rating: "6.0",
-            poster: "https://images.metahub.space/poster/small/tt2396690/img",
-            backdrop:
-              "https://images.metahub.space/background/medium/tt2396690/img",
-          }
-        : {}),
+      ...(!old && !m.tmdbId ? editorial(title, m.year) : {}),
       addedAt: Number(m.addedAt) || Date.parse(m.detectedAt) || 0,
     });
   }
@@ -232,14 +225,28 @@ export async function serveCatalog(
 ) {
   const json = (data) =>
     Response.json(data, { headers: { "cache-control": "no-store" } });
-  if (pathname === "/api/catalog") return json(await catalog.list(source));
+  if (pathname === "/api/catalog")
+    return json(await complete(await catalog.list(source)));
   const match = /^\/api\/play\/([a-f0-9]{12})(?:\/([\w.-]+))?$/.exec(pathname);
   const path = match && (await catalog.lookup(source, match[1]));
   if (!path) return new Response(null, { status: 404 });
   try {
     if (converted && (!match[2] || ["plan", "compat.mp4"].includes(match[2]))) {
       const film = (await catalog.list(source)).find((m) => m.id === match[1]);
-      if (film?.avi) return await converted(film, match[2], range);
+      if (film?.avi) {
+        const result = await converted(film, match[2], range).catch(() => null);
+        if (match[2] === "plan") {
+          if (result?.ok && !(await result.clone().json()).converting)
+            return result;
+          const ready = await playback(source, path).catch(() => null);
+          if (ready?.compat) return json(ready);
+          return result || new Response(null, { status: 502 });
+        }
+        if (result && result.status !== 409) return result;
+        if (match[2] === "compat.mp4")
+          return await media(source, path, match[2], range, signal);
+        return result || new Response(null, { status: 502 });
+      }
     }
     if (match[2] === "plan") return json(await playback(source, path));
     return await media(source, path, match[2], range, signal);

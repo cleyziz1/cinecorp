@@ -27,7 +27,12 @@ const probe = (file) =>
   );
 export function convert(input, output) {
   const info = probe(input);
-  if (info.format.format_name !== "avi" || !(+info.format.duration > 0))
+  const demuxer = {
+    avi: "avi",
+    "matroska,webm": "matroska",
+    "mov,mp4,m4a,3gp,3g2,mj2": "mov",
+  }[info.format.format_name];
+  if (!demuxer || !(+info.format.duration > 0))
     throw Error("Origem AVI inválida");
   const audio = info.streams.filter((t) => t.codec_type === "audio");
   const pt = audio.find(
@@ -46,7 +51,7 @@ export function convert(input, output) {
       "-protocol_whitelist",
       "file",
       "-f",
-      "avi",
+      demuxer,
       "-i",
       input,
       "-map",
@@ -188,15 +193,23 @@ async function run() {
     );
     if (!raw) throw Error("Arquivo AVI ausente na origem");
     const dir = await mkdtemp(join(tmpdir(), "cinecorp-"));
+    let stage = "download";
     try {
       const input = join(dir, "in.avi"),
         output = join(dir, "out.mp4");
       await download(raw.streamUrl, input);
+      stage = "transcodificação";
       const pt = convert(input, output);
+      stage = "envio";
       await send(m, output, pt);
       console.log("MP4 concluído", m.id);
-    } catch {
-      console.error("Falha ao converter", m.id);
+    } catch (err) {
+      console.error(
+        "Falha ao converter",
+        m.id,
+        stage,
+        /^HTTP \d+$/.test(err.message) ? err.message : "",
+      );
       process.exitCode = 1;
     } finally {
       await rm(dir, { recursive: true, force: true });

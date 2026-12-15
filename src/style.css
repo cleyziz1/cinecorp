@@ -1430,3 +1430,60 @@ center .primary {
   overflow-wrap: anywhere;
   background: linear-gradient(145deg, #50243e, #191621 72%);
 }
+
+.hero h1.medium {
+  font-size: clamp(48px, 5.8vw, 98px);
+}
+.hero h1.long {
+  font-size: clamp(38px, 4.3vw, 76px);
+}
+.hero h1 button,
+.copy p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.copy p {
+  max-width: 490px;
+}
+@media (max-width: 1050px) {
+  header {
+    gap: 2vw;
+  }
+  nav {
+    gap: 1.5vw;
+  }
+}
+@media (max-width: 960px) {
+  nav button {
+    font-size: 12px;
+  }
+  .brand {
+    font-size: 24px;
+  }
+}
+@media (max-width: 720px) {
+  .hero h1.medium {
+    font-size: clamp(36px, 10vw, 58px);
+  }
+  .hero h1.long {
+    font-size: clamp(28px, 8vw, 48px);
+  }
+  nav {
+    gap: 4px;
+  }
+}
+@media (max-width: 420px) {
+  nav button {
+    font-size: clamp(10px, 2.9vw, 12px);
+  }
+}
+@media (max-width: 350px) {
+  nav {
+    left: 2vw;
+    right: 2vw;
+  }
+}

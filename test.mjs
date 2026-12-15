@@ -534,3 +534,44 @@ test("Lista genérica do diagnóstico não confirma o idioma da faixa", async ()
   );
   assert.equal(plan.status, "unknown");
 });
+
+import { rotation } from "./src/rotation.js";
+import { animeSource } from "./src/anime.js";
+test("novidades do Drive entram após o destaque, sem repetir nem manter removidos", () => {
+  const pinned = films.slice(0, 7).map((m) => m.id);
+  const previous = rotation(films, pinned);
+  assert.equal(new Set(previous).size, films.length);
+  const fresh = { ...films[1], id: "new" };
+  const current = previous[10];
+  const order = rotation([fresh, ...films.slice(1)], pinned, previous, current);
+  assert.equal(order[order.indexOf(current) + 1], "new");
+  assert.ok(!order.includes(films[0].id));
+  assert.deepEqual(
+    rotation([fresh, ...films.slice(1)], pinned, order, "new"),
+    order,
+  );
+});
+test("Animes limita links, preserva a busca e incorpora vídeos", () => {
+  for (const input of [
+    "https://animesonlinecc.to.evil.org/",
+    "javascript:alert(1)",
+    "//example.com",
+    "https://user@animesonlinecc.to",
+    "http://animesonlinecc.to/",
+    "https://animesonlinecc.to:8080/",
+  ])
+    assert.equal(animeSource(input), null);
+  assert.equal(
+    animeSource("animesonlinecc.to/episodio/x/").url,
+    "https://animesonlinecc.to/episodio/x/",
+  );
+  assert.equal(
+    animeSource("Naruto & Boruto").embed,
+    "https://animesonlinecc.to/?s=Naruto+%26+Boruto",
+  );
+  assert.ok(
+    animeSource("https://youtu.be/38HUKzKrA7Q").embed.startsWith(
+      "https://www.youtube-nocookie.com/embed/38HUKzKrA7Q?",
+    ),
+  );
+});

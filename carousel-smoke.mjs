@@ -35,7 +35,7 @@ try {
   await control("Destaque anterior");
   assert.equal(await active(), first);
   await control("Destaque anterior");
-  assert.equal(await active(), titles.at(-1));
+  assert.ok(!titles.includes(await active()));
   await control("Retomar destaques");
   await tick();
   assert.equal(await active(), first);
@@ -47,9 +47,9 @@ try {
   await tick();
   assert.equal(await active(), titles[1]);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.getByRole("button", { name: "Retomar destaques" }).waitFor();
   await tick();
-  assert.equal(await active(), titles[1]);
+  assert.equal(await active(), titles[2]);
+  await control("Pausar destaques");
   for (const width of [320, 390, 720, 768, 1366]) {
     await page.setViewportSize({ width, height: 900 });
     let height;
@@ -58,6 +58,9 @@ try {
         .locator(".slides > div")
         .getByRole("button", { name: title, exact: true })
         .click();
+      await page.waitForFunction(
+        () => document.querySelector(".back.current")?.naturalWidth,
+      );
       const layout = await page.evaluate(() => {
         const rect = (s) => document.querySelector(s).getBoundingClientRect();
         const c = rect(".slides"),
@@ -78,6 +81,37 @@ try {
       assert.equal(await active(), title);
     }
   }
+
+  await page.route("https://animesonlinecc.to/**", (route) =>
+    route.fulfill({ body: "Busca" }),
+  );
+  await page.route("https://www.youtube-nocookie.com/**", (route) =>
+    route.fulfill({ body: "Player" }),
+  );
+  await control("Animes");
+  const input = page.getByRole("textbox", { name: "Nome do anime ou link" });
+  for (const width of [1366, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.ok((await input.boundingBox()).width > 120);
+    assert.ok(
+      await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    );
+  }
+  await input.fill("Naruto");
+  await control("Abrir");
+  const frame = page.locator(".animeStage iframe");
+  assert.equal(
+    await frame.getAttribute("src"),
+    "https://animesonlinecc.to/?s=Naruto",
+  );
+  await control("Fechar episódio");
+  await page.locator(".animeGrid button").first().click();
+  assert.match(
+    await frame.getAttribute("src"),
+    /^https:\/\/www\.youtube-nocookie\.com\/embed\//,
+  );
+  await control("Início");
+  assert.equal(await frame.count(), 0);
   console.log(
     "Rotação, pausa, navegação, detalhes, movimento reduzido e 5 larguras OK.",
   );

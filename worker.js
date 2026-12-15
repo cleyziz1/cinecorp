@@ -5,6 +5,7 @@ import {
   relayAnime,
 } from "./anime-room.js";
 import { converted, upload } from "./drive.mjs";
+import { filmSession } from "./film-session.js";
 import { liveRoom } from "./live-room.js";
 import { DurableObject } from "cloudflare:workers";
 import { createCatalog, serveCatalog } from "./catalog-runtime.mjs";
@@ -43,11 +44,13 @@ export class Account extends DurableObject {
     const { op, data, id, session } = await r.json();
     const db = this.ctx.storage.kv;
     let user = db.get("profile");
+    const libraryId = await hash("cinecorp-library:" + this.ctx.id.toString());
     const result = (headers) =>
       json(
         {
           user: {
             ...db.get("profile"),
+            id: libraryId,
             library: Object.values(db.get("library") || {}).sort(
               (a, b) => b.stamp - a.stamp,
             ),
@@ -107,6 +110,8 @@ export class Account extends DurableObject {
     )
       return op === "me" ? json({ user: null }) : bad("Entre novamente.", 401);
     if (op === "me") return result();
+    if (data.accountId != null && data.accountId !== libraryId)
+      return bad("Conta alterada. Atualize a página.", 409);
     const { avatar, movie: key, saved, position, duration } = data;
     if (avatar !== undefined) {
       const profile = updateProfile(user, data);
@@ -157,12 +162,24 @@ export class Room extends DurableObject {
     return this.ctx
       .getWebSockets()
       .filter((s) => s.readyState === 1)
-      .sort((a, b) => a.deserializeAttachment() - b.deserializeAttachment());
+      .sort((a, b) => this.order(a) - this.order(b));
+  }
+  order(ws) {
+    const saved = ws.deserializeAttachment();
+    return saved?.order ?? saved;
+  }
+  social(peers) {
+    return filmSession(
+      peers,
+      (p) => p.deserializeAttachment()?.film,
+      (p, film) => p.serializeAttachment({ order: this.order(p), film }),
+    );
   }
   announce() {
     const peers = this.peers();
+    const session = this.social(peers).snapshot();
     peers.forEach((p, i) =>
-      p.send(JSON.stringify({ host: i === 0, count: peers.length })),
+      p.send(JSON.stringify({ host: i === 0, count: peers.length, session })),
     );
   }
   fetch(request) {
@@ -190,9 +207,7 @@ export class Room extends DurableObject {
     if (peers.length >= 12) return bad("Sala cheia", 409);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment(
-      (peers.at(-1)?.deserializeAttachment() || 0) + 1,
-    );
+    server.serializeAttachment(peers.length ? this.order(peers.at(-1)) + 1 : 1);
     this.announce();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -215,9 +230,14 @@ export class Room extends DurableObject {
       return this.publicRoom().message(ws, raw);
     if (typeof raw !== "string" || raw.length > 512) return ws.close(1008);
     const peers = this.peers();
-    if (ws !== peers[0]) return;
     try {
-      const { time, paused } = JSON.parse(raw);
+      const message = JSON.parse(raw);
+      if (message.action) {
+        this.social(peers).update(ws, message.action);
+        return;
+      }
+      if (ws !== peers[0]) return;
+      const { time, paused } = message;
       if (
         Number.isFinite(time) &&
         time >= 0 &&

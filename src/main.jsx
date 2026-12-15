@@ -39,6 +39,9 @@ import seed from "./films.json";
 import Lives from "./Lives";
 import Animes from "./Animes";
 import Player from "./Player";
+import { useShelf, Filters, Details, Schedule } from "./Discovery";
+import { state, browse, rating, recommend, collection } from "./library";
+import "./discover.css";
 const Scene = lazy(() => import("./Scene"));
 const highlights = [7, 5, 9, 2, 16, 10, 3].map((i) => seed[i].id);
 const selection = [5, 16, 2, 41, 9, 24, 22, 25, 4, 45, 7, 43].map(
@@ -54,7 +57,6 @@ const short = [
   "Em 1993, Chun-Li reúne os antigos rivais Ryu e Ken para disputar um torneio que esconde uma conspiração.",
   "Para reencontrar seu pai no Olimpo, Hércules precisa provar que ser um herói exige muito mais que força.",
 ];
-const clean = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 import { avatars, portrait, defaults, qualities, speeds } from "./settings";
 function Avatar({ n = 0 }) {
   return <span className="avatar" style={portrait(n)} />;
@@ -162,6 +164,9 @@ function App() {
     [room, setRoom] = use(""),
     [pending, saveAfter] = use(null);
   const film = byId.get(selected.id) || selected;
+  const [shelf, patch, warning] = useShelf(user);
+  const [filters, refine] = use({});
+  const [restart, resetPosition] = use(false);
   const { heroRef, order, index, paused, toggle, goTo, setFocused } =
     useCarousel(films, highlights, page === "Início" && !modal);
   const featured = available(order);
@@ -169,19 +174,67 @@ function App() {
   const hero = featured[index],
     slide = highlights.indexOf(hero.id),
     library = user?.library || [],
-    status = (m) => library.find((x) => x.movie === m.id) || {};
+    status = (m) =>
+      state(
+        library.find((x) => x.movie === m.id),
+        shelf[m.id],
+      );
   const keep = films.filter((m) => status(m).saved);
-  const progress = library
-    .filter((x) => x.position > 3 && x.position < x.duration - 8)
-    .map((x) => films.find((m) => m.id === x.movie))
-    .filter(Boolean);
-  const visible = (page === "Minha lista" ? keep : films).filter(
-    (m) =>
-      (!genre || m.genres.includes(genre)) &&
-      clean(m.title + " " + m.year + " " + m.genres.join(" ")).includes(
-        clean(query.trim()),
-      ),
+  const browseFilms = (mode) => browse(films, status, { mode }, "", "");
+  const progress = browseFilms("resume");
+  const historyItems = browseFilms("history");
+  const thisYear = new Date().getFullYear();
+  const annual = historyItems.filter(
+    (m) => new Date(status(m).stamp).getFullYear() === thisYear,
   );
+  const favorites = genres
+    .map((g) => [g, annual.filter((m) => m.genres.includes(g)).length])
+    .sort((a, b) => b[1] - a[1]);
+  const picksForMe = recommend(
+    films,
+    [
+      ...new Set([
+        ...films.filter((m) => status(m).vote === 1),
+        ...historyItems.filter((m) => status(m).vote !== -1).slice(0, 5),
+      ]),
+    ],
+    status,
+  )
+    .filter((m) => !status(m).started)
+    .slice(0, 10);
+  const visible = browse(
+    page === "Minha lista" ? keep : films,
+    status,
+    filters,
+    query,
+    genre,
+  );
+  const next =
+    films
+      .filter(
+        (m) =>
+          collection(film) &&
+          collection(film) === collection(m) &&
+          Number(m.year) > Number(film.year) &&
+          !status(m).started &&
+          status(m).vote !== -1,
+      )
+      .sort((a, b) => a.year - b.year)[0] ||
+    recommend(films, [film], status).find((m) => !status(m).started);
+  function mark(m, done) {
+    const data = {
+      position: 0,
+      duration: done ? status(m).duration || m.minutes * 60 || 0 : 0,
+    };
+    const changes = { done, stamp: done ? Date.now() : 0 };
+    if (user)
+      api("save", { movie: m.id, ...data })
+        .then(() =>
+          patch(m.id, { done: done && !data.duration ? true : undefined }),
+        )
+        .catch((e) => fail(e.message));
+    else patch(m.id, { ...data, ...changes });
+  }
   async function api(route, data) {
     const response = await fetch(
       "/api/" + route,
@@ -189,7 +242,9 @@ function App() {
         ? {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data),
+            body: JSON.stringify(
+              route === "save" ? { ...data, accountId: user?.id } : data,
+            ),
             keepalive: true,
           }
         : {},
@@ -242,6 +297,7 @@ function App() {
     }
   }, [films]);
   function open(type, m = film) {
+    resetPosition(false);
     select(m);
     show(type);
     fail("");
@@ -260,6 +316,7 @@ function App() {
     if (page === "Lives" && p !== page) history.replaceState(null, "", "/");
     search("");
     filter("");
+    refine({});
     setPage(p);
     window.scrollTo(0, 0);
   }
@@ -307,9 +364,8 @@ function App() {
         <span className="hover">
           <Play fill="white" />
         </span>
-        {s.position > 3 && s.position < s.duration - 8 && (
-          <progress value={s.position} max={s.duration} />
-        )}
+        {s.done && <span className="seenMovie">✓ Assistido</span>}
+        {s.resume && <progress value={s.position} max={s.duration} />}
       </Preview>
     );
   }
@@ -329,6 +385,17 @@ function App() {
           <Saved />
           Minha lista
         </button>
+        {detail && status(m).resume && (
+          <button
+            className="secondary"
+            onClick={() => {
+              open("play", m);
+              resetPosition(true);
+            }}
+          >
+            Do início
+          </button>
+        )}
         {detail && (
           <button className="secondary" onClick={() => together(m)}>
             <UsersRound />
@@ -506,6 +573,14 @@ function App() {
               card={card}
             />
             <Row
+              name="Minha lista"
+              Icon={Bookmark}
+              items={keep}
+              card={card}
+              more={() => go("Minha lista")}
+            />
+            <Row name="Para você" Icon={Star} items={picksForMe} card={card} />
+            <Row
               name="Em alta"
               Icon={Flame}
               items={picks}
@@ -517,6 +592,25 @@ function App() {
               Icon={Clapperboard}
               items={films.slice(0, 14)}
               card={card}
+            />
+            <Row
+              name="Top 10 por nota"
+              Icon={Star}
+              items={films
+                .filter((m) => Number(m.rating) > 0)
+                .sort(rating)
+                .slice(0, 10)}
+              card={card}
+            />
+            <Row
+              name="Histórico"
+              Icon={History}
+              items={historyItems.slice(0, 12)}
+              card={card}
+              more={() => {
+                go("Filmes");
+                refine({ mode: "history" });
+              }}
             />
             {[
               ["Ação", Orbit],
@@ -581,6 +675,31 @@ function App() {
               Surpreenda-me
             </button>
           </div>
+          <Filters
+            value={filters}
+            set={refine}
+            films={films}
+            reset={() => {
+              search("");
+              filter("");
+              refine({});
+            }}
+          />
+          {filters.mode === "history" && (
+            <p>
+              {visible.length} títulos no histórico ·{" "}
+              {visible.filter((m) => status(m).done).length} concluídos
+              {annual.length > 0 && (
+                <span className="yearStats">
+                  Seu {thisYear} · {annual.length} títulos vistos pela última
+                  vez neste ano
+                  {favorites[0]?.[1] > 0
+                    ? " · Gênero mais visto: " + favorites[0][0]
+                    : ""}
+                </span>
+              )}
+            </p>
+          )}
           <div className="grid">
             {visible.map((m) =>
               page === "Assistir junto"
@@ -608,25 +727,39 @@ function App() {
         </main>
       )}
       <footer>
-        CineCorp · {films.length} filmes ·{" "}
+        {warning} CineCorp · {films.length} filmes ·{" "}
         <a href="/drive.html" style={{ color: "inherit" }}>
           Google Drive
         </a>
       </footer>
       {modal === "play" ? (
         <Player
+          key={film.id + ":" + (user?.id ?? "guest")}
           movie={film}
+          extras={shelf[film.id] || {}}
+          options={shelf.options || {}}
+          patch={patch}
+          films={films}
+          next={next}
+          advance={() => {
+            if (next) open("play", next);
+          }}
           room={location.hash ? room : ""}
           preferences={user?.preferences || defaults}
-          start={status(film).position || 0}
-          onSave={
-            user
-              ? (data) =>
-                  api("save", { movie: film.id, ...data }).catch(() =>
-                    fail("Não foi possível salvar o progresso."),
-                  )
-              : null
-          }
+          start={!restart && status(film).resume ? status(film).position : 0}
+          onSave={(data) => {
+            const changes = {
+              stamp: Date.now(),
+              done: data.position === 0 || data.position >= data.duration - 8,
+            };
+            if (user) {
+              if (shelf[film.id]?.done != null)
+                patch(film.id, { done: undefined });
+              api("save", { movie: film.id, ...data }).catch(() =>
+                fail("Não foi possível salvar o progresso."),
+              );
+            } else patch(film.id, { ...data, ...changes });
+          }}
           close={close}
         />
       ) : (
@@ -653,6 +786,14 @@ function App() {
                   <Meta m={film} />
                   <p>{film.overview}</p>
                   {actions(film, true)}
+                  <Details
+                    film={film}
+                    entry={status(film)}
+                    patch={patch}
+                    history={mark}
+                    related={recommend(films, [film], status).slice(0, 3)}
+                    open={open}
+                  />
                 </div>
               </>
             ) : modal === "room" ? (
@@ -680,6 +821,11 @@ function App() {
                   <Copy />
                   Copiar convite
                 </button>
+                <Schedule
+                  film={film}
+                  friends={shelf.options?.friends || []}
+                  patch={patch}
+                />
                 <button className="primary" onClick={() => open("play", film)}>
                   <Play />
                   Entrar na sala

@@ -1,0 +1,190 @@
+.yearStats {
+  display: block;
+  margin-top: 8px;
+  color: #ffac89;
+}
+.refine,
+.miniActions,
+.similar,
+.extraBody,
+.schedule[open] {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.refine {
+  margin: -8px var(--pad) 32px;
+}
+.refine :is(input, select, button),
+.miniActions button,
+.extraBody :is(select, button, input:not([type="checkbox"])),
+.extraPanel > button {
+  font-size: 14px;
+  min-height: 40px;
+  height: auto;
+  width: auto;
+  padding: 9px 13px;
+  border-radius: 9px;
+  background: #19191e;
+  color: #f0ecea;
+  border: 1px solid #fff2;
+  max-width: 100%;
+}
+.refine input {
+  max-width: 92px;
+}
+.miniActions button[aria-pressed="true"],
+.refine select:has(option:checked:not(:first-child)),
+.extraPanel.expanded > button {
+  background: #401f18;
+  border-color: #ff582d;
+  color: #ffbba7;
+}
+.refine button:hover,
+.miniActions button:hover,
+.extraBody button:hover,
+.extraPanel > button:hover {
+  background: #51261e;
+}
+.moreFilm {
+  margin-top: 20px;
+  display: grid;
+  gap: 15px;
+}
+.moreFilm small,
+.extraBody small {
+  color: #c4c0bf;
+  line-height: 1.5;
+}
+.moreFilm h3 {
+  margin: 8px 0 0;
+}
+.similar {
+  align-items: start;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.similar button {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+}
+.similar img {
+  width: 100%;
+  aspect-ratio: 16/10;
+  object-fit: cover;
+  object-position: 50% 25%;
+  border-radius: 9px;
+}
+.similar button:hover {
+  color: var(--accent);
+}
+.seenMovie {
+  position: absolute;
+  bottom: 10px;
+  left: 8px;
+  border-radius: 6px;
+  background: #100e11df;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.schedule {
+  margin-top: 1.2rem;
+}
+.schedule summary,
+.extraBody summary {
+  cursor: pointer;
+  flex-basis: 100%;
+}
+.extraPanel {
+  position: absolute;
+  top: 78px;
+  right: 4%;
+  z-index: 6;
+  text-align: right;
+}
+.player.hidden .extraPanel:not(.expanded) {
+  opacity: 0;
+  pointer-events: none;
+}
+.extraPanel > button {
+  background: #15141acc;
+}
+.extraBody {
+  width: min(390px, 90vw);
+  max-height: calc(100dvh - 160px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 8px;
+  text-align: left;
+  background: #121216fa;
+  padding: 20px;
+  border: 1px solid #ffffff28;
+  border-radius: 16px;
+  box-shadow: 0 15px 64px #0008;
+  font-size: 14px;
+}
+.extraBody :is(small, h3, label, details) {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.extraBody h3 {
+  margin: 6px 0;
+}
+.extraBody label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.extraBody input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.extraBody input[type="number"] {
+  max-width: 100px;
+}
+.extraBody button:disabled {
+  opacity: 0.5;
+}
+.extraBody details > * {
+  display: block;
+  margin-block: 6px;
+}
+.subtitleLine {
+  position: absolute;
+  z-index: 3;
+  bottom: 19%;
+  max-width: 80%;
+  text-align: center;
+  white-space: pre-line;
+  pointer-events: none;
+  line-height: 1.4;
+  font-weight: 650;
+}
+.subtitleLine span {
+  background: #000c;
+  box-decoration-break: clone;
+  padding: 0 6px;
+}
+.player.hidden .subtitleLine {
+  bottom: 7%;
+}
+.skipFilm,
+.upNext {
+  position: absolute;
+  z-index: 4;
+  bottom: 24%;
+  right: 4%;
+  background: #151419eb;
+}
+.upNext {
+  padding: 22px;
+  display: grid;
+  gap: 12px;
+  max-width: 380px;
+  border-radius: 14px;
+}

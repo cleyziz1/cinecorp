@@ -1,3 +1,4 @@
+import { Extras } from "./Extras";
 import Timeline from "./Timeline";
 import { aiMovies, detailPlan } from "./detailPlan";
 import { renderMovie } from "./movieDetail";
@@ -28,6 +29,12 @@ export default function Player({
   room,
   start,
   onSave,
+  extras,
+  options,
+  patch,
+  films,
+  next,
+  advance,
   close,
 }) {
   const ref = useRef(),
@@ -44,6 +51,17 @@ export default function Player({
     [controls, display] = use(true),
     [message, notice] = use("");
   const surface = useRef();
+  const [session, updateSession] = use(null),
+    [ended, finish] = use(false);
+  const lastAction = useRef(0),
+    recovery = useRef(start);
+  function send(action) {
+    if (sock.current?.readyState !== 1 || Date.now() - lastAction.current < 350)
+      return false;
+    lastAction.current = Date.now();
+    sock.current.send(JSON.stringify({ action }));
+    return true;
+  }
   const [[width, height], dimensions] = use([0, 0]);
   const [limit, cap] = use(preferences.quality);
   const detailKey = aiMovies.has(movie.id)
@@ -77,6 +95,15 @@ export default function Player({
   }, [width, height, mode, limit, unavailable, aiFailed]);
   const [converting, pending] = use(false);
   const [language, report] = use("Verificando áudio…");
+  useEffect(() => {
+    if (
+      language &&
+      language !== "Verificando áudio…" &&
+      !language.includes("processamento") &&
+      language !== extras.audio
+    )
+      patch(movie.id, { audio: language });
+  }, [language]);
   useEffect(
     () =>
       prepareMovie(
@@ -128,13 +155,21 @@ export default function Player({
   }
   useEffect(() => {
     const v = ref.current;
+    let last = -1;
     const save = () => {
-      if (v.currentTime && Number.isFinite(v.duration))
+      if (
+        v.currentTime &&
+        Number.isFinite(v.duration) &&
+        last !== v.currentTime
+      ) {
+        last = v.currentTime;
         onSave?.({
           position: v.ended ? 0 : v.currentTime,
           duration: v.duration,
         });
+      }
     };
+    v.addEventListener("ended", save);
     const progress = setInterval(save, 10000);
     window.addEventListener("pagehide", save);
     let interval;
@@ -144,6 +179,10 @@ export default function Player({
       ));
       ws.onmessage = (e) => {
         const data = JSON.parse(e.data);
+        if (data.session) {
+          updateSession(data.session);
+          if (!("host" in data)) return;
+        }
         if ("host" in data) {
           host.current = data.host;
           people(data.count);
@@ -159,6 +198,7 @@ export default function Player({
       ws.onclose = () => {
         notice("Sala desconectada. Reprodução individual.");
         host.current = true;
+        updateSession(null);
         people(0);
       };
       interval = setInterval(sync, 2000);
@@ -167,6 +207,7 @@ export default function Player({
     return () => {
       clearTimeout(timer.current);
       save();
+      v.removeEventListener("ended", save);
       window.removeEventListener("pagehide", save);
       clearInterval(progress);
       clearInterval(interval);
@@ -229,14 +270,18 @@ export default function Player({
           const v = e.target;
           dimensions([v.videoWidth, v.videoHeight]);
           total(v.duration);
-          if (!room && start < v.duration - 8) v.currentTime = start;
+          if (!room && recovery.current < v.duration - 8)
+            v.currentTime = recovery.current;
+          patch(movie.id, { height: v.videoHeight });
         }}
         onDurationChange={(e) => {
           if (Number.isFinite(e.target.duration)) total(e.target.duration);
         }}
         onWaiting={() => load(true)}
         onCanPlay={() => load(false)}
+        onEnded={() => finish(true)}
         onPlaying={() => {
+          finish(false);
           load(false);
           play(true);
           sync();
@@ -263,6 +308,27 @@ export default function Player({
           aria-hidden
         />
       )}
+      <Extras
+        {...{
+          movie,
+          video: ref,
+          options,
+          extras,
+          patch,
+          seek,
+          room,
+          host: host.current,
+          session,
+          send,
+          films,
+          next,
+          advance,
+          time,
+          duration,
+          ended,
+          rate: ref.current?.playbackRate,
+        }}
+      />
       <div className="top">
         <button aria-label="Voltar" onClick={close}>
           <ArrowLeft />
@@ -291,6 +357,7 @@ export default function Player({
             onClick={() => {
               fail("");
               load(true);
+              recovery.current = ref.current.currentTime || time || start;
               ref.current.load();
               ref.current.play().catch(() => {});
             }}
@@ -301,7 +368,8 @@ export default function Player({
       ) : loading ? (
         <LoaderCircle className="spin" size={46} />
       ) : (
-        !playing && (
+        !playing &&
+        !(ended && !room && next) && (
           <button className="big" aria-label="Reproduzir" onClick={toggle}>
             <Play fill="white" />
           </button>

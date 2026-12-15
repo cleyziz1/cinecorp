@@ -69,6 +69,12 @@ async function normalize(rows) {
       ...(/\.avi$/i.test(clean(m.fileName)) ? { avi: true } : {}),
       id,
       title,
+      ...(clean(m.originalTitle)
+        ? { originalTitle: clean(m.originalTitle) }
+        : {}),
+      ...(clean(m.originalLanguage)
+        ? { originalLanguage: clean(m.originalLanguage) }
+        : {}),
       year: String(m.year || old?.year || ""),
       genres: genres.length ? genres : old?.genres || [],
       overview:

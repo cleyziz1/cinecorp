@@ -765,3 +765,34 @@ test("Catálogo gratuito tem convites únicos e filtros por nome e idioma", () =
   assert.equal(filterSeries("devil may cry", "Dublado").length, 0);
   assert.equal(filterSeries("devil may cry", "Legendado").length, 1);
 });
+
+import {
+  otherVideo,
+  vimeoLink,
+  shorts,
+  localVideo,
+  fileInvite,
+} from "./src/otherAnime.js";
+test("Fontes de anime aceitam apenas IDs e hosts previstos", () => {
+  for (const film of shorts)
+    assert.equal(otherVideo(film.id).title, film.title);
+  assert.equal(
+    vimeoLink("https://player.vimeo.com/video/125574292?x=1").title,
+    "Tokyo Cosmo",
+  );
+  for (const bad of [
+    "http://vimeo.com/123",
+    "https://vimeo.com.example.com/1",
+    "https://vimeo.com@other.com/2",
+    "https://vimeo.com/1/private",
+  ])
+    assert.equal(vimeoLink(bad), null);
+  assert.equal(otherVideo("classic/unknown"), null);
+});
+test("Convite local aceita outra cópia renomeada e detecta conteúdo diferente", async () => {
+  const a = await localVideo(new File(["abc"], "a.mp4"));
+  assert.ok(fileInvite(a.id));
+  assert.ok(!fileInvite("file/a.mp4"));
+  assert.equal(a.id, (await localVideo(new File(["abc"], "b.mp4"))).id);
+  assert.notEqual(a.id, (await localVideo(new File(["abd"], "a.mp4"))).id);
+});

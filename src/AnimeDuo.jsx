@@ -1,3 +1,5 @@
+import { bindMedia } from "./animeMedia";
+import { fileInvite, otherVideo } from "./otherAnime";
 import { episodeSync } from "./episodeSync";
 import React, { useEffect, useRef, useState } from "react";
 import { UsersRound, Copy } from "lucide-react";
@@ -10,6 +12,12 @@ export function animeInvite() {
     /^#anime\/([a-f0-9-]{36})\/(tab|[\w-]{11}|episode\/([a-zA-Z0-9_-]{1,300}))$/.exec(
       location.hash,
     );
+  const extra =
+    /^#anime\/([a-f0-9-]{36})\/((?:file|vimeo|classic)\/[a-z0-9-]+)$/.exec(
+      location.hash,
+    );
+  if (extra && (fileInvite(extra[2]) || otherVideo(extra[2])))
+    return { id: extra[1], key: extra[2] };
   if (match) return { id: match[1], key: match[2], slug: match[3] };
 }
 export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
@@ -54,18 +62,35 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
   const box = useRef(null),
     player = useRef(null),
     session = useRef(null);
-  const src = blogger
-    ? active?.embed
-    : "https://www.youtube-nocookie.com/embed/" +
-      key +
-      "?enablejsapi=1&playsinline=1&autoplay=" +
-      (guest ? 0 : 1) +
-      "&origin=" +
-      encodeURIComponent(location.origin);
+  const src =
+    blogger || active.kind
+      ? active?.embed
+      : "https://www.youtube-nocookie.com/embed/" +
+        key +
+        "?enablejsapi=1&playsinline=1&autoplay=" +
+        (guest ? 0 : 1) +
+        "&origin=" +
+        encodeURIComponent(location.origin);
   useEffect(() => {
     if (blogger || (guest && !room)) return;
     let disposed = false;
     const frame = stage.current;
+    if (active.kind) {
+      const unbind = bindMedia(
+        frame,
+        active.kind,
+        (p) => {
+          player.current = p;
+          session.current?.ready();
+        },
+        () => session.current?.sample(),
+        notify,
+      );
+      return () => {
+        unbind();
+        player.current = null;
+      };
+    }
     youtube()
       .then((YT) => {
         if (disposed) return;
@@ -272,7 +297,7 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
               ? "Você receberá o vídeo e o áudio do anfitrião por conexão direta."
               : local
                 ? "O episódio abre no seu player. Dê play uma vez para acompanhar o anfitrião."
-                : "A reprodução acompanha o YouTube do anfitrião."}
+                : "O player acompanha a reprodução do anfitrião."}
           </p>
         )}
         {!room && !confirm && (
@@ -393,7 +418,18 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
       </div>
       <div className="animeSurface" ref={box}>
         {(!guest || room) &&
-          (guest && tab ? (
+          (active.kind === "classic" || active.kind === "file" ? (
+            <video
+              key={src}
+              ref={stage}
+              className="animeVideo"
+              src={src}
+              controls
+              playsInline
+              preload="metadata"
+              autoPlay={!guest}
+            />
+          ) : guest && tab ? (
             <video
               ref={stage}
               className="animeVideo"

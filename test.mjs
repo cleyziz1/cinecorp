@@ -815,7 +815,7 @@ test("Convite local aceita outra cópia renomeada e detecta conteúdo diferente"
   assert.notEqual(a.id, (await localVideo(new File(["abd"], "a.mp4"))).id);
 });
 
-import { detailPlan } from "./src/movieDetail.js";
+import { aiMovies, detailPlan } from "./src/detailPlan.js";
 test("Nitidez automática respeita fontes HD, proporção e limite do perfil", () => {
   assert.equal(detailPlan(0, 0, 0, "auto"), null);
   assert.equal(detailPlan(1920, 800, 0, "auto"), null);
@@ -835,4 +835,25 @@ test("Nitidez automática respeita fontes HD, proporção e limite do perfil", (
     detailPlan(656, 360, 0, "strong").strength >
       detailPlan(656, 360, 0, "light").strength,
   );
+});
+
+test("IA só nos quatro filmes selecionados, com proporção e opção de desligar", () => {
+  const cases = [
+    ["eb614be8d74b", 656, 360],
+    ["9f3458f2c302", 640, 352],
+    ["589d83a21656", 704, 384],
+    ["f860acc3d2b6", 624, 352],
+  ];
+  assert.equal(aiMovies.size, cases.length);
+  for (const [id, w, h] of cases) {
+    const plan = detailPlan(w, h, 0, "auto", id);
+    assert.ok(plan.ai && plan.width <= 1920 && plan.height <= 1080);
+    assert.ok(Math.abs((plan.width * h) / w - plan.height) < 2);
+    assert.ok(plan.width === 1920 || plan.height === 1080);
+    assert.ok(detailPlan(w, h, 720, "auto", id).height <= 720);
+    assert.equal(detailPlan(w, h, 0, "off", id), null);
+    assert.equal(detailPlan(w, h, 0, "auto", id, true).strength, 0.55);
+    assert.equal(detailPlan(1920, 1080, 0, "auto", id), null);
+  }
+  assert.ok(!detailPlan(853, 480, 0, "auto", "b5f3e7ba55ef").ai);
 });

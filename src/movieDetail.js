@@ -1,24 +1,4 @@
-export function detailPlan(width, height, limit, mode) {
-  if (!width || !height) return null;
-  const capped = limit > 0 && height > limit;
-  const low = width < 1280 && height < 720;
-  const light = mode === "light" || (mode === "auto" && low);
-  const strength = light ? 0.55 : mode === "strong" ? 1 : 0;
-  if (capped)
-    return {
-      width: Math.round((width * limit) / height),
-      height: limit,
-      strength: 0,
-    };
-  if (!strength) return null;
-  const scale = low ? Math.min(2, 1920 / width, 1080 / height) : 1;
-  return {
-    width: Math.round(width * scale),
-    height: Math.round(height * scale),
-    strength,
-  };
-}
-
+import { neuralRenderer } from "./movieAI";
 // Realça variações de luminância sem aumentar a saturação. Limita halos
 // nos contornos fortes e evita amplificar o ruído em áreas quase uniformes.
 const vertex = `
@@ -148,7 +128,35 @@ export function renderMovie(video, canvas, plan, unavailable) {
     close();
     unavailable();
   }
-  function draw() {
+  let sample = null,
+    shown = 0,
+    dropped = 0;
+  function draw(now, meta) {
+    if (
+      plan.ai &&
+      meta &&
+      !video.paused &&
+      !video.seeking &&
+      !document.hidden
+    ) {
+      if (sample === null) {
+        sample = meta.presentedFrames;
+        dropped = video.getVideoPlaybackQuality?.().droppedVideoFrames || 0;
+      } else if (++shown >= 60) {
+        const lost = video.getVideoPlaybackQuality?.().droppedVideoFrames || 0;
+        if (
+          meta.presentedFrames - sample > shown * 1.25 ||
+          lost - dropped > shown * 0.2
+        )
+          return fallback();
+        dropped = lost;
+        sample = meta.presentedFrames;
+        shown = 0;
+      }
+    } else {
+      sample = null;
+      shown = 0;
+    }
     if (closed) return;
     if (video.readyState >= 2 && (native || last !== video.currentTime)) {
       try {
@@ -166,9 +174,11 @@ export function renderMovie(video, canvas, plan, unavailable) {
   try {
     canvas.width = plan.width;
     canvas.height = plan.height;
-    if (plan.strength) {
+    if (plan.ai || plan.strength) {
       canvas.addEventListener("webglcontextlost", fallback);
-      renderer = sharpen(canvas, video, plan.strength);
+      renderer = plan.ai
+        ? neuralRenderer(canvas, video)
+        : sharpen(canvas, video, plan.strength);
     } else {
       const ctx = canvas.getContext("2d", { alpha: false });
       ctx.imageSmoothingQuality = "high";

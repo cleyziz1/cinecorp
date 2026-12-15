@@ -655,6 +655,7 @@ test("Convite de anime admite apenas uma dupla e encerra quando o anfitrião sai
     clock,
     { type: "offer", sdp: "v=0" },
     { type: "count", count: 1 },
+    { type: "episode", slug: "serie-episodio-2" },
   ])
     relayAnime(peers, guest.ws, JSON.stringify(msg));
   relayAnime(peers, host.ws, JSON.stringify({ ...clock, time: -1 }));
@@ -662,6 +663,23 @@ test("Convite de anime admite apenas uma dupla e encerra quando o anfitrião sai
   relayAnime(peers, host.ws, JSON.stringify(clock));
   assert.deepEqual(messages.pop(), clock);
 
+  for (const slug of [
+    "",
+    "../other",
+    "https://example.org",
+    "a".repeat(301),
+    123,
+  ]) {
+    relayAnime(peers, host.ws, JSON.stringify({ type: "episode", slug }));
+  }
+  assert.equal(messages.length, 0);
+  const change = { type: "episode", slug: "serie-episodio-2" };
+  relayAnime(
+    peers,
+    host.ws,
+    JSON.stringify({ ...change, embed: "https://example.org" }),
+  );
+  assert.deepEqual(messages.pop(), change);
   const episode = { ...clock, video: "wKhayTDRXmc" };
   relayAnime(peers, guest.ws, JSON.stringify(episode));
   assert.equal(messages.length, 0);

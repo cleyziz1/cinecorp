@@ -1536,3 +1536,8 @@ center .primary {
     gap: 3px;
   }
 }
+
+.pictureMode .aiResolution {
+  color: #ff9c7b;
+  white-space: nowrap;
+}

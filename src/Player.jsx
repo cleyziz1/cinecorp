@@ -1,4 +1,5 @@
-import { detailPlan, renderMovie } from "./movieDetail";
+import { aiMovies, detailPlan } from "./detailPlan";
+import { renderMovie } from "./movieDetail";
 import { prepareMovie } from "./portuguese";
 import React, { useEffect, useRef, useState as use } from "react";
 import {
@@ -44,26 +45,35 @@ export default function Player({
   const surface = useRef();
   const [[width, height], dimensions] = use([0, 0]);
   const [limit, cap] = use(preferences.quality);
+  const detailKey = aiMovies.has(movie.id)
+    ? "cinecorp.movieDetail.barbie"
+    : "cinecorp.movieDetail";
+  const [aiFailed, skipAI] = use(false);
   const [mode, selectMode] = use(() => {
     try {
-      return localStorage.getItem("cinecorp.movieDetail") || "auto";
+      return localStorage.getItem(detailKey) || "auto";
     } catch {
       return "auto";
     }
   });
   const [unavailable, disable] = use(false);
   const capped = limit > 0 && height > limit;
-  const plan = unavailable ? null : detailPlan(width, height, limit, mode);
+  const plan = unavailable
+    ? null
+    : detailPlan(width, height, limit, mode, movie.id, aiFailed);
+  const autoPlan = detailPlan(width, height, limit, "auto", movie.id, aiFailed);
   function changeMode(value) {
     selectMode(value);
     try {
-      localStorage.setItem("cinecorp.movieDetail", value);
+      localStorage.setItem(detailKey, value);
     } catch {}
   }
   useEffect(() => {
     if (!plan || !surface.current) return;
-    return renderMovie(ref.current, surface.current, plan, () => disable(true));
-  }, [width, height, mode, limit, unavailable]);
+    return renderMovie(ref.current, surface.current, plan, () =>
+      plan.ai ? skipAI(true) : disable(true),
+    );
+  }, [width, height, mode, limit, unavailable, aiFailed]);
   const [converting, pending] = use(false);
   const [language, report] = use("Verificando áudio…");
   useEffect(
@@ -244,7 +254,7 @@ export default function Player({
       />
       {plan && (
         <canvas
-          key={plan.strength ? "detail" : "limit"}
+          key={plan.ai ? "ai" : plan.strength ? "detail" : "limit"}
           ref={surface}
           className="resolution"
           hidden
@@ -302,7 +312,16 @@ export default function Player({
             <div className="pictureMode">
               <span title="Resolução do vídeo recebido">
                 {width} × {height}
+                {plan?.ai && (
+                  <b className="aiResolution">
+                    {" "}
+                    → {plan.width} × {plan.height}
+                  </b>
+                )}
               </span>
+              {aiFailed && mode === "auto" && !unavailable && (
+                <small>IA indisponível</small>
+              )}
               {unavailable ? (
                 <small>Imagem original · Filtro indisponível</small>
               ) : capped ? (
@@ -322,9 +341,7 @@ export default function Player({
                   >
                     <option value="auto">
                       Auto ·{" "}
-                      {detailPlan(width, height, 0, "auto")
-                        ? "Leve"
-                        : "Original"}
+                      {autoPlan?.ai ? "IA" : autoPlan ? "Leve" : "Original"}
                     </option>
                     <option value="off">Original</option>
                     <option value="light">Leve</option>

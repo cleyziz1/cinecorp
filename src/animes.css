@@ -1,0 +1,206 @@
+.animePage {
+  max-width: 1560px;
+  margin: auto;
+  min-height: 90vh;
+  padding: 138px var(--pad) 42px;
+}
+.animeIntro,
+.animeForm,
+.animeBar,
+.animeBar a,
+.animeForm label,
+.animePage h3 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.animeIntro {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.animeIntro h2 {
+  font: 800 clamp(54px, 6vw, 82px)/1 "Barlow Condensed";
+  text-transform: uppercase;
+  margin: 6px 0 0;
+}
+.animeForm label {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #ffffff28;
+  border-radius: 12px;
+  background: #17171c;
+  padding: 0 16px;
+  color: #bdbdc3;
+}
+.animeForm label:focus-within {
+  border-color: var(--accent);
+}
+.animeForm input {
+  min-width: 0;
+  background: none;
+  border: none;
+  padding: 0;
+  outline: none;
+}
+.animeForm svg {
+  flex-shrink: 0;
+}
+.animePage p {
+  font-size: 14px;
+  margin: 12px 0;
+  color: #b8b6bf;
+}
+.animePage [role="alert"] {
+  color: #ff987f;
+}
+.animeStage {
+  margin: 28px 0 0;
+}
+.animeBar {
+  margin-bottom: 14px;
+  gap: 18px;
+}
+.animeBar strong {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.animeBar a {
+  gap: 4px;
+  white-space: nowrap;
+  color: #fff;
+  font-size: 14px;
+  text-decoration: none;
+}
+.animeBar a:hover,
+.animePage h3 svg {
+  color: var(--accent);
+}
+.animeStage iframe {
+  width: 100%;
+  display: block;
+  border: none;
+  background: #111116;
+  border-radius: 14px;
+}
+.animeSite {
+  height: 78dvh;
+}
+.animeVideo {
+  aspect-ratio: 16/9;
+  max-height: 76dvh;
+}
+.animeStage iframe:fullscreen {
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+}
+.animePage h3 {
+  font-size: 22px;
+  margin: 40px 0 18px;
+}
+.animeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 30px 20px;
+}
+.animeGrid button {
+  min-width: 0;
+  text-align: left;
+  display: grid;
+  justify-content: stretch;
+  gap: 6px;
+}
+.animeGrid button > div {
+  position: relative;
+  aspect-ratio: 16/9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #1c1b21;
+  margin-bottom: 6px;
+}
+.animeGrid img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+  transition: transform 0.35s ease;
+}
+.animeGrid button:hover img {
+  transform: scale(1.04);
+}
+.animeGrid span {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: grid;
+  place-items: center;
+  background: #0b0b0edf;
+  color: white;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.animeGrid button:hover span {
+  background: var(--accent);
+}
+.animeGrid b {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+@media (max-width: 950px) {
+  .animeGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .animePage {
+    padding-top: 120px;
+  }
+  .animeIntro h2 {
+    font-size: 46px;
+  }
+  .animeIntro .secondary {
+    font-size: 12px;
+    padding: 0 10px;
+    gap: 6px;
+    height: 40px;
+  }
+  .animeForm,
+  .animeForm label,
+  .animeBar {
+    gap: 8px;
+  }
+  .animeForm label {
+    padding: 0 9px;
+  }
+  .animeForm input,
+  .animeForm .primary {
+    font-size: 13px;
+    height: 46px;
+  }
+  .animeForm .primary {
+    padding-inline: 15px;
+  }
+  .animePage p,
+  .animeBar a {
+    font-size: 12px;
+  }
+  .animeGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+  .animePage h3 {
+    font-size: 20px;
+  }
+}
+
+.animeForm .primary {
+  width: auto;
+  flex: none;
+  margin: 0;
+}

@@ -1,24 +1,24 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
+import { rotation } from "./rotation";
 
-const delay = 7000;
-const reducedMotion = "(prefers-reduced-motion: reduce)";
-
-export function useCarousel(count, enabled) {
+export function useCarousel(films, highlights, enabled) {
   const heroRef = useRef(null);
-  const [position, setPosition] = useState(0);
-  const [paused, setPaused] = useState(() => matchMedia(reducedMotion).matches);
+  const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
-  const index = position < count ? position : 0;
-  const running = enabled && visible && !paused && !focused && count > 1;
-
+  const [current, select] = useState(highlights[0]);
+  const last = useRef([]);
+  const order = useMemo(
+    () => rotation(films, highlights, last.current, current),
+    [films, highlights, current],
+  );
   useEffect(() => {
-    const preference = matchMedia(reducedMotion);
-    const change = () => setPaused(preference.matches);
-    preference.addEventListener("change", change);
-    return () => preference.removeEventListener("change", change);
-  }, []);
-
+    last.current = order;
+  }, [order]);
+  const count = order.length;
+  const index = Math.max(0, order.indexOf(current));
+  const next = order[(index + 1) % count];
+  const running = enabled && visible && !paused && !focused && count > 1;
   useEffect(() => {
     const el = heroRef.current;
     if (!enabled || !el) return;
@@ -37,19 +37,18 @@ export function useCarousel(count, enabled) {
       setFocused(false);
     };
   }, [enabled]);
-
   useEffect(() => {
     if (!running) return;
-    const timer = setTimeout(() => setPosition((index + 1) % count), delay);
+    const timer = setTimeout(() => select(next), 7000);
     return () => clearTimeout(timer);
-  }, [running, index, count]);
-
+  }, [running, next]);
   return {
     heroRef,
+    order,
     index,
     paused,
     setFocused,
     toggle: () => setPaused((value) => !value),
-    goTo: (i) => setPosition((i + count) % count),
+    goTo: (i) => select(order[(i + count) % count]),
   };
 }

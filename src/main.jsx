@@ -37,6 +37,7 @@ import "@fontsource/barlow-condensed/800.css";
 import "./style.css";
 import seed from "./films.json";
 import Lives from "./Lives";
+import Animes from "./Animes";
 import Player from "./Player";
 const Scene = lazy(() => import("./Scene"));
 const highlights = [7, 5, 9, 2, 16, 10, 3].map((i) => seed[i].id);
@@ -138,9 +139,7 @@ function App() {
   const [films, setFilms] = use(seed);
   const byId = new Map(films.map((m) => [m.id, m]));
   const available = (ids) => ids.map((id) => byId.get(id)).filter(Boolean);
-  const featured = available(highlights),
-    picks = available(selection);
-  if (!featured.length) featured.push(...films.slice(0, 5));
+  const picks = available(selection);
   const genres = [...new Set(films.flatMap((m) => m.genres))].sort();
 
   const [user, setUser] = use(null),
@@ -148,7 +147,7 @@ function App() {
       location.hash.startsWith("#live/") ? "Lives" : "Início",
     ),
     [modal, show] = use(""),
-    [selected, select] = use(featured[0]),
+    [selected, select] = use(seed[7]),
     [genre, filter] = use(""),
     [query, search] = use(""),
     [avatar, choose] = use(0),
@@ -159,10 +158,10 @@ function App() {
     [room, setRoom] = use(""),
     [pending, saveAfter] = use(null);
   const film = byId.get(selected.id) || selected;
-  const { heroRef, index, paused, toggle, goTo, setFocused } = useCarousel(
-    featured.length,
-    page === "Início" && !modal,
-  );
+  const { heroRef, order, index, paused, toggle, goTo, setFocused } =
+    useCarousel(films, highlights, page === "Início" && !modal);
+  const featured = available(order);
+  const startDot = Math.floor(index / 7) * 7;
   const hero = featured[index],
     slide = highlights.indexOf(hero.id),
     library = user?.library || [],
@@ -348,18 +347,23 @@ function App() {
           CINE<span>CORP</span>
         </button>
         <nav>
-          {["Início", "Filmes", "Minha lista", "Lives", "Assistir junto"].map(
-            (p) => (
-              <button
-                key={p}
-                className={page === p ? "active" : ""}
-                onClick={() => go(p)}
-              >
-                {p === "Assistir junto" && <UsersRound size={18} />}
-                {p}
-              </button>
-            ),
-          )}
+          {[
+            "Início",
+            "Filmes",
+            "Minha lista",
+            "Lives",
+            "Animes",
+            "Assistir junto",
+          ].map((p) => (
+            <button
+              key={p}
+              className={page === p ? "active" : ""}
+              onClick={() => go(p)}
+            >
+              {p === "Assistir junto" && <UsersRound size={18} />}
+              {p}
+            </button>
+          ))}
         </nav>
         <div className="tools">
           <button aria-label="Pesquisar" onClick={() => go("Busca")}>
@@ -378,6 +382,8 @@ function App() {
       </header>
       {page === "Lives" ? (
         <Lives />
+      ) : page === "Animes" ? (
+        <Animes />
       ) : home ? (
         <>
           <main
@@ -386,15 +392,32 @@ function App() {
             aria-label="Filmes em destaque"
             aria-roledescription="carrossel"
           >
-            {featured.map((m) => (
-              <img
-                className={m.id === hero.id ? "back current" : "back"}
-                key={m.id}
-                src={m.backdrop || m.poster}
-                alt=""
-                fetchPriority={m.id === hero.id ? "high" : "low"}
-              />
-            ))}
+            {featured
+              .filter((m, i) =>
+                [
+                  index,
+                  (index + 1) % featured.length,
+                  (index + featured.length - 1) % featured.length,
+                ].includes(i),
+              )
+              .map((m) => (
+                <img
+                  className={m.id === hero.id ? "back current" : "back"}
+                  key={m.id}
+                  src={m.backdrop || m.poster}
+                  onError={(e) => {
+                    const el = e.currentTarget;
+                    if (m.poster && el.getAttribute("src") !== m.poster)
+                      el.src = m.poster;
+                    else el.hidden = true;
+                  }}
+                  onLoad={(e) => {
+                    e.currentTarget.hidden = false;
+                  }}
+                  alt=""
+                  fetchPriority={m.id === hero.id ? "high" : "low"}
+                />
+              ))}
             <Suspense fallback={null}>{!modal && <Scene />}</Suspense>
             <div
               className="copy"
@@ -405,7 +428,15 @@ function App() {
               <div className="eyebrow">
                 <span>///</span> EM DESTAQUE
               </div>
-              <h1>
+              <h1
+                className={
+                  hero.title.length > 34
+                    ? "long"
+                    : hero.title.length > 26
+                      ? "medium"
+                      : ""
+                }
+              >
                 <button onClick={() => open("info", hero)}>
                   {slide === 0 ? (
                     <>
@@ -419,7 +450,7 @@ function App() {
                 </button>
               </h1>
               <Meta m={hero} />
-              <p>{short[slide] || hero.overview.slice(0, 156)}</p>
+              <p>{short[slide] || hero.overview}</p>
               {actions(hero)}
             </div>
             {featured.length > 1 && (
@@ -443,13 +474,13 @@ function App() {
                   <ChevronLeft />
                 </button>
                 <div>
-                  {featured.map((m, i) => (
+                  {featured.slice(startDot, startDot + 7).map((m, i) => (
                     <button
                       key={m.id}
-                      aria-current={index === i ? "true" : undefined}
+                      aria-current={index === startDot + i ? "true" : undefined}
                       aria-label={m.title}
-                      className={index === i ? "on" : ""}
-                      onClick={() => goTo(i)}
+                      className={index === startDot + i ? "on" : ""}
+                      onClick={() => goTo(startDot + i)}
                     />
                   ))}
                 </div>

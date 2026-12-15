@@ -4,7 +4,9 @@ Projeto independente em React, Vite, Three.js, Fastify e SQLite. Use o arquivo *
 
 ## Uso
 
-Os destaques da página inicial alternam a cada sete segundos. Use os controles para pausar, retomar ou escolher um filme. A rotação para enquanto a aba ou o destaque estão fora de vista, quando há uma janela aberta ou durante a navegação pelo teclado na ficha. Com redução de movimento, o carrossel começa pausado.
+Os destaques da página inicial alternam a cada sete segundos. Use os controles para pausar, retomar ou escolher um filme. A rotação para enquanto a aba ou o destaque estão fora de vista, quando há uma janela aberta ou durante a navegação pelo teclado na ficha. A rotação começa automaticamente, mesmo com redução de movimento (sem animação nesse modo). A página consulta o catálogo a cada minuto enquanto visível. Os filmes novos com arte entram após o destaque atual. Os pontos mostram grupos de sete, e as setas percorrem todo o conjunto.
+
+Na aba Animes, busque pelo nome no Animes Online ou cole uma URL HTTPS de animesonlinecc.to ou de um vídeo do YouTube. A busca e a reprodução são externas, sem extração de streams. Quando o provedor restringir a incorporação, use “Abrir no site”.
 
 - Clique no avatar no topo para entrar ou criar conta. Cada personagem tem um retrato no atlas `public/elenco.png` e um modelo geométrico animado em `src/Scene.jsx`. A geração dos retratos está documentada em [prompt.md](prompt.md).
 - Abra o título em destaque ou um cartaz para ver detalhes. O botão Minha lista salva o filme. Na versão local, contas e histórico ficam no arquivo local `cine.sqlite`. Não há recuperação por e-mail.

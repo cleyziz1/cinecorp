@@ -4,6 +4,10 @@ const origin = mediaOrigin(location.origin);
 
 export default function Preview({ movie, open, children, disabled }) {
   const video = useRef();
+  const [failed, mark] = useState([]);
+  const art = [movie.poster, movie.backdrop].find(
+    (url) => url && !failed.includes(url),
+  );
   const [active, set] = useState(false);
   const [loading, load] = useState(false);
   const [ready, show] = useState(false);
@@ -67,10 +71,15 @@ export default function Preview({ movie, open, children, disabled }) {
       }}
     >
       <div>
-        {movie.poster ? (
-          <img loading="lazy" src={movie.poster} alt={movie.title} />
+        {art ? (
+          <img
+            loading="lazy"
+            src={art}
+            onError={() => mark((prev) => [...prev, art])}
+            alt={movie.title}
+          />
         ) : (
-          <span>Capa em processamento</span>
+          <span className="missing-cover">{movie.title}</span>
         )}
         {active && !disabled && (
           <video
@@ -100,7 +109,8 @@ export default function Preview({ movie, open, children, disabled }) {
       </div>
       <b>{movie.title}</b>
       <small>
-        {movie.year} · {movie.genres[0] || "Filme"}
+        {movie.year && movie.year + " · "}
+        {movie.genres[0] || "Filme"}
       </small>
     </button>
   );

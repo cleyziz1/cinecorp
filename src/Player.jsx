@@ -287,7 +287,7 @@ export default function Player({
         )
       )}
       <div className="bar">
-        <small>{message || language}</small>
+        {(message || language) && <small>{message || language}</small>}
         <input
           aria-label="Posição"
           type="range"

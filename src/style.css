@@ -1418,3 +1418,16 @@ center .primary {
     transform: translate(-50%, -50%) rotate(360deg);
   }
 }
+
+.missing-cover {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 12%;
+  font-size: 1.18rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: linear-gradient(145deg, #50243e, #191621 72%);
+}

@@ -3,7 +3,7 @@ const labels = {
   prepared: "Português",
   absent: "Sem faixa em português no arquivo",
   pending: "Português em processamento",
-  unknown: "Idioma do áudio não confirmado",
+  unknown: "",
 };
 
 function preferPortuguese(v) {
@@ -135,7 +135,7 @@ export function prepareMovie(video, endpoint, id, report, reset, pending) {
       if (!response.ok) throw Error();
       plan = await response.json();
     } catch {
-      plan = { status: "unknown" };
+      plan = { status: "unknown", retry: true };
     }
     if (cancelled) return;
     pending(
@@ -166,7 +166,7 @@ export function prepareMovie(video, endpoint, id, report, reset, pending) {
       reset();
       video.src = attempted ? url + "/compat.mp4" : url;
     }
-    if (plan.videoPending || ["pending", "unknown"].includes(plan.status))
+    if (plan.videoPending || plan.status === "pending" || plan.retry)
       timer = setTimeout(check, 60000);
   }
   check();

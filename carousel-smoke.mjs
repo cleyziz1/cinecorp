@@ -117,6 +117,12 @@ try {
       await page.evaluate(() => document.body.scrollWidth <= innerWidth),
     );
   }
+  const sources = page.locator(".seriesFilters select");
+  await sources.selectOption("Wikimedia");
+  assert.equal(await page.locator(".freeAnime .animeGrid button").count(), 5);
+  await sources.selectOption("Vimeo");
+  await page.getByText("Tokyo Cosmo", { exact: true }).first().waitFor();
+  await sources.selectOption("");
   await input.fill("lost canvas");
   await control("Buscar");
   await page.locator(".seriesNav").waitFor();

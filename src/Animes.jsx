@@ -1,3 +1,4 @@
+import { otherVideo, fileInvite, localVideo, findShorts } from "./otherAnime";
 import { SeriesGrid, Episodes } from "./AnimeSeries";
 import { episodeFor, filterSeries } from "./freeAnime";
 import AnimeDuo, { animeInvite } from "./AnimeDuo";
@@ -41,14 +42,44 @@ export default function Animes() {
   const [catalog, setCatalog] = useState(
     !invite?.slug && invite?.key !== "tab",
   );
+  const [collection, showCollection] = useState("");
   const [language, filter] = useState("");
   const [value, setValue] = useState(""),
     [active, set] = useState(
       invite
-        ? episodeFor(invite.key) || { title: "Convite para assistir junto" }
+        ? otherVideo(invite.key) ||
+            episodeFor(invite.key) || { title: "Convite para assistir junto" }
         : null,
     ),
     [error, warn] = useState("");
+
+  const waiting = invite && fileInvite(invite.key) && !active?.file;
+  useEffect(() => {
+    const url = active?.file && active.embed;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [active?.embed]);
+  async function pickFile(e) {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const video = await localVideo(file);
+      if (waiting && video.id !== invite.key) {
+        warn(
+          "O arquivo não corresponde ao convite. Selecione a mesma cópia do episódio.",
+        );
+        return;
+      }
+      if (!waiting && invite) close();
+      pending.current?.abort();
+      warn("");
+      set({ ...video, embed: URL.createObjectURL(file) });
+    } catch {
+      warn("Não foi possível ler o arquivo selecionado.");
+    }
+  }
   const stage = useRef(null);
 
   const pending = useRef(null);
@@ -72,7 +103,7 @@ export default function Animes() {
   }
 
   function choose(id) {
-    const item = episodeFor(id);
+    const item = otherVideo(id) || episodeFor(id);
     if (!item) return;
     if (invite) close();
     pending.current?.abort();
@@ -84,7 +115,7 @@ export default function Animes() {
     const source = animeSource(input);
     if (!source) {
       warn(
-        "Digite o nome de um anime ou cole um link de animesonlinecc.to ou de um vídeo do YouTube.",
+        "Digite o nome de um anime ou cole um link de animesonlinecc.to, do Vimeo ou do YouTube.",
       );
       return;
     }
@@ -93,11 +124,13 @@ export default function Animes() {
     pending.current?.abort();
     window.scrollTo(0, 0);
     if (source.video) {
+      setCatalog(true);
       set(
-        episodeFor(new URL(source.url).searchParams.get("v")) || {
-          ...source,
-          title: title || source.title,
-        },
+        otherVideo(source.id) ||
+          episodeFor(new URL(source.url).searchParams.get("v")) || {
+            ...source,
+            title: title || source.title,
+          },
       );
       return;
     }
@@ -183,8 +216,20 @@ export default function Animes() {
           e.preventDefault();
 
           if (catalog && animeSource(value)?.url.startsWith(provider + "?")) {
-            const results = filterSeries(value, language);
-            if (results.length === 1) choose(results[0].ids[0]);
+            const results =
+              collection && collection !== "YouTube"
+                ? []
+                : filterSeries(value, language);
+            const shorts =
+              language || collection === "YouTube"
+                ? []
+                : findShorts(value).filter(
+                    (item) =>
+                      !collection ||
+                      collection === (item.src ? "Wikimedia" : "Vimeo"),
+                  );
+            if (results.length + shorts.length === 1)
+              choose(shorts[0]?.id || results[0].ids[0]);
             else document.querySelector(".freeAnime")?.scrollIntoView();
             return;
           }
@@ -203,7 +248,7 @@ export default function Animes() {
             }}
             placeholder={
               catalog
-                ? "Pesquisar séries ou colar link"
+                ? "Pesquisar ou colar link do Vimeo ou YouTube"
                 : "Buscar anime ou colar link do episódio"
             }
           />
@@ -219,7 +264,25 @@ export default function Animes() {
             : "O Animes Online exige extensão ou compartilhamento para assistir em dupla. Para entrar só com o convite, use Em dupla · Grátis."}
         </p>
       )}
-      {active && (
+      {catalog && (!invite || waiting) && (
+        <div className="animeFile">
+          <label>
+            Escolher arquivo local
+            <input
+              type="file"
+              aria-label="Escolher arquivo local"
+              accept="video/mp4,video/webm,.mp4,.webm"
+              onChange={pickFile}
+            />
+          </label>
+          <span>
+            {waiting
+              ? "Selecione a mesma cópia do episódio que o anfitrião usou para abrir a sala."
+              : "Se os dois tiverem o mesmo MP4 ou WebM, cada um pode abrir a sua cópia. O arquivo fica no aparelho."}
+          </span>
+        </div>
+      )}
+      {active && !waiting && (
         <section ref={panel} className="animeStage">
           <div className="animeBar">
             <strong>{active.title}</strong>
@@ -255,7 +318,11 @@ export default function Animes() {
               key={
                 invite?.id ||
                 active.show?.ids[0] ||
-                (active.video ? active.url : "episode")
+                (active.video
+                  ? active.file
+                    ? active.embed
+                    : active.id || active.url
+                  : "episode")
               }
               onEpisode={(id) => set(episodeFor(id))}
               active={active}
@@ -298,13 +365,15 @@ export default function Animes() {
       )}
       {catalog && (
         <SeriesGrid
+          collection={collection}
+          showCollection={showCollection}
           language={language}
           filter={filter}
           query={value.includes("://") ? "" : value}
           choose={choose}
         />
       )}
-      {(!catalog || (!value && !language)) && (
+      {(!catalog || (!value && !language && !collection)) && (
         <>
           <h3>
             <TvMinimalPlay size={24} />

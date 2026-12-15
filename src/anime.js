@@ -1,8 +1,11 @@
+import { vimeoLink } from "./otherAnime.js";
 import { videoId } from "./live.js";
 export const provider = "https://animesonlinecc.to/";
 export function animeSource(input) {
   const text = input.trim();
   if (!text || text.length > 1500) return null;
+  const vimeo = vimeoLink(text);
+  if (vimeo) return vimeo;
   const id = videoId(text);
   if (id)
     return {

@@ -1,35 +1,103 @@
+import { findShorts, shorts } from "./otherAnime";
 import React from "react";
 import { Play, ChevronRight, ChevronLeft } from "lucide-react";
 import { filterSeries, series, total } from "./freeAnime";
 
-export function SeriesGrid({ query, choose, language, filter }) {
-  const found = filterSeries(query, language);
+export function SeriesGrid({
+  query,
+  choose,
+  language,
+  filter,
+  collection,
+  showCollection,
+}) {
+  const found =
+    collection && collection !== "YouTube" ? [] : filterSeries(query, language);
+  const [expanded, expand] = React.useState(false);
+  const films =
+    language || collection === "YouTube"
+      ? []
+      : findShorts(query).filter(
+          (item) =>
+            !collection || collection === (item.src ? "Wikimedia" : "Vimeo"),
+        );
   return (
     <section className="freeAnime">
       <div className="seriesHeading">
         <div>
           <h3>Grátis para assistir junto</h3>
           <p>
-            {series.length} séries · {total} episódios em canais oficiais do
-            YouTube
+            {series.length} séries · {total} episódios no YouTube ·{" "}
+            {shorts.length} curtas no Vimeo e na Wikimedia
           </p>
         </div>
         <div className="seriesFilters">
-          {["", "Dublado", "Legendado"].map((l) => (
-            <button
-              key={l}
-              aria-pressed={language === l}
-              onClick={() => filter(l)}
-            >
-              {l || "Todos"}
-            </button>
-          ))}
+          <select
+            aria-label="Fonte dos animes"
+            value={collection}
+            onChange={(e) => {
+              filter("");
+              showCollection(e.target.value);
+            }}
+          >
+            <option value="">Todas as fontes</option>
+            <option>Vimeo</option>
+            <option value="Wikimedia">Wikimedia Commons</option>
+            <option>YouTube</option>
+          </select>
+          {(!collection || collection === "YouTube") &&
+            ["", "Dublado", "Legendado"].map((l) => (
+              <button
+                key={l}
+                aria-pressed={language === l}
+                onClick={() => filter(l)}
+              >
+                {l || "Todos"}
+              </button>
+            ))}
         </div>
       </div>
-      {!found.length && (
+      {!found.length && !films.length && (
         <p role="status">
-          Nenhuma série encontrada neste catálogo. Tente outro nome ou filtro.
+          {/kusuriya|hitorigoto|apotec.ria|apothecary/i.test(query)
+            ? "Diários de uma Apotecária não está disponível nestas fontes. Se ambos tiverem o mesmo episódio em arquivo, usem Escolher arquivo local."
+            : "Nenhum resultado. Tente outro nome ou filtro."}
         </p>
+      )}
+      {films.length > 0 && (
+        <>
+          <div className="shortsHeading">
+            <b>Curtas e clássicos</b>
+            <small>Áudio original · Legendas em português não garantidas</small>
+            {films.length > 3 && !collection && (
+              <button onClick={() => expand(!expanded)}>
+                {expanded ? "Ver menos" : "Ver todos os curtas"}
+              </button>
+            )}
+          </div>
+          <div className="animeGrid">
+            {(expanded || collection ? films : films.slice(0, 3)).map(
+              (item) => (
+                <button key={item.id} onClick={() => choose(item.id)}>
+                  <div>
+                    <img src={item.image} alt="" loading="lazy" />
+                    <span>
+                      <Play size={16} fill="currentColor" />
+                    </span>
+                    <em>{item.src ? "Wikimedia" : "Vimeo"}</em>
+                  </div>
+                  <b>{item.title}</b>
+                  <small>{item.author || "Wikimedia Commons"}</small>
+                </button>
+              ),
+            )}
+          </div>
+        </>
+      )}
+      {found.length > 0 && films.length > 0 && (
+        <div className="shortsHeading">
+          <b>Séries do YouTube</b>
+        </div>
       )}
       <div className="animeGrid">
         {found.map((show) => (

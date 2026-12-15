@@ -1,4 +1,4 @@
-// A sala só transporta o relógio do YouTube ou a negociação WebRTC.
+// A sala só transporta o episódio, o relógio e a negociação WebRTC.
 export const animeRoute =
   /^\/api\/anime-room\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})\/(host|guest)$/;
 export function canJoin(peers, role) {
@@ -29,6 +29,13 @@ export function relayAnime(peers, ws, raw) {
   const host = sender.role === "host";
   const send = (data) => other.ws.send(JSON.stringify(data));
   if (
+    host &&
+    m.type === "episode" &&
+    typeof m.slug === "string" &&
+    /^[a-zA-Z0-9_-]{1,300}$/.test(m.slug)
+  ) {
+    send({ type: "episode", slug: m.slug });
+  } else if (
     m.type === "clock" &&
     host &&
     Number.isFinite(m.time) &&

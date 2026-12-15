@@ -137,8 +137,18 @@ export default function Animes() {
     setCatalog(false);
     const controller = new AbortController();
     pending.current = controller;
-    if (!next) set({ ...source, loading: true });
     const url = new URL(source.url);
+    const listing =
+      active?.episode &&
+      active.embed &&
+      !invite &&
+      url.pathname.startsWith("/anime/");
+    next ||=
+      active?.episode &&
+      active.embed &&
+      !invite &&
+      url.pathname.startsWith("/episodio/");
+    if (!next && !listing) set({ ...source, loading: true });
     try {
       const response = await fetch(
         "/api/anime?" +
@@ -150,6 +160,23 @@ export default function Animes() {
       );
       const result = await response.json();
       if (controller.signal.aborted) return;
+      if (listing) {
+        if (response.ok && result.items?.length)
+          set((prev) => ({ ...prev, choices: result.items }));
+        else warn("Não foi possível listar os episódios.");
+        return;
+      }
+      if (next) {
+        if (!response.ok || !result.episode || !result.embed) {
+          warn(
+            result.error ||
+              "Este episódio não tem um player disponível. A sala continua aberta.",
+          );
+          return false;
+        }
+        set({ ...source, ...result });
+        return true;
+      }
       if (!response.ok)
         set({
           ...source,
@@ -157,12 +184,15 @@ export default function Animes() {
         });
       else set({ ...source, ...result });
     } catch {
-      if (!controller.signal.aborted)
-        set({
-          ...source,
-          message:
-            "Não foi possível carregar. Tente novamente ou abra no site.",
-        });
+      if (controller.signal.aborted) return;
+      if (next || listing) {
+        warn("Falha ao carregar o episódio. Tente de novo.");
+        return false;
+      }
+      set({
+        ...source,
+        message: "Não foi possível carregar. Tente novamente ou abra no site.",
+      });
     }
   }
   return (
@@ -324,6 +354,9 @@ export default function Animes() {
                     : active.id || active.url
                   : "episode")
               }
+              openEpisode={(slug) =>
+                open(provider + "episodio/" + slug + "/", null, true, true)
+              }
               onEpisode={(id) => set(episodeFor(id))}
               active={active}
               stage={stage}
@@ -340,9 +373,14 @@ export default function Animes() {
               site” para assistir.
             </p>
           )}
-          {active.items?.length > 0 && (
+          {!invite?.slug && active.items?.length > 0 && (
             <div className="animeLinks">
-              {active.items.map((item) => (
+              {active.choices && (
+                <button onClick={() => set({ ...active, choices: null })}>
+                  Voltar à navegação
+                </button>
+              )}
+              {(active.choices || active.items).map((item) => (
                 <button
                   key={item.url}
                   onClick={() =>

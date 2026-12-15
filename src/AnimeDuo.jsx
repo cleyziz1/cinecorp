@@ -20,7 +20,14 @@ export function animeInvite() {
     return { id: extra[1], key: extra[2] };
   if (match) return { id: match[1], key: match[2], slug: match[3] };
 }
-export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
+export default function AnimeDuo({
+  active,
+  stage,
+  invite,
+  leave,
+  onEpisode,
+  openEpisode,
+}) {
   const guest = !!invite;
   const [share, chooseShare] = useState(false);
   const [setup, showSetup] = useState(false);
@@ -35,9 +42,7 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
     return () => window.removeEventListener("cinecorp-installed", check);
   }, []);
   const blogger = guest ? !!invite.slug || invite.key === "tab" : !active.video;
-  const slug =
-    invite?.slug ||
-    (active.episode && new URL(active.url).pathname.split("/")[2]);
+  const episode = active.episode && new URL(active.url).pathname.split("/")[2];
   const key =
     active.id ||
     invite?.key ||
@@ -45,8 +50,16 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
       ? new URL(active.url).searchParams.get("v")
       : share
         ? "tab"
-        : "episode/" + slug);
-  const group = active.show?.ids[0] || key;
+        : "episode/" + episode);
+  const group =
+    blogger && key !== "tab" ? "blogger" : active.show?.ids[0] || key;
+  const [retry, setRetry] = useState(null);
+  const session = useRef(null);
+  const episodeRef = useRef(episode);
+  useEffect(() => {
+    episodeRef.current = episode;
+    session.current?.changed?.();
+  }, [episode, active.embed]);
   const current = useRef(key);
   useEffect(() => {
     current.current = key;
@@ -60,8 +73,7 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
     [confirm, ask] = useState(false),
     [busy, wait] = useState(false);
   const box = useRef(null),
-    player = useRef(null),
-    session = useRef(null);
+    player = useRef(null);
   const src =
     blogger || active.kind
       ? active?.embed
@@ -125,6 +137,7 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
   }, [key, guest && !!room]);
 
   async function connect() {
+    setRetry(null);
     ask(false);
     copy(false);
     wait(true);
@@ -154,7 +167,7 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
     if (room.key !== group) {
       setRoom(null);
       linkTo("");
-      notify("Episódio alterado. Crie um novo convite para assistir junto.");
+      notify("O modo de reprodução mudou.");
       return;
     }
     const { id, stream } = room;
@@ -223,7 +236,34 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
           : "Você acompanha o anfitrião",
       );
     }
-    session.current = { sample, ready: () => (guest ? follow() : sample()) };
+
+    let requested = episodeRef.current;
+    function bindEpisode() {
+      if (!local || !paired || closed) return;
+      peer?.close();
+      peer = null;
+      if (guest && requested !== episodeRef.current) return;
+      if (!guest) send({ type: "episode", slug: episodeRef.current });
+      peer = episodeSync(stage.current, guest, send, notify);
+    }
+    async function followEpisode(slug) {
+      requested = slug;
+      setRetry(null);
+      peer?.close();
+      peer = null;
+      notify("Abrindo episódio…");
+      const ok = await openEpisode(slug);
+      if (closed || requested !== slug) return;
+      if (!ok) {
+        notify("Não foi possível abrir o episódio. A sala continua conectada.");
+        setRetry(() => () => followEpisode(slug));
+      } else if (episodeRef.current === slug && !peer) bindEpisode();
+    }
+    session.current = {
+      sample,
+      changed: bindEpisode,
+      ready: () => (guest ? follow() : sample()),
+    };
     notify("Conectando…");
     const timer = !blogger && !guest ? setInterval(sample, 1500) : null;
     ws.onmessage = (e) => {
@@ -240,7 +280,7 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
           return;
         }
         notify(tab ? "Conectando o player…" : "Em dupla · 2 pessoas");
-        if (local) peer = episodeSync(stage.current, guest, send, notify);
+        if (local) bindEpisode();
         else if (tab)
           peer = animePeer(
             send,
@@ -251,6 +291,13 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
             },
           );
         else sample();
+      } else if (local && guest && m.type === "episode") {
+        if (
+          typeof m.slug === "string" &&
+          /^[a-zA-Z0-9_-]{1,300}$/.test(m.slug) &&
+          m.slug !== requested
+        )
+          followEpisode(m.slug);
       } else if (blogger) peer?.receive(m);
       else if (m.type === "clock") {
         last = { ...m, at: performance.now() };
@@ -413,6 +460,16 @@ export default function AnimeDuo({ active, stage, invite, leave, onEpisode }) {
           >
             {guest ? "Sair da sala" : "Encerrar sala"}
           </button>
+        )}
+        {room && retry && (
+          <button onClick={retry}>Tentar abrir episódio novamente</button>
+        )}
+        {room && local && (
+          <small>
+            {guest
+              ? "O episódio muda junto com o anfitrião."
+              : "Use Próximo episódio ou Episódio anterior sem trocar de sala."}
+          </small>
         )}
         <span role="status">{status}</span>
       </div>

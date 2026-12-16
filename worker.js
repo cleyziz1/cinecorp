@@ -8,7 +8,7 @@ import {
 } from "./anime-room.js";
 import { upload } from "./drive.mjs";
 import { filmSession } from "./film-session.js";
-import { liveRoom } from "./live-room.js";
+import { liveRoom, liveGrace } from "./live-room.js";
 import { DurableObject } from "cloudflare:workers";
 import { Directory, index, stream } from "./reader.mjs";
 const known = async (ctx, key) =>
@@ -250,6 +250,7 @@ export class Room extends DurableObject {
       this.ctx.getWebSockets("live").filter((ws) => ws !== exclude),
       (ws) => ws.deserializeAttachment(),
       (ws, data) => ws.serializeAttachment(data),
+      (this.liveGrace ??= liveGrace(() => this.publicRoom().announce())),
     );
   }
   peers() {
@@ -366,13 +367,14 @@ export class Room extends DurableObject {
     if (ws.deserializeAttachment()?.monitor) return;
     if (ws.deserializeAttachment()?.anime)
       return announceAnime(this.animePeers(ws));
-    if (ws.deserializeAttachment()?.role) return this.publicRoom(ws).announce();
+    if (ws.deserializeAttachment()?.role)
+      return this.publicRoom(ws).disconnect(ws);
     this.announce();
   }
   webSocketError(ws) {
     if (ws.deserializeAttachment()?.anime)
       return announceAnime(this.animePeers(ws));
-    if (ws.deserializeAttachment()?.role) this.publicRoom(ws).announce();
+    if (ws.deserializeAttachment()?.role) this.publicRoom(ws).disconnect(ws);
   }
   webSocketMessage(ws, raw) {
     if (ws.deserializeAttachment()?.monitor) {

@@ -8,7 +8,7 @@ import {
 } from "./anime-room.js";
 import { lookupAnime } from "./anime-catalog.mjs";
 import { filmSession } from "./film-session.js";
-import { liveRoom } from "./live-room.js";
+import { liveRoom, liveGrace } from "./live-room.js";
 import { validAvatar as valid, updateProfile } from "./src/settings.js";
 import Fastify from "fastify";
 import cookies from "@fastify/cookie";
@@ -347,11 +347,14 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       return res.code(response.status).send(response.body);
     });
   const livePeers = new Map();
+  const grace = liveGrace(() => publicRoom().announce());
+  app.addHook("onClose", async () => grace.clear());
   const publicRoom = () =>
     liveRoom(
       livePeers.keys(),
       (p) => livePeers.get(p),
       (p, data) => livePeers.set(p, data),
+      grace,
     );
   app.get("/api/live-room", { websocket: true }, (ws, req) => {
     if (!req.headers.origin || livePeers.size >= 64) return ws.close(1008);
@@ -361,8 +364,9 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       publicRoom().message(ws, binary ? null : data.toString()),
     );
     ws.on("close", () => {
+      const previous = livePeers.get(ws);
       livePeers.delete(ws);
-      publicRoom().announce();
+      publicRoom().disconnect(ws, previous);
     });
   });
 

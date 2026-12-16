@@ -1,3 +1,4 @@
+import { connectLive } from "./liveConnection";
 import React, {
   useState,
   useRef,
@@ -26,49 +27,17 @@ export function useLiveRoom() {
   const socket = useRef(null);
   const clock = useRef({});
   function send(msg) {
-    if (socket.current?.readyState === 1)
-      socket.current.send(JSON.stringify(msg));
-    else notify("Sala desconectada. Tente novamente em instantes.");
+    socket.current?.send(msg);
   }
   useEffect(() => {
-    let disposed = false,
-      timer;
-    function connect() {
-      const ws = new WebSocket(
-        mediaOrigin(location.origin).replace(/^http/, "ws") + "/api/live-room",
-      );
-      socket.current = ws;
-      let role = "lobby";
-      ws.onmessage = (e) => {
-        if (disposed) return;
-        const m = JSON.parse(e.data);
-        if (m.type === "room") {
-          if (role === "guest" && m.role === "lobby")
-            notify("Você saiu da sala.");
-          if (role !== m.role) clock.current.sample = null;
-          role = m.role;
-          setRoom({ ...m, connected: true });
-        }
-        if (m.type === "error") notify(m.error);
-        if (m.type === "sample") clock.current.publish?.();
-        if (m.type === "clock" && role === "guest") {
-          clock.current.sample = { ...m, at: Date.now() };
-          clock.current.receive?.(clock.current.sample);
-        }
-      };
-      ws.onclose = () => {
-        if (disposed) return;
-        if (role !== "lobby") notify("A sala foi desconectada.");
-        setRoom(offline);
-        timer = setTimeout(connect, 5000);
-      };
-    }
-    connect();
-    return () => {
-      disposed = true;
-      clearTimeout(timer);
-      socket.current?.close();
-    };
+    const connection = connectLive(
+      mediaOrigin(location.origin).replace(/^http/, "ws") + "/api/live-room",
+      clock,
+      setRoom,
+      notify,
+    );
+    socket.current = connection;
+    return () => connection.dispose();
   }, []);
   return { room, send, clock, notice, notify };
 }
@@ -125,10 +94,14 @@ export function Lobby({ room, send }) {
       </div>
       <button
         className="primary"
-        disabled={room.count >= 12}
+        disabled={room.recovering || room.count >= 12}
         onClick={() => send({ type: "join", key: room.key })}
       >
-        {room.count >= 12 ? "Lotada" : "Entrar"}
+        {room.recovering
+          ? "Reconectando…"
+          : room.count >= 12
+            ? "Lotada"
+            : "Entrar"}
       </button>
     </section>
   ) : null;
@@ -249,9 +222,11 @@ export function Queue() {
               Sala pública · {room.count}/12
             </b>
             <p>
-              {guest
-                ? "O anfitrião controla a fila."
-                : "Quem abrir Lives pode ver o que está tocando e entrar."}
+              {room.recovering
+                ? "Reconectando o anfitrião…"
+                : guest
+                  ? "O anfitrião controla a fila."
+                  : "Quem abrir Lives pode ver o que está tocando e entrar."}
             </p>
             <button
               className="secondary"

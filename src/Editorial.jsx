@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { collection } from "./library";
 import seed from "./films.json";
+import covers from "../editorial/capas.json";
 import data from "../editorial/filmes.json";
 export function enrich(items) {
   return items.map((m) => {
@@ -10,6 +11,17 @@ export function enrich(items) {
     if (fixed && fixed.minutes === m.minutes) {
       const { year, genres, rating, poster, backdrop } = fixed;
       m = { ...m, year, genres, rating, poster, backdrop };
+    }
+    const art = covers[m.id];
+    if (art?.poster === "/art/capas/" + m.id + ".jpg") {
+      m = {
+        ...m,
+        poster: art.poster,
+        backdrop:
+          art.backdrop === "/art/capas/" + m.id + "-fundo.jpg"
+            ? art.backdrop
+            : m.backdrop || art.poster,
+      };
     }
     return { ...m, extra: data[m.id] || {} };
   });

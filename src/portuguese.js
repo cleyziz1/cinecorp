@@ -1,4 +1,6 @@
 import { getPlan } from "./playbackPlan.js";
+import { nativePortuguese } from "./audioChoice";
+import hints from "./audioHints.json";
 const labels = {
   native: "Português",
   prepared: "Português",
@@ -7,18 +9,7 @@ const labels = {
   unknown: "",
 };
 
-function preferPortuguese(v) {
-  const tracks = Array.from(v.audioTracks || []);
-  const target = tracks.find(
-    (t) =>
-      /^(pt|por)(-|$)/i.test(t.language) ||
-      /portugu[eê]s|dublado/i.test(t.label),
-  );
-  if (target) for (const t of tracks) t.enabled = t === target;
-  return !!target;
-}
-
-function attachAudio(video, url, report) {
+function attachAudio(video, url, report, retry) {
   const audio = new Audio(),
     abort = new AbortController();
   const listen = (el, type, fn) =>
@@ -49,7 +40,8 @@ function attachAudio(video, url, report) {
   function fallback() {
     if (abort.signal.aborted) return;
     stop();
-    report("Falha no áudio em português. Usando a faixa do vídeo.");
+    report("Falha na faixa separada. Verificando o áudio do vídeo.");
+    retry();
   }
   function align(force) {
     if (!audio.readyState || video.seeking) return;
@@ -127,15 +119,62 @@ function attachAudio(video, url, report) {
   return stop;
 }
 
-export function prepareMovie(video, endpoint, id, report, reset, pending) {
+export function prepareMovie(
+  video,
+  endpoint,
+  id,
+  report,
+  reset,
+  pending,
+  addedAt,
+) {
   const route = "/api/play/" + id,
     url = endpoint + route;
   let cancelled = false,
     timer,
     detach,
     attempted = false;
+  const hint = hints[id]?.[0] === addedAt ? hints[id]?.[1] : null;
+  let release,
+    generation = 0;
+  const cancelLocal = () => {
+    generation++;
+    release?.();
+    release = null;
+  };
   const native = () => {
-    if (!detach && preferPortuguese(video)) report(labels.native);
+    if (!detach && nativePortuguese(video)) {
+      cancelLocal();
+      report(labels.native);
+      return true;
+    }
+    return false;
+  };
+  const inspect = async (force = false) => {
+    if (cancelled || native() || !video.src) return;
+    if (!force && hint === "native") {
+      report(labels.native);
+      return;
+    }
+    if (!force && hint === "single") return;
+    cancelLocal();
+    const seq = generation;
+    if (hint === "decode") {
+      video.muted = true;
+      release = () => {
+        video.muted = false;
+      };
+    }
+    try {
+      const { localAudio } = await import("./decodedAudio");
+      if (seq !== generation || cancelled || detach) return;
+      release = localAudio(video, video.src, report, hint === "decode");
+    } catch {
+      if (!cancelled && seq === generation) {
+        cancelLocal();
+        report("Usando o áudio do vídeo.");
+      }
+    }
   };
   video.addEventListener("loadedmetadata", native);
   video.audioTracks?.addEventListener("addtrack", native);
@@ -165,8 +204,13 @@ export function prepareMovie(video, endpoint, id, report, reset, pending) {
           ? "Vídeo compatível em processamento"
           : labels[plan.status],
       );
-    if (plan.audio && !detach)
-      detach = attachAudio(video, url + "/" + plan.audio, report);
+    if (plan.audio && !detach) {
+      cancelLocal();
+      detach = attachAudio(video, url + "/" + plan.audio, report, () => {
+        detach = null;
+        inspect(true);
+      });
+    }
     if (
       !video.hasAttribute("src") ||
       (video.error && plan.compat && !attempted)
@@ -174,6 +218,7 @@ export function prepareMovie(video, endpoint, id, report, reset, pending) {
       attempted = plan.compat;
       reset();
       video.src = attempted ? url + "/compat.mp4" : url;
+      if (!detach) inspect();
     }
     if (plan.videoPending || plan.status === "pending" || plan.retry)
       timer = setTimeout(check, 60000);
@@ -181,6 +226,7 @@ export function prepareMovie(video, endpoint, id, report, reset, pending) {
   check();
   return () => {
     cancelled = true;
+    cancelLocal();
     clearTimeout(timer);
     video.removeEventListener("loadedmetadata", native);
     video.audioTracks?.removeEventListener("addtrack", native);

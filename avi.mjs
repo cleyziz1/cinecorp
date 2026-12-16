@@ -1,3 +1,4 @@
+import { portugueseTrack } from "./src/audioChoice.js";
 import { execFileSync } from "node:child_process";
 import { open, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -34,11 +35,16 @@ export function convert(input, output) {
   if (!demuxer || !(+info.format.duration > 0))
     throw Error("Origem AVI inválida");
   const audio = info.streams.filter((t) => t.codec_type === "audio");
-  const pt = audio.find(
-    (t) =>
-      /^(pt|por)(-|$)/i.test(t.tags?.language) ||
-      /portugu[eê]s|dublad/i.test(t.tags?.title),
-  );
+  const pt = portugueseTrack(
+    audio.map((t) => ({
+      track: t,
+      language: t.tags?.language,
+      label: t.tags?.title,
+      main: t.disposition?.default,
+      commentary: t.disposition?.comment,
+      description: t.disposition?.visual_impaired,
+    })),
+  )?.track;
   const track = pt || audio[0];
   execFileSync(
     "ffmpeg",

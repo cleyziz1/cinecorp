@@ -12,6 +12,7 @@ const send = (socket, data) => {
 };
 
 // Reserva temporária do objeto da sala, sem gravar a fila no banco.
+const reservationMs = 10 * 60 * 1000;
 export function liveGrace(expire) {
   let pending, timer;
   function clear() {
@@ -24,11 +25,11 @@ export function liveGrace(expire) {
     },
     hold(state) {
       clear();
-      pending = { ...state, until: Date.now() + 45000 };
+      pending = { ...state, until: Date.now() + reservationMs };
       timer = setTimeout(() => {
         clear();
         expire();
-      }, 45000);
+      }, reservationMs);
       timer.unref?.();
     },
     clear,

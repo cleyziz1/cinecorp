@@ -44,11 +44,11 @@ function attachAudio(video, url, report, retry) {
     retry();
   }
   function align(force) {
-    if (!audio.readyState || video.seeking) return;
+    if (!audio.readyState || (video.seeking && force !== true)) return;
     const target = Math.max(0, video.currentTime - delay);
     if (
       (force === true || Math.abs(audio.currentTime - target) > 0.35) &&
-      !audio.seeking
+      (force === true || !audio.seeking)
     )
       audio.currentTime = target;
   }
@@ -84,6 +84,7 @@ function attachAudio(video, url, report, retry) {
     listen(video, event, () => {
       running = false;
       audio.pause();
+      if (event === "seeking") align(true);
     });
   listen(video, "playing", () => {
     running = true;

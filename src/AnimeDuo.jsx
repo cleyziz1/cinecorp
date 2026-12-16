@@ -1,3 +1,4 @@
+import { retryRoom } from "./retryRoom";
 import { bindMedia } from "./animeMedia";
 import { fileInvite, otherVideo } from "./otherAnime";
 import { episodeSync } from "./episodeSync";
@@ -179,8 +180,6 @@ export default function AnimeDuo({
       (guest ? "guest" : "host");
     const protocol = guest ? [] : ["cinecorp-" + crypto.randomUUID()];
     let ws,
-      redial,
-      attempt = 0,
       joined = false;
     let peer,
       paired = false,
@@ -195,7 +194,7 @@ export default function AnimeDuo({
       closed = true;
       stopCapture(stream);
       peer?.close();
-      clearTimeout(redial);
+      retry.dispose();
       ws.close(1000);
       setRoom(null);
       chooseShare(false);
@@ -276,7 +275,7 @@ export default function AnimeDuo({
       const m = JSON.parse(e.data);
       if (m.type === "count") {
         joined = true;
-        attempt = 0;
+        retry.reset();
         initial = true;
         last = null;
         paired = m.count === 2;
@@ -330,9 +329,8 @@ export default function AnimeDuo({
         last = null;
         peer?.close();
         peer = null;
-        if (joined && ![1000, 1008, 4001].includes(code) && attempt < 5) {
+        if (joined && retry.schedule(code)) {
           notify("Reconectando à sala…");
-          redial = setTimeout(connect, (guest ? 1300 : 1000) * 2 ** attempt++);
           return;
         }
         end(
@@ -342,6 +340,7 @@ export default function AnimeDuo({
         );
       };
     }
+    const retry = retryRoom(connect, () => ws);
     connect();
     return () => {
       closed = true;
@@ -349,7 +348,7 @@ export default function AnimeDuo({
       session.current = null;
       stopCapture(stream);
       peer?.close();
-      clearTimeout(redial);
+      retry.dispose();
       ws.close(1000);
     };
   }, [room, group]);

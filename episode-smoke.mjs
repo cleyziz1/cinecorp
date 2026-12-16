@@ -1,3 +1,4 @@
+import { dropOffline } from "./qa/offline.mjs";
 import { chromium } from "playwright";
 import { createApp } from "./server.mjs";
 import assert from "node:assert/strict";
@@ -103,9 +104,13 @@ try {
   assert.equal(sockets, 2);
   assert.equal(guest.url(), link);
   if (!process.env.EPISODE_SITE) {
+    let long = !!process.env.QA_LONG;
     for (const p of [guest, host, guest, host]) {
       const before = await p.evaluate(() => window.pairs);
-      await p.evaluate(() => window.duo.close(4002));
+      if (long && p === host) {
+        long = false;
+        await dropOffline(p, "duo");
+      } else await p.evaluate(() => window.duo.close(4002));
       await p.waitForFunction((n) => window.pairs > n, before);
       await check(guest, 2);
       assert.equal(guest.url(), link);

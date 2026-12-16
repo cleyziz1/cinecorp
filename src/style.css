@@ -51,7 +51,6 @@ nav,
 .flex,
 .actions,
 .meta,
-.slides,
 .filters,
 .rowhead,
 h2,
@@ -156,10 +155,21 @@ nav .active:after {
   object-fit: cover;
   object-position: 50% 31%;
   opacity: 0;
-  transition: opacity 0.65s ease-in-out;
+  transition: opacity 1.6s ease-in-out;
+  animation: heroPan 13s linear alternate infinite paused;
+  will-change: opacity, transform;
 }
 .back.current {
   opacity: 1;
+  animation-play-state: running;
+}
+@keyframes heroPan {
+  from {
+    transform: scale(1.025) translateX(0.65%);
+  }
+  to {
+    transform: scale(1.105) translateX(-1.2%);
+  }
 }
 .hero:after {
   content: "";
@@ -181,7 +191,33 @@ nav .active:after {
 }
 .copy {
   width: min(46vw, 745px);
-  animation: appear 0.5s ease-out;
+  transition: opacity 350ms ease;
+  animation: heroIn 0.9s ease-out;
+}
+.copy.fading {
+  opacity: 0;
+}
+@keyframes heroIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero .back,
+  .hero .back.current {
+    animation: none;
+    transform: none;
+  }
+  .hero .copy {
+    animation: none;
+    transition: none;
+    opacity: 1;
+  }
 }
 .eyebrow {
   gap: 12px;
@@ -279,35 +315,10 @@ p {
   background: #ffffff32;
   color: white;
 }
-.slides {
-  position: absolute;
-  right: var(--pad);
-  bottom: 12%;
-  gap: 18px;
-}
 .circle {
   width: 42px;
   height: 42px;
   border-radius: 50%;
-}
-.slides > div {
-  display: flex;
-  gap: 7px;
-}
-.slides > div button {
-  height: 32px;
-}
-.slides > div button:before {
-  content: "";
-  background: #ffffff77;
-  border-radius: 20px;
-  width: 7px;
-  height: 7px;
-  transition: width 0.35s;
-}
-.slides .on:before {
-  width: 26px;
-  background: var(--accent);
 }
 .rows {
   position: relative;
@@ -726,9 +737,6 @@ center .primary {
   .copy {
     width: 61vw;
   }
-  .slides {
-    gap: 9px;
-  }
   .circle {
     width: 36px;
     height: 36px;
@@ -816,17 +824,6 @@ center .primary {
     flex: auto;
     font-size: 14px;
     gap: 6px;
-  }
-  .slides {
-    bottom: 20px;
-    left: 0;
-    right: 0;
-    justify-content: center;
-    gap: clamp(6px, 3vw, 16px);
-  }
-  .slides .circle {
-    border: none;
-    background: none;
   }
   .rowhead h2 {
     font-size: 21px;

@@ -1,3 +1,4 @@
+import { retryRoom } from "./retryRoom";
 import { useViewing } from "./Pulse";
 import { Extras } from "./Extras";
 import Timeline from "./Timeline";
@@ -264,10 +265,12 @@ export default function Player({
     const progress = setInterval(save, 10000);
     window.addEventListener("pagehide", save);
     let transition;
-    let interval,
-      redial,
-      attempt = 0;
+    let interval, retry;
     if (room) {
+      retry = retryRoom(
+        () => reconnect.current(),
+        () => sock.current,
+      );
       reconnect.current = () => {
         if (sock.current && sock.current.readyState < 2) return;
         disconnected(false);
@@ -282,7 +285,6 @@ export default function Player({
             room,
         ));
         ws.onopen = () => {
-          clearTimeout(redial);
           if (identity)
             ws.send(
               JSON.stringify({ action: { kind: "profile", value: identity } }),
@@ -303,7 +305,7 @@ export default function Player({
             if (data.activity || !("host" in data)) return;
           }
           if ("host" in data) {
-            attempt = 0;
+            retry.reset();
             host.current = data.host;
             people(data.count);
             sync();
@@ -321,16 +323,14 @@ export default function Player({
         };
         ws.onclose = (event) => {
           if (sock.current !== ws) return;
-          if (![1000, 1008, 4001].includes(event.code) && attempt < 5)
-            redial = setTimeout(
-              () => reconnect.current(),
-              1000 * 2 ** attempt++,
-            );
+          const waiting = retry.schedule(event.code);
           disconnected(event.code !== 4001);
           notice(
             event.code === 4001
               ? "Você saiu da sala. Reprodução individual."
-              : "Sala desconectada. Reprodução individual.",
+              : waiting
+                ? "Reconectando à sala…"
+                : "Sala desconectada. Reprodução individual.",
           );
           host.current = true;
           updateSession(null);
@@ -349,7 +349,7 @@ export default function Player({
       clearInterval(progress);
       clearInterval(interval);
       clearTimeout(transition);
-      clearTimeout(redial);
+      retry?.dispose();
       if (sock.current) {
         sock.current.onmessage = sock.current.onclose = null;
         sock.current.close();

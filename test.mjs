@@ -1539,11 +1539,12 @@ test("Anime reserva o controle após queda e libera ao encerrar", (t) => {
     null,
   );
   assert.equal(animeAccess([], "host", null, grace), null);
+  t.mock.timers.tick(120000);
   assert.deepEqual(animeAccess(guests, "host", key, grace), host);
-  t.mock.timers.tick(45001);
+  t.mock.timers.tick(600001);
   assert.equal(ended, 0);
   animeLost(guests, host, 1006, grace);
-  t.mock.timers.tick(45001);
+  t.mock.timers.tick(600001);
   assert.equal(ended, 1);
   animeLost(guests, host, 1000, grace);
   assert.equal(ended, 2);

@@ -56,12 +56,13 @@ test("Sala pública mantém o vídeo e a fila após saída, perda da conexão e 
   await count(host, 1);
   await count(host, 2);
   assert.ok(await frame.evaluate((el) => el.isConnected));
-  if (process.env.QA_LONG) await dropOffline(host, "liveSocket", 4001);
-  else await drop(host);
-  await host
-    .getByText(/Reconectando/)
-    .first()
-    .waitFor();
+  await Promise.all([
+    host
+      .getByText(/Reconectando/)
+      .first()
+      .waitFor(),
+    process.env.QA_LONG ? dropOffline(host, "liveSocket", 4001) : drop(host),
+  ]);
   await host.getByText("Encerrar sala").waitFor();
   await other.getByText(/O anfitrião controla a fila/).waitFor();
   await count(other, 2);

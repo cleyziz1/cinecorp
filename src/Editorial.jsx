@@ -1,47 +1,6 @@
 import React, { useState } from "react";
 import { collection } from "./library";
-import seed from "./films.json";
-import covers from "../editorial/capas.json";
-import data from "../editorial/filmes.json";
-export function enrich(items) {
-  return items.map((m) => {
-    const fixed =
-      ["860dd8e1ff6c", "bfb2c7d1b5e7"].includes(m.id) &&
-      seed.find((f) => f.id === m.id);
-    if (fixed && fixed.minutes === m.minutes) {
-      const { year, genres, rating, poster, backdrop } = fixed;
-      m = { ...m, year, genres, rating, poster, backdrop };
-    }
-    if (m.id === "92a053b1dd93" && m.minutes === 97) {
-      m = {
-        ...m,
-        title: "Procurando Dory",
-        originalTitle: "Finding Dory",
-        year: "2016",
-        genres: ["Animação", "Aventura", "Família"],
-        overview:
-          "Uma lembrança de infância leva Dory a procurar os pais. Com Marlin e Nemo, ela atravessa o oceano até a costa da Califórnia.",
-      };
-    }
-    const art = covers[m.id];
-    if (
-      art &&
-      ["/art/capas/" + m.id + ".jpg", "/art/capas/" + m.id + ".webp"].includes(
-        art.poster,
-      )
-    ) {
-      m = {
-        ...m,
-        poster: art.poster,
-        backdrop:
-          art.backdrop === "/art/capas/" + m.id + "-fundo.jpg"
-            ? art.backdrop
-            : m.backdrop || art.poster,
-      };
-    }
-    return { ...m, extra: data[m.id] || {} };
-  });
-}
+export { enrich } from "../curated.mjs";
 export function orderBySaga(a, b) {
   return a.extra?.order && b.extra?.order
     ? a.extra.order - b.extra.order
@@ -62,6 +21,20 @@ export function Editorial({ film, films, open, entry, patch }) {
       ((director && director === m.extra.director) ||
         cast.some((c) => m.extra.cast?.includes(c))),
   );
+  const similar = films
+    .filter((m) => m.id !== film.id)
+    .map((m) => ({
+      m,
+      n: m.genres.filter((g) => film.genres.includes(g)).length,
+    }))
+    .filter((v) => v.n > 0)
+    .sort(
+      (a, b) =>
+        b.n - a.n ||
+        Math.abs(a.m.year - film.year) - Math.abs(b.m.year - film.year),
+    )
+    .slice(0, 6)
+    .map((v) => v.m);
   const saga =
     collection(film) &&
     films.filter((m) => collection(m) === collection(film)).sort(orderBySaga);
@@ -91,7 +64,7 @@ export function Editorial({ film, films, open, entry, patch }) {
       {certificate && <small>Classificação · {certificate}</small>}
       {/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(trailer) && (
         <a href={trailer} target="_blank" rel="noopener noreferrer">
-          Trailer oficial ↗
+          {film.extra.unverified ? "Trailer" : "Trailer oficial"} ↗
         </a>
       )}
       <button
@@ -122,9 +95,10 @@ export function Editorial({ film, films, open, entry, patch }) {
       {[
         ["Maratona", saga],
         ["Mesmo elenco ou direção", same],
+        ["Filmes semelhantes", similar],
       ].map(
         ([title, list]) =>
-          list?.length > 1 && (
+          list?.length > (title === "Maratona" ? 1 : 0) && (
             <details key={title}>
               <summary>
                 {title} · {list.length} filmes ·{" "}

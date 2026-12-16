@@ -286,7 +286,8 @@ export class Room extends DurableObject {
   async alarm() {
     const dir = (this.directory ??= new Directory(this.ctx.storage, this.env));
     try {
-      await dir.refresh();
+      const state = await dir.refresh();
+      await dir.meta.process(state.rows);
     } finally {
       await this.ctx.storage.setAlarm(Date.now() + 900000);
     }
@@ -299,7 +300,15 @@ export class Room extends DurableObject {
       ));
       if (!(await this.ctx.storage.getAlarm()))
         await this.ctx.storage.setAlarm(Date.now() + 900000);
-      return dir.respond(new URL(request.url).pathname.slice(1));
+      const action = new URL(request.url).pathname.slice(1);
+      const last = dir.load().checked;
+      const response = await dir.respond(
+        action,
+        action === "metadata" ? await request.json() : undefined,
+      );
+      if (dir.load().checked !== last)
+        this.ctx.waitUntil(dir.meta.process(dir.load().rows));
+      return response;
     }
 
     if (request.url === "https://internal/summary")
@@ -542,7 +551,10 @@ export default {
         return bad("Confira seu e-mail e senha.");
       id = await hash(email.toLowerCase());
     }
-    if (op === "save" && ["admin", "syncDrive"].includes(data.action)) {
+    if (
+      op === "save" &&
+      ["admin", "syncDrive", "metadata"].includes(data.action)
+    ) {
       if (!id || !env.CINECORP_ADMIN_ID) return bad("Acesso restrito", 403);
       const res = await ctx.exports.Account.getByName(id).fetch(
         "https://account.internal/",
@@ -552,6 +564,8 @@ export default {
         },
       );
       if (!(await res.json()).user?.admin) return bad("Acesso restrito", 403);
+      if (data.action === "metadata")
+        return json(await index(ctx, "metadata", data));
       if (data.action === "syncDrive") return json(await index(ctx, "sync"));
       const activity = await (
         await ctx.exports.Room.getByName("monitor-v1").fetch(

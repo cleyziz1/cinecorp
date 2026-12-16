@@ -22,6 +22,15 @@ function attachAudio(video, url, report) {
     abort = new AbortController();
   const listen = (el, type, fn) =>
     el.addEventListener(type, fn, { signal: abort.signal });
+  audio.crossOrigin = "anonymous";
+  video.cineAudio = audio;
+  let delay = 0;
+  listen(video, "cine-delay", (e) => {
+    if (Number.isFinite(e.detail)) {
+      delay = Math.min(3, Math.max(-3, e.detail));
+      align(true);
+    }
+  });
   let hls,
     running = false,
     starting = false;
@@ -29,6 +38,7 @@ function attachAudio(video, url, report) {
     if (abort.signal.aborted) return;
     abort.abort();
     hls?.destroy();
+    delete video.cineAudio;
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
@@ -39,13 +49,14 @@ function attachAudio(video, url, report) {
     stop();
     report("Falha no áudio em português. Usando a faixa do vídeo.");
   }
-  function align() {
+  function align(force) {
     if (!audio.readyState || video.seeking) return;
+    const target = Math.max(0, video.currentTime - delay);
     if (
-      Math.abs(audio.currentTime - video.currentTime) > 0.35 &&
+      (force === true || Math.abs(audio.currentTime - target) > 0.35) &&
       !audio.seeking
     )
-      audio.currentTime = video.currentTime;
+      audio.currentTime = target;
   }
   function follow() {
     if (!running || video.paused || video.seeking || abort.signal.aborted)

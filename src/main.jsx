@@ -1,8 +1,14 @@
+import { Pulse } from "./Pulse";
+import { LibraryTools, ListChoice, Explore } from "./LibraryTools";
+import { Editorial, enrich, orderBySaga } from "./Editorial";
+import { Security, Dashboard, usePresence } from "./Control";
+import "./studio.css";
 import { useCarousel } from "./useCarousel";
 import Preview from "./Preview";
 import React, {
   useState as use,
   useRef,
+  useMemo,
   useEffect,
   lazy,
   Suspense,
@@ -103,6 +109,27 @@ function Modal({ close, children }) {
     </dialog>
   );
 }
+function Rows({ children, custom, shelf }) {
+  const names = custom?.rows || [];
+  const rank = (row) => {
+    const key = row.props.group || row.props.name;
+    return names.includes(key) ? names.indexOf(key) : names.length;
+  };
+  return (
+    <div className="rows">
+      {React.Children.toArray(children)
+        .filter(
+          (row) => !custom?.hidden?.includes(row.props.group || row.props.name),
+        )
+        .sort((a, b) => rank(a) - rank(b))
+        .map((row) =>
+          React.cloneElement(row, {
+            items: row.props.items.filter((m) => !shelf[m.id]?.hideHome),
+          }),
+        )}
+    </div>
+  );
+}
 function Row({ name, Icon, items, card, more }) {
   const rail = useRef();
   const slide = (d) =>
@@ -132,14 +159,17 @@ function Row({ name, Icon, items, card, more }) {
         </div>
       </div>
       <div className="rail" ref={rail}>
-        {items.map(card)}
+        {items.map((m, i) =>
+          card(m, name === "Top 10 por nota" ? i + 1 : null),
+        )}
       </div>
     </section>
   ) : null;
 }
 function App() {
-  const [films, setFilms] = use(seed);
-  const byId = new Map(films.map((m) => [m.id, m]));
+  const [films, storeFilms] = use(() => enrich(seed));
+  const setFilms = (rows) => storeFilms(enrich(rows));
+  const byId = useMemo(() => new Map(films.map((m) => [m.id, m])), [films]);
   const available = (ids) => ids.map((id) => byId.get(id)).filter(Boolean);
   const picks = available(selection);
   const genres = [...new Set(films.flatMap((m) => m.genres))].sort();
@@ -150,7 +180,9 @@ function App() {
         ? "Animes"
         : location.hash.startsWith("#live/")
           ? "Lives"
-          : "Início",
+          : new URLSearchParams(location.search).has("lista")
+            ? "Minha lista"
+            : "Início",
     ),
     [modal, show] = use(""),
     [selected, select] = use(seed[7]),
@@ -163,26 +195,55 @@ function App() {
     [busy, wait] = use(false),
     [room, setRoom] = use(""),
     [pending, saveAfter] = use(null);
+  const [resolved, resolveSession] = use(false);
+  const [monitor, enableMonitor] = use(false);
+  const reportIssue = usePresence(
+    monitor,
+    modal === "play",
+    location.hash ? room : "",
+  );
   const film = byId.get(selected.id) || selected;
   const [shelf, patch, warning] = useShelf(user);
+  const [shared] = use(() =>
+    [
+      ...new Set(
+        (new URLSearchParams(location.search).get("lista") || "")
+          .split(",")
+          .filter((id) => /^[a-f0-9]{12}$/.test(id)),
+      ),
+    ].slice(0, 200),
+  );
   const [filters, refine] = use({});
   const [restart, resetPosition] = use(false);
   const epoch = useRef(0);
+  const pins = useMemo(
+    () => [
+      ...new Set([
+        ...films
+          .filter(
+            (m) =>
+              shelf.custom?.genres?.some((g) => m.genres.includes(g)) &&
+              !shelf[m.id]?.dismiss &&
+              shelf[m.id]?.vote !== -1,
+          )
+          .slice(0, 5)
+          .map((m) => m.id),
+        ...highlights,
+      ]),
+    ],
+    [films, shelf.custom?.genres],
+  );
   const { heroRef, order, index, paused, toggle, goTo, setFocused } =
-    useCarousel(films, highlights, page === "Início" && !modal);
+    useCarousel(films, pins, resolved && page === "Início" && !modal);
   const featured = available(order);
   const startDot = Math.floor(index / 7) * 7;
   const hero = featured[index],
     slide = highlights.indexOf(hero.id),
-    library = user?.library || [],
-    status = (m) =>
-      state(
-        library.find((x) => x.movie === m.id),
-        shelf[m.id],
-      );
+    library = new Map((user?.library || []).map((x) => [x.movie, x])),
+    status = (m) => state(library.get(m.id), shelf[m.id]);
   const keep = films.filter((m) => status(m).saved);
   const browseFilms = (mode) => browse(films, status, { mode }, "", "");
-  const progress = browseFilms("resume");
+  const progress = browseFilms("resume").filter((m) => !status(m).hide);
   const historyItems = browseFilms("history");
   const thisYear = new Date().getFullYear();
   const annual = historyItems.filter(
@@ -216,11 +277,11 @@ function App() {
         (m) =>
           collection(film) &&
           collection(film) === collection(m) &&
-          Number(m.year) > Number(film.year) &&
+          orderBySaga(m, film) > 0 &&
           !status(m).started &&
           status(m).vote !== -1,
       )
-      .sort((a, b) => a.year - b.year)[0] ||
+      .sort(orderBySaga)[0] ||
     recommend(films, [film], status).find((m) => !status(m).started);
   function mark(m, done) {
     const data = {
@@ -251,19 +312,25 @@ function App() {
             ),
             keepalive: true,
           }
-        : {},
+        : { signal: AbortSignal.timeout(6500) },
     );
     const result = await response.json();
     if (!response.ok) throw Error(result.error || "Tente novamente.");
+    if (route === "me") enableMonitor(!!result.monitor);
     if (requestEpoch === epoch.current) setUser(result.user);
     return result.user;
   }
   useEffect(() => {
-    api("me").catch(() => fail("Servidor indisponível."));
+    api("me")
+      .catch(() => fail("Servidor indisponível."))
+      .finally(() => resolveSession(true));
     let cancelled = false,
-      busy = false;
+      busy = false,
+      last = 0,
+      signature = "";
     async function refresh() {
-      if (document.hidden || busy) return;
+      if (document.hidden || busy || Date.now() - last < 30000) return;
+      last = Date.now();
       busy = true;
       try {
         const response = await fetch("/api/catalog", {
@@ -272,7 +339,13 @@ function App() {
         });
         if (!response.ok) return;
         const rows = await response.json();
-        if (!cancelled && Array.isArray(rows) && rows.length) setFilms(rows);
+        if (!cancelled && Array.isArray(rows) && rows.length) {
+          const key = JSON.stringify(rows);
+          if (key !== signature) {
+            signature = key;
+            setFilms(rows);
+          }
+        }
       } catch {
         /* Mantém o último catálogo carregado. */
       } finally {
@@ -288,11 +361,33 @@ function App() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
+  useEffect(() => {
+    function keys(e) {
+      if (!modal && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        go("Busca");
+      }
+    }
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, [modal, page]);
+  const focusReturn = useRef(null);
   const joined = useRef(false);
   useEffect(() => {
     if (joined.current) return;
+    const linked = byId.get(new URLSearchParams(location.search).get("filme"));
+    if (linked && !location.hash) {
+      joined.current = true;
+      open("info", linked);
+      return;
+    }
     const [id, key] = location.hash.slice(1).split("/");
     const movie = films.find((x) => x.id === id);
+    if (movie && location.hash === "#" + movie.id) {
+      joined.current = true;
+      open("info", movie);
+      return;
+    }
     if (movie && /^[a-f0-9-]{36}$/.test(key)) {
       joined.current = true;
       select(movie);
@@ -301,8 +396,10 @@ function App() {
     }
   }, [films]);
   function open(type, m = film) {
+    if (!modal) focusReturn.current = document.activeElement;
     resetPosition(false);
     select(m);
+    if (type === "info") history.replaceState(null, "", "/?filme=" + m.id);
     if (type === "info") document.querySelector("dialog")?.scrollTo(0, 0);
     show(type);
     fail("");
@@ -311,19 +408,30 @@ function App() {
     change(user?.preferences || defaults);
   }
   function close() {
+    const back = focusReturn.current;
+    focusReturn.current = null;
+    requestAnimationFrame(() => {
+      if (back?.isConnected) back.focus({ preventScroll: true });
+    });
     show("");
     fail("");
     saveAfter(null);
+    if (new URLSearchParams(location.search).has("filme"))
+      history.replaceState(null, "", "/");
     if (location.hash && page !== "Lives") history.replaceState(null, "", "/");
   }
+  const scroll = useRef(new Map());
   function go(p) {
+    scroll.current.set(page, window.scrollY);
     close();
     if (page === "Lives" && p !== page) history.replaceState(null, "", "/");
     search("");
     filter("");
     refine({});
     setPage(p);
-    window.scrollTo(0, 0);
+    requestAnimationFrame(() =>
+      window.scrollTo(0, p === page ? 0 : scroll.current.get(p) || 0),
+    );
   }
   function save(m) {
     if (!user) {
@@ -361,13 +469,20 @@ function App() {
       wait(false);
     }
   }
-  function card(m) {
+  function card(m, rank) {
     const s = status(m);
     return (
       <Preview key={m.id} movie={m} open={open} disabled={!!modal}>
+        {rank && <span className="chartRank">{rank}</span>}
         {!!s.saved && <Bookmark className="flag" fill="currentColor" />}
         <span className="hover">
           <Play fill="white" />
+          <span className="quickMeta">
+            {m.minutes ? m.minutes + " min · " : ""}
+            {m.rating ? "★ " + m.rating : ""}
+            <br />
+            {m.genres.slice(0, 2).join(" · ")}
+          </span>
         </span>
         {s.done && <span className="seenMovie">✓ Assistido</span>}
         {s.resume && <progress value={s.position} max={s.duration} />}
@@ -410,6 +525,16 @@ function App() {
       </div>
     );
   }
+  if (!resolved)
+    return (
+      <main className="loadingCorp" aria-busy="true">
+        <strong>
+          CINE<span>CORP</span>
+        </strong>
+        <span role="status">Carregando sua biblioteca…</span>
+        <div />
+      </main>
+    );
   const home = page === "Início";
   return (
     <>
@@ -442,6 +567,13 @@ function App() {
           ))}
         </nav>
         <div className="tools">
+          <button
+            title="Novidades, preferências e tempo assistido"
+            aria-label="Seu CineCorp"
+            onClick={() => open("pulse")}
+          >
+            <History size={21} />
+          </button>
           <button aria-label="Pesquisar" onClick={() => go("Busca")}>
             <Search />
           </button>
@@ -570,7 +702,7 @@ function App() {
               </div>
             )}
           </main>
-          <div className="rows">
+          <Rows custom={shelf.custom} shelf={shelf}>
             <Row
               name="Continuar assistindo"
               Icon={History}
@@ -584,9 +716,65 @@ function App() {
               card={card}
               more={() => go("Minha lista")}
             />
-            <Row name="Para você" Icon={Star} items={picksForMe} card={card} />
             <Row
-              name="Em alta"
+              group="Recomendações"
+              name={
+                historyItems[0]
+                  ? "Porque você assistiu a " + historyItems[0].title
+                  : "Para você"
+              }
+              Icon={Star}
+              items={
+                historyItems[0]
+                  ? recommend(films, [historyItems[0]], status)
+                      .filter((m) => !status(m).started)
+                      .slice(0, 8)
+                  : picksForMe
+              }
+              card={card}
+            />
+            {historyItems[0] && (
+              <Row
+                name="Para você"
+                Icon={Star}
+                items={picksForMe.filter(
+                  (m) =>
+                    !historyItems[0].genres.some((g) => m.genres.includes(g)),
+                )}
+                card={card}
+              />
+            )}
+            <Row
+              name="Em até 90 minutos"
+              Icon={History}
+              items={films
+                .filter(
+                  (m) =>
+                    m.minutes &&
+                    m.minutes <= 90 &&
+                    !status(m).started &&
+                    !status(m).dismiss &&
+                    status(m).vote !== -1,
+                )
+                .slice(0, 10)}
+              card={card}
+            />
+            <Row
+              name="Seus gêneros favoritos"
+              Icon={Star}
+              items={films
+                .filter(
+                  (m) =>
+                    shelf.custom?.genres?.some((g) => m.genres.includes(g)) &&
+                    !status(m).started &&
+                    !status(m).dismiss &&
+                    status(m).vote !== -1,
+                )
+                .slice(0, 12)}
+              card={card}
+            />
+            <Row
+              name="Seleção CineCorp"
               Icon={Flame}
               items={picks}
               card={card}
@@ -635,21 +823,50 @@ function App() {
                 }}
               />
             ))}
-          </div>
+          </Rows>
         </>
       ) : (
         <main className="catalog">
           <h2>{page}</h2>
+          {page === "Minha lista" && (
+            <LibraryTools
+              key={user?.id || "guest"}
+              {...{ user, shelf, byId, patch, open }}
+              shared={shared.filter((id) => byId.has(id))}
+            />
+          )}
+          <Explore
+            {...{
+              genres,
+              filters,
+              set: refine,
+              genre,
+              filter,
+              query,
+              search,
+              shelf,
+              patch,
+              films: visible,
+              open,
+            }}
+          />
           {page === "Assistir junto" && (
             <p>
               Escolha um filme e compartilhe o convite. Quem entrar primeiro
               controla a sessão.
             </p>
           )}
+          <datalist id="suggestions">
+            {query &&
+              visible
+                .slice(0, 7)
+                .map((m) => <option key={m.id} value={m.title} />)}
+          </datalist>
           <div className="filters">
             <label>
               <Search />
               <input
+                list="suggestions"
                 autoFocus={page === "Busca"}
                 placeholder="Buscar título, ano ou gênero"
                 value={query}
@@ -732,6 +949,10 @@ function App() {
         </main>
       )}
       <footer>
+        {user?.admin && (
+          <button onClick={() => open("admin")}>Administração</button>
+        )}
+        <button onClick={() => window.scrollTo(0, 0)}>Voltar ao topo ↑</button>
         {warning} CineCorp · {films.length} filmes ·{" "}
         <a href="/drive.html" style={{ color: "inherit" }}>
           Google Drive
@@ -741,7 +962,20 @@ function App() {
         <Player
           key={film.id + ":" + (user?.id ?? "guest")}
           movie={film}
-          extras={shelf[film.id] || {}}
+          switchFilm={(id) => {
+            const m = byId.get(id);
+            if (m && m.id !== film.id) {
+              history.replaceState(null, "", "/#" + id + "/" + room);
+              open("play", m);
+            }
+          }}
+          reportIssue={reportIssue}
+          identity={user ? { name: user.name, avatar: user.avatar } : null}
+          extras={{
+            intro: film.extra?.intro,
+            credits: film.extra?.credits,
+            ...shelf[film.id],
+          }}
           options={shelf.options || {}}
           patch={patch}
           films={films}
@@ -751,8 +985,13 @@ function App() {
           }}
           room={location.hash ? room : ""}
           preferences={user?.preferences || defaults}
-          start={!restart && status(film).resume ? status(film).position : 0}
+          start={
+            !shelf.options?.private && !restart && status(film).resume
+              ? status(film).position
+              : 0
+          }
           onSave={(data) => {
+            if (shelf.options?.private) return;
             const changes = {
               stamp: Date.now(),
               done: data.position === 0 || data.position >= data.duration - 8,
@@ -770,7 +1009,20 @@ function App() {
       ) : (
         modal && (
           <Modal close={close}>
-            {modal === "info" ? (
+            {modal === "pulse" ? (
+              <Pulse {...{ shelf, films, patch, open, genres }} />
+            ) : ["security", "recover"].includes(modal) ? (
+              <Security
+                recover={modal === "recover"}
+                finish={() => {
+                  epoch.current++;
+                  setUser(null);
+                  open("login");
+                }}
+              />
+            ) : modal === "admin" ? (
+              user?.admin && <Dashboard films={films} update={setFilms} />
+            ) : modal === "info" ? (
               <>
                 {(film.backdrop || film.poster) && (
                   <img
@@ -791,6 +1043,21 @@ function App() {
                   <Meta m={film} />
                   <p>{film.overview}</p>
                   {actions(film, true)}
+                  <ListChoice
+                    key={"choice" + film.id}
+                    film={film}
+                    entry={status(film)}
+                    patch={patch}
+                    lists={shelf.custom?.lists || []}
+                  />
+                  <Editorial
+                    key={film.id}
+                    film={film}
+                    films={films}
+                    entry={status(film)}
+                    open={open}
+                    patch={patch}
+                  />
                   <Details
                     film={film}
                     entry={status(film)}
@@ -1031,6 +1298,21 @@ function App() {
                     {modal === "register"
                       ? "Já tenho uma conta"
                       : "Criar conta"}
+                  </button>
+                )}
+                {modal === "profile" && user?.admin && (
+                  <button type="button" onClick={() => open("admin")}>
+                    Administração do CineCorp
+                  </button>
+                )}
+                {modal === "profile" && (
+                  <button type="button" onClick={() => open("security")}>
+                    Segurança e sessões
+                  </button>
+                )}
+                {modal === "login" && (
+                  <button type="button" onClick={() => open("recover")}>
+                    Recuperar acesso com código
                   </button>
                 )}
               </form>

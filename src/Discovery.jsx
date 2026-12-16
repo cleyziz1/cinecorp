@@ -1,3 +1,4 @@
+import { restore } from "./backup";
 import React, { useState, useEffect, useRef } from "react";
 import { collection, readShelf, shelfKey } from "./library";
 export function useShelf(user) {
@@ -24,9 +25,21 @@ export function useShelf(user) {
     if (active.current.key !== key) return;
     const records = active.current.records;
     const item = { ...records[id], ...changes };
+    if (id === "metrics") {
+      const { day, seconds, room } = changes;
+      delete item.day;
+      delete item.seconds;
+      delete item.room;
+      const old = records[id]?.[day];
+      item[day] = {
+        seconds: (old?.seconds || 0) + seconds,
+        group: (old?.group || 0) + (room ? seconds : 0),
+      };
+    }
     for (const k of Object.keys(item))
       if (item[k] === undefined) delete item[k];
-    const updated = { ...records, [id]: item };
+    const updated =
+      id === "restore" ? restore(records, changes) : { ...records, [id]: item };
     active.current = { key, records: updated };
     set(active.current);
     if (key)
@@ -47,6 +60,8 @@ export function Filters({ value, set, films, reset }) {
         ["history", "Histórico"],
         ["resume", "Continuar assistindo"],
         ["liked", "Gostei"],
+        ["favorite", "Favoritos"],
+        ["again", "Reassistir"],
         ["done", "Assistidos"],
         ["fresh", "Ainda não vi"],
       ],
@@ -193,7 +208,7 @@ export function Schedule({ film, friends, patch }) {
     const date = new Date(time),
       utc = (d) => d.toISOString().replace(/[:-]/g, "").split(".")[0] + "Z";
     if (!(date > new Date()))
-      return alert("Selecione uma data e hora futuras.");
+      return respond("Selecione uma data e hora futuras.");
     const text = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",

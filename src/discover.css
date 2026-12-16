@@ -115,7 +115,7 @@
 }
 .extraBody {
   width: min(390px, 90vw);
-  max-height: calc(100dvh - 160px);
+  max-height: calc(100dvh - 350px);
   overflow: auto;
   overscroll-behavior: contain;
   margin-top: 8px;

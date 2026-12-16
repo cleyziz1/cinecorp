@@ -1,3 +1,5 @@
+import { unpack } from "./src/backup.js";
+import { activity, observe } from "./src/activity.js";
 import {
   animeRoute,
   canJoin,
@@ -37,6 +39,8 @@ export async function createApp(path = "cine.sqlite", source = globalThis) {
   const app = Fastify({ bodyLimit: 8192 });
   const db = new DatabaseSync(path);
   db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name TEXT,salt TEXT,password BLOB,avatar INTEGER);
+CREATE TABLE IF NOT EXISTS backups(uid INTEGER PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS recovery(uid INTEGER PRIMARY KEY,digest TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS preferences(uid INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
 CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 0,position REAL DEFAULT 0,duration REAL DEFAULT 0,stamp INTEGER DEFAULT 0,PRIMARY KEY(uid,movie))`);
@@ -63,10 +67,24 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       "SELECT id,name,avatar FROM users JOIN sessions ON uid=id WHERE key=? AND expires>?",
     ).get(hash(req.cookies.sid), Date.now());
   });
+  const admin = process.env.CINECORP_ADMIN_ID;
+  const monitors = new Map();
+  app.get("/api/activity", { websocket: true }, (ws, req) => {
+    if (!admin || !req.headers.origin || monitors.size >= 200)
+      return ws.close(1008);
+    monitors.set(ws, { watch: false });
+    ws.on("message", (raw) => {
+      const state = observe(raw.toString());
+      if (!state) return ws.close(1008);
+      monitors.set(ws, state);
+    });
+    ws.on("close", () => monitors.delete(ws));
+  });
   const account = (u) =>
     u
       ? {
           ...u,
+          ...(admin === String(u.id) ? { admin: true } : {}),
           preferences: JSON.parse(
             sql("SELECT data FROM preferences WHERE uid=?").get(u.id)?.data ||
               "null",
@@ -83,7 +101,10 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     );
     return res.code(status).send(body);
   });
-  app.get("/api/me", async (r) => ({ user: account(r.user) }));
+  app.get("/api/me", async (r) => ({
+    user: account(r.user),
+    ...(admin ? { monitor: true } : {}),
+  }));
 
   const bad = (res, error, code = 400) => res.code(code).send({ error });
   for (const route of ["register", "login"])
@@ -121,8 +142,67 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
         }
         const u = sql("SELECT * FROM users WHERE email=?").get(mail);
         const key = await derive(password, u?.salt || token());
-        if (!u || !timingSafeEqual(key, u.password))
+        const action = route === "login" && req.body.action;
+        const current = u && sql("SELECT * FROM users WHERE id=?").get(u.id);
+        const reset = action === "recover";
+        const validCode =
+          reset &&
+          u &&
+          typeof req.body.code === "string" &&
+          /^[a-f0-9]{64}$/.test(req.body.code) &&
+          sql("SELECT digest FROM recovery WHERE uid=?").get(u.id)?.digest ===
+            hash(req.body.code);
+        if (
+          !current ||
+          u.salt !== current.salt ||
+          (reset ? !validCode : !timingSafeEqual(key, current.password))
+        )
           return bad(res, "E-mail ou senha incorretos.", 401);
+        if (action) {
+          if (!reset && req.user?.id !== u.id)
+            return bad(res, "Entre novamente.", 403);
+          if (action === "issue") {
+            const code = token();
+            sql("INSERT OR REPLACE INTO recovery VALUES(?,?)").run(
+              u.id,
+              hash(code),
+            );
+            return { code };
+          }
+          if (action === "sessions")
+            return {
+              sessions: sql(
+                "SELECT expires,key=? AS current FROM sessions WHERE uid=? AND expires>?",
+              ).all(hash(req.cookies.sid), u.id, Date.now()),
+            };
+          if (reset || action === "change") {
+            const passwordNew = reset ? password : req.body.next;
+            if (
+              typeof passwordNew !== "string" ||
+              passwordNew.length < 8 ||
+              passwordNew.length > 128
+            )
+              return bad(res, "Use de 8 a 128 caracteres.");
+            const salt = token(),
+              digest = await derive(passwordNew, salt);
+            if (
+              reset &&
+              sql("SELECT digest FROM recovery WHERE uid=?").get(u.id)
+                ?.digest !== hash(req.body.code)
+            )
+              return bad(res, "Código inválido.", 401);
+            if (
+              !sql(
+                "UPDATE users SET salt=?,password=? WHERE id=? AND salt=?",
+              ).run(salt, digest, u.id, u.salt).changes
+            )
+              return bad(res, "Tente novamente.", 409);
+            sql("DELETE FROM recovery WHERE uid=?").run(u.id);
+          } else if (action !== "endAll") return bad(res, "Ação inválida.");
+          sql("DELETE FROM sessions WHERE uid=?").run(u.id);
+          res.clearCookie("sid", { path: "/" });
+          return { user: null };
+        }
         const sid = token();
         sql("DELETE FROM sessions WHERE expires<=? OR key=?").run(
           Date.now(),
@@ -149,11 +229,33 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     return { user: null };
   });
   app.post("/api/save", async (r, res) => {
+    if (r.body?.action === "admin")
+      return r.user && admin === String(r.user.id)
+        ? activity([...monitors.values()])
+        : bad(res, "Acesso restrito", 403);
     if (!r.user) return bad(res, "Entre para continuar.", 401);
     const { movie, saved, position, duration, avatar } = r.body || {};
     const uid = r.user.id;
     if (r.body?.accountId != null && r.body.accountId !== uid)
       return bad(res, "Conta alterada. Atualize a página.", 409);
+    if (["backup", "restore"].includes(r.body?.action)) {
+      if (r.body.accountId !== uid) return bad(res, "Confirme a conta.", 409);
+      if (r.body.action === "restore")
+        return {
+          backup: JSON.parse(
+            sql("SELECT data FROM backups WHERE uid=?").get(uid)?.data ||
+              "null",
+          ),
+        };
+      try {
+        const backup = JSON.stringify(unpack(r.body.backup));
+        if (backup.length > 6800) throw Error();
+        sql("INSERT OR REPLACE INTO backups VALUES(?,?)").run(uid, backup);
+        return { ok: true };
+      } catch {
+        return bad(res, "Cópia inválida ou muito grande.");
+      }
+    }
     if (avatar !== undefined) {
       const profile = updateProfile(account(r.user), r.body);
       if (!profile) return bad(res, "Confira o apelido e as preferências.");
@@ -264,8 +366,10 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       return ws.close();
     const id = movie + key;
     const peers = rooms.get(id) || new Set();
+    if (peers.values().next().value?.filmState?.locked) return ws.close(1008);
     if (peers.size >= 12) return ws.close();
     rooms.set(id, peers);
+    ws.filmState = { memberId: crypto.randomUUID() };
     peers.add(ws);
     const social = () =>
       filmSession(
@@ -273,6 +377,13 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
         (p) => p.filmState,
         (p, s) => {
           p.filmState = s;
+        },
+        (target) => {
+          const list = [...peers];
+          peers.clear();
+          peers.add(target);
+          list.forEach((p) => peers.add(p));
+          announce();
         },
       );
     const announce = () =>
@@ -291,7 +402,12 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       try {
         const message = JSON.parse(raw);
         if (message.action) return social().update(ws, message.action);
-        if (peers.values().next().value !== ws) return;
+        if (
+          !peers.has(ws) ||
+          (peers.values().next().value !== ws &&
+            !peers.values().next().value?.filmState?.shared)
+        )
+          return;
         const { time, paused } = message;
         if (
           Number.isFinite(time) &&

@@ -1,0 +1,808 @@
+{
+  "078b856db485": {
+    "director": "Marc Webb",
+    "cast": [
+      "Andrew Garfield",
+      "Emma Stone",
+      "Jamie Foxx",
+      "Dane DeHaan",
+      "Campbell Scott",
+      "Embeth Davidtz",
+      "Colm Feore",
+      "Paul Giamatti",
+      "Sally Field"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/The_Amazing_Spider-Man_2",
+    "saga": "O Espetacular Homem-Aranha",
+    "order": 2
+  },
+  "0ac1edb33a00": {
+    "director": "Susanne Bier",
+    "cast": [
+      "Sandra Bullock",
+      "Trevante Rhodes",
+      "Jacki Weaver",
+      "Rosa Salazar",
+      "Danielle Macdonald",
+      "Lil Rel Howery",
+      "Tom Hollander",
+      "Colson Baker",
+      "BD Wong",
+      "Sarah Paulson",
+      "John Malkovich"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Bird_Box_(film)"
+  },
+  "10ebd0afa24b": {
+    "director": "Christopher Nolan",
+    "cast": [
+      "Cillian Murphy",
+      "Emily Blunt",
+      "Matt Damon",
+      "Robert Downey Jr.",
+      "Florence Pugh",
+      "Josh Hartnett",
+      "Casey Affleck",
+      "Rami Malek",
+      "Kenneth Branagh"
+    ],
+    "country": "Estados Unidos, Reino Unido",
+    "source": "https://en.wikipedia.org/wiki/Oppenheimer_(film)"
+  },
+  "14980b749f57": {
+    "director": "Steven Spielberg",
+    "cast": [
+      "Tom Hanks",
+      "Edward Burns",
+      "Matt Damon",
+      "Tom Sizemore"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Saving_Private_Ryan"
+  },
+  "193185f80ebd": {
+    "director": "Byron Howard e Rich Moore",
+    "cast": [
+      "Ginnifer Goodwin",
+      "Jason Bateman",
+      "Idris Elba",
+      "Jenny Slate",
+      "Nate Torrence",
+      "Bonnie Hunt",
+      "Don Lake",
+      "Tommy Chong",
+      "J. K. Simmons",
+      "Octavia Spencer",
+      "Alan Tudyk",
+      "Shakira"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Zootopia",
+    "saga": "Zootopia",
+    "order": 1
+  },
+  "25e16c9136d6": {
+    "director": "Justin Lin",
+    "cast": [
+      "Vin Diesel",
+      "Paul Walker",
+      "Michelle Rodriguez",
+      "Jordana Brewster",
+      "John Ortiz",
+      "Laz Alonso"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Fast_%26_Furious_(2009_film)",
+    "saga": "Velozes e Furiosos",
+    "order": 4
+  },
+  "2c8ec616ab6a": {
+    "director": "Marc Webb",
+    "cast": [
+      "Andrew Garfield",
+      "Emma Stone",
+      "Rhys Ifans",
+      "Denis Leary",
+      "Campbell Scott",
+      "Irrfan Khan",
+      "Martin Sheen",
+      "Sally Field"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/The_Amazing_Spider-Man_(2012_film)",
+    "saga": "O Espetacular Homem-Aranha",
+    "order": 1
+  },
+  "31938e9745cb": {
+    "director": "Alfonso Cuarón",
+    "cast": [
+      "Daniel Radcliffe",
+      "Rupert Grint",
+      "Emma Watson",
+      "Robbie Coltrane",
+      "Michael Gambon",
+      "Richard Griffiths",
+      "Gary Oldman",
+      "Alan Rickman",
+      "Fiona Shaw",
+      "Maggie Smith",
+      "Timothy Spall",
+      "David Thewlis",
+      "Emma Thompson",
+      "Julie Walters"
+    ],
+    "country": "Reino Unido, Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Harry_Potter_and_the_Prisoner_of_Azkaban_(film)",
+    "saga": "Harry Potter",
+    "order": 3
+  },
+  "37da64ed27c7": {
+    "director": "Joseph Kosinski",
+    "cast": [
+      "Brad Pitt",
+      "Damson Idris",
+      "Kerry Condon",
+      "Tobias Menzies",
+      "Javier Bardem"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/F1_(film)"
+  },
+  "408d71611b54": {
+    "director": "Peter Berg",
+    "cast": [
+      "Nicholas Galitzine",
+      "Bill Skarsgård",
+      "Ray Nicholson",
+      "Tom Francis"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/The_Mosquito_Bowl"
+  },
+  "52a1ba5cea09": {
+    "director": "William Lau",
+    "cast": [
+      "Andrew Francis",
+      "Brian Drummond",
+      "Kevan Ohtsji",
+      "Will Sanderson",
+      "Michael Donovan",
+      "Kathleen Barr"
+    ],
+    "source": "https://en.wikipedia.org/wiki/Hot_Wheels_AcceleRacers",
+    "saga": "Hot Wheels AcceleRacers",
+    "order": 3
+  },
+  "53d6bd41cb23": {
+    "director": "Jeff Wamester",
+    "cast": [
+      "Anson Mount",
+      "Michael Mando",
+      "Pablo Schreiber"
+    ],
+    "source": "https://www.dc.com/movies/batman-knightfall-part-1-knightfall-2026",
+    "saga": "Batman: A Queda do Morcego",
+    "order": 1
+  },
+  "5c6c7beba2bc": {
+    "director": "Henry Selick",
+    "cast": [
+      "Dakota Fanning",
+      "Teri Hatcher",
+      "Jennifer Saunders",
+      "Dawn French",
+      "Ian McShane"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Coraline_(film)"
+  },
+  "5faae7f0cffd": {
+    "director": "Joe Johnston",
+    "cast": [
+      "Chris Evans",
+      "Tommy Lee Jones",
+      "Hugo Weaving",
+      "Hayley Atwell",
+      "Sebastian Stan",
+      "Dominic Cooper",
+      "Toby Jones",
+      "Neal McDonough",
+      "Derek Luke",
+      "Stanley Tucci"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Captain_America:_The_First_Avenger",
+    "saga": "Capitão América",
+    "order": 1
+  },
+  "62490ced4f37": {
+    "director": "Destin Daniel Cretton",
+    "cast": [
+      "Tom Holland",
+      "Zendaya",
+      "Sadie Sink",
+      "Jacob Batalon",
+      "Jon Bernthal",
+      "Tramell Tillman",
+      "Michael Mando",
+      "Mark Ruffalo"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Spider-Man:_Brand_New_Day",
+    "saga": "Homem-Aranha do MCU",
+    "order": 4
+  },
+  "63bc92a19d34": {
+    "director": "Brandon Vietti",
+    "cast": [
+      "Bruce Greenwood",
+      "Vincent Martella",
+      "John DiMaggio",
+      "Gary Cole",
+      "Zehra Fazal",
+      "Nolan North"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Batman:_Death_in_the_Family"
+  },
+  "71a93dbf7703": {
+    "director": "Andrew Stanton",
+    "cast": [
+      "Albert Brooks",
+      "Ellen DeGeneres",
+      "Alexander Gould",
+      "Willem Dafoe",
+      "Geoffrey Rush"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Finding_Nemo"
+  },
+  "7b2858f237e0": {
+    "director": "John Lasseter",
+    "cast": [
+      "Owen Wilson",
+      "Paul Newman",
+      "Bonnie Hunt",
+      "Larry the Cable Guy",
+      "Tony Shalhoub",
+      "Cheech Marin",
+      "Michael Keaton"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Cars_(film)",
+    "saga": "Carros",
+    "order": 1
+  },
+  "7bedec7501b5": {
+    "director": "John Lasseter",
+    "cast": [
+      "Owen Wilson",
+      "Larry the Cable Guy",
+      "Michael Caine",
+      "Emily Mortimer",
+      "John Turturro",
+      "Eddie Izzard"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Cars_2",
+    "saga": "Carros",
+    "order": 2
+  },
+  "7f3122e7a8d7": {
+    "director": "Christopher Nolan",
+    "cast": [
+      "Matt Damon",
+      "Tom Holland",
+      "Anne Hathaway",
+      "Robert Pattinson",
+      "Lupita Nyong'o",
+      "Samantha Morton",
+      "Zendaya",
+      "Charlize Theron"
+    ],
+    "country": "Estados Unidos, Reino Unido",
+    "source": "https://en.wikipedia.org/wiki/The_Odyssey_(2026_film)"
+  },
+  "85ae76f36415": {
+    "director": "Phil Lord e Christopher Miller",
+    "cast": [
+      "Ryan Gosling",
+      "Sandra Hüller",
+      "James Ortiz",
+      "Lionel Boyce"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Project_Hail_Mary_(film)"
+  },
+  "87d6cf9beedc": {
+    "director": "Andrew Duncan",
+    "cast": [
+      "Andrew Francis",
+      "Brian Drummond",
+      "Kevan Ohtsji",
+      "Will Sanderson",
+      "Michael Donovan",
+      "Kathleen Barr"
+    ],
+    "source": "https://en.wikipedia.org/wiki/Hot_Wheels_AcceleRacers",
+    "saga": "Hot Wheels AcceleRacers",
+    "order": 4
+  },
+  "88d227a0cf6d": {
+    "director": "Sam Raimi",
+    "cast": [
+      "Tobey Maguire",
+      "Kirsten Dunst",
+      "James Franco",
+      "Alfred Molina",
+      "Rosemary Harris",
+      "Donna Murphy"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Spider-Man_2",
+    "saga": "Homem-Aranha de Sam Raimi",
+    "order": 2
+  },
+  "890e9e15e068": {
+    "director": "Justin Lin",
+    "cast": [
+      "Lucas Black",
+      "Bow Wow"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/The_Fast_and_the_Furious:_Tokyo_Drift",
+    "saga": "Velozes e Furiosos",
+    "order": 3
+  },
+  "8e081e652581": {
+    "director": "Jon Watts",
+    "cast": [
+      "Tom Holland",
+      "Samuel L. Jackson",
+      "Zendaya",
+      "Cobie Smulders",
+      "Jon Favreau",
+      "J. B. Smoove",
+      "Jacob Batalon",
+      "Martin Starr",
+      "Tony Revolori",
+      "Marisa Tomei",
+      "Jake Gyllenhaal"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Spider-Man:_Far_From_Home",
+    "saga": "Homem-Aranha do MCU",
+    "order": 2
+  },
+  "90729d06e5e0": {
+    "director": "Na Hong-jin",
+    "cast": [
+      "Hwang Jung-min",
+      "Zo In-sung",
+      "Jung Ho-yeon",
+      "Taylor Russell",
+      "Cameron Britton",
+      "Alicia Vikander",
+      "Michael Fassbender"
+    ],
+    "country": "Coreia do Sul",
+    "source": "https://en.wikipedia.org/wiki/Hope_(2026_film)"
+  },
+  "913c26e8640c": {
+    "director": "Gary Trousdale e Kirk Wise",
+    "cast": [
+      "Tom Hulce",
+      "Demi Moore",
+      "Tony Jay",
+      "Kevin Kline",
+      "Paul Kandel",
+      "Jason Alexander",
+      "Charles Kimbrough",
+      "Mary Wickes",
+      "David Ogden Stiers"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/The_Hunchback_of_Notre_Dame_(1996_film)"
+  },
+  "93df574fc2e6": {
+    "director": "Harald Zwart",
+    "cast": [
+      "Jaden Smith",
+      "Jackie Chan",
+      "Taraji P. Henson"
+    ],
+    "country": "China, Hong Kong, Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/The_Karate_Kid_(2010_film)"
+  },
+  "99adefdce9fe": {
+    "director": "Anthony Russo e Joe Russo",
+    "cast": [
+      "Chris Evans",
+      "Robert Downey Jr.",
+      "Scarlett Johansson",
+      "Sebastian Stan",
+      "Anthony Mackie",
+      "Don Cheadle",
+      "Jeremy Renner",
+      "Chadwick Boseman",
+      "Paul Bettany",
+      "Elizabeth Olsen",
+      "Paul Rudd",
+      "Emily VanCamp",
+      "Marisa Tomei",
+      "Tom Holland",
+      "Frank Grillo",
+      "Martin Freeman",
+      "William Hurt",
+      "Daniel Brühl"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Captain_America:_Civil_War",
+    "saga": "Capitão América",
+    "order": 3
+  },
+  "9c51fad9ab0b": {
+    "director": "Kyle Balda",
+    "cast": [
+      "Steve Carell",
+      "Pierre Coffin",
+      "Taraji P. Henson",
+      "Michelle Yeoh",
+      "Russell Brand",
+      "Lucy Lawless",
+      "Dolph Lundgren",
+      "Danny Trejo",
+      "Jean-Claude Van Damme",
+      "Julie Andrews",
+      "Alan Arkin"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Minions:_The_Rise_of_Gru",
+    "saga": "Minions",
+    "order": 2
+  },
+  "9e3bf2b94310": {
+    "director": "Tony Craig e Bobs Gannaway",
+    "cast": [
+      "Chris Sanders",
+      "Daveigh Chase",
+      "Jeff Bennett",
+      "David Ogden Stiers",
+      "Kevin McDonald",
+      "Kevin Michael Richardson"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Stitch!_The_Movie"
+  },
+  "a2846b4431eb": {
+    "director": "Patrick Hughes",
+    "cast": [
+      "Alan Ritchson",
+      "Dennis Quaid",
+      "Stephan James",
+      "Jai Courtney",
+      "Esai Morales",
+      "Keiynan Lonsdale",
+      "Daniel Webber"
+    ],
+    "country": "Austrália, Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/War_Machine_(2026_film)"
+  },
+  "ab11824e7c72": {
+    "director": "Pierre Coffin",
+    "cast": [
+      "Pierre Coffin",
+      "Allison Janney",
+      "Christoph Waltz",
+      "Jeff Bridges",
+      "Jesse Eisenberg",
+      "Zoey Deutch",
+      "Trey Parker",
+      "Bobby Moynihan",
+      "Phil LaMarr"
+    ],
+    "source": "https://awn.com/news/illumination-and-universal-reveal-minions-monsters-cast",
+    "saga": "Minions",
+    "order": 3
+  },
+  "b2223fe2e959": {
+    "director": "Andrew Duncan e Gino Nichele",
+    "cast": [
+      "Andrew Francis",
+      "Brian Drummond",
+      "Kevan Ohtsji",
+      "Will Sanderson",
+      "Michael Donovan",
+      "Kathleen Barr"
+    ],
+    "source": "https://en.wikipedia.org/wiki/Hot_Wheels_AcceleRacers",
+    "saga": "Hot Wheels AcceleRacers",
+    "order": 1
+  },
+  "b3c31d7aed26": {
+    "director": "Ridley Scott",
+    "cast": [
+      "Jacob Elordi",
+      "Josh Brolin",
+      "Margaret Qualley",
+      "Guy Pearce"
+    ],
+    "country": "Estados Unidos, Reino Unido",
+    "source": "https://en.wikipedia.org/wiki/The_Dog_Stars_(film)"
+  },
+  "b42747e9b4ce": {
+    "director": "Brian Fee",
+    "cast": [
+      "Owen Wilson",
+      "Cristela Alonzo",
+      "Chris Cooper",
+      "Armie Hammer",
+      "Larry the Cable Guy",
+      "Bonnie Hunt",
+      "Nathan Fillion",
+      "Lea DeLaria",
+      "Kerry Washington"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Cars_3",
+    "saga": "Carros",
+    "order": 3
+  },
+  "b5f3e7ba55ef": {
+    "director": "Zeke Norton",
+    "cast": [
+      "Diana Kaarina",
+      "Morwenna Banks",
+      "Nicole Oliver",
+      "Brittney Wilson"
+    ],
+    "country": "Estados Unidos, Canadá",
+    "source": "https://en.wikipedia.org/wiki/Barbie:_Princess_Charm_School"
+  },
+  "b6b3566ded3b": {
+    "director": "Chris Wedge",
+    "cast": [
+      "Ewan McGregor",
+      "Halle Berry",
+      "Greg Kinnear",
+      "Mel Brooks",
+      "Amanda Bynes",
+      "Drew Carey",
+      "Robin Williams"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Robots_(2005_film)"
+  },
+  "bbba48444d1e": {
+    "director": "Jared Bush e Byron Howard",
+    "cast": [
+      "Ginnifer Goodwin",
+      "Jason Bateman",
+      "Ke Huy Quan",
+      "Fortune Feimster",
+      "Andy Samberg",
+      "David Strathairn",
+      "Shakira",
+      "Idris Elba"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Zootopia_2",
+    "saga": "Zootopia",
+    "order": 2
+  },
+  "bfaece6d0449": {
+    "director": "Andrew Duncan e William Gordon",
+    "cast": [
+      "Andrew Francis",
+      "Brian Drummond",
+      "Kevan Ohtsji",
+      "Will Sanderson",
+      "Michael Donovan",
+      "Kathleen Barr"
+    ],
+    "source": "https://en.wikipedia.org/wiki/Hot_Wheels_AcceleRacers",
+    "saga": "Hot Wheels AcceleRacers",
+    "order": 2
+  },
+  "c180e27ad599": {
+    "director": "Shawn Levy",
+    "cast": [
+      "Hugh Jackman",
+      "Dakota Goyo",
+      "Evangeline Lilly",
+      "Anthony Mackie",
+      "Kevin Durand"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Real_Steel"
+  },
+  "c9b5f7cd81d9": {
+    "director": "David D. Hand",
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Bambi"
+  },
+  "cc7b6e6a59d6": {
+    "director": "John Musker e Ron Clements",
+    "cast": [
+      "Tate Donovan",
+      "Susan Egan",
+      "Danny DeVito",
+      "James Woods"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Hercules_(1997_film)"
+  },
+  "cd3459b80516": {
+    "director": "David Ayer",
+    "cast": [
+      "Brad Pitt",
+      "J.K. Simmons",
+      "Anna Lambe"
+    ],
+    "country": "Estados Unidos",
+    "certificate": "14",
+    "source": "https://www.adorocinema.com/filmes/filme-1000000085/"
+  },
+  "ce0273aa32c7": {
+    "director": "Kitao Sakurai",
+    "cast": [
+      "Noah Centineo",
+      "Andrew Koji",
+      "Callina Liang",
+      "Joe Anoa'i",
+      "David Dastmalchian",
+      "Cody Rhodes",
+      "Eric André",
+      "Andrew Schulz",
+      "Vidyut Jammwal",
+      "Curtis Jackson",
+      "Jason Momoa"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Street_Fighter_(2026_film)"
+  },
+  "de800557a27a": {
+    "director": "Gang Zhang",
+    "source": "https://www.boxofficemojo.com/title/tt37185884/credits/"
+  },
+  "dea910b21fae": {
+    "director": "James Wan",
+    "cast": [
+      "Vin Diesel",
+      "Paul Walker",
+      "Dwayne Johnson",
+      "Michelle Rodriguez",
+      "Tyrese Gibson",
+      "Chris Bridges",
+      "Jordana Brewster",
+      "Djimon Hounsou",
+      "Kurt Russell",
+      "Jason Statham"
+    ],
+    "country": "China, Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Furious_7",
+    "saga": "Velozes e Furiosos",
+    "order": 7
+  },
+  "df65c7f7e813": {
+    "director": "Rob Cohen",
+    "cast": [
+      "Paul Walker",
+      "Vin Diesel",
+      "Michelle Rodriguez",
+      "Jordana Brewster",
+      "Rick Yune",
+      "Chad Lindberg",
+      "Johnny Strong",
+      "Ted Levine"
+    ],
+    "country": "Estados Unidos, Alemanha",
+    "source": "https://en.wikipedia.org/wiki/The_Fast_and_the_Furious_(2001_film)",
+    "saga": "Velozes e Furiosos",
+    "order": 1
+  },
+  "e21cd09926cd": {
+    "director": "Pete Browngardt",
+    "cast": [
+      "Eric Bauza",
+      "Candi Milo",
+      "Peter MacNicol"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/The_Day_the_Earth_Blew_Up:_A_Looney_Tunes_Movie"
+  },
+  "e40549da88c9": {
+    "director": "Josh Cooley",
+    "cast": [
+      "Chris Hemsworth",
+      "Brian Tyree Henry",
+      "Scarlett Johansson",
+      "Keegan-Michael Key",
+      "Steve Buscemi",
+      "Laurence Fishburne",
+      "Jon Hamm"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Transformers_One"
+  },
+  "e817287d6fa1": {
+    "director": "Aaron Horvath e Michael Jelenic",
+    "cast": [
+      "Chris Pratt",
+      "Anya Taylor-Joy",
+      "Charlie Day",
+      "Jack Black",
+      "Keegan-Michael Key",
+      "Benny Safdie",
+      "Donald Glover",
+      "Glen Powell",
+      "Brie Larson"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/The_Super_Mario_Galaxy_Movie",
+    "saga": "Super Mario Bros.",
+    "order": 2
+  },
+  "ecbc6192fcf5": {
+    "director": "David Bowers e Sam Fell",
+    "cast": [
+      "Hugh Jackman",
+      "Kate Winslet",
+      "Jean Reno",
+      "Bill Nighy",
+      "Andy Serkis",
+      "Shane Richie",
+      "Ian McKellen"
+    ],
+    "country": "Reino Unido, Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Flushed_Away"
+  },
+  "eee68b6ae6fc": {
+    "director": "David Fincher",
+    "cast": [
+      "Brad Pitt",
+      "Edward Norton",
+      "Helena Bonham Carter"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Fight_Club"
+  },
+  "fbc0d28ba398": {
+    "director": "John Musker e Ron Clements",
+    "cast": [
+      "Anika Noni Rose",
+      "Bruno Campos",
+      "Keith David",
+      "Michael-Leon Wooley",
+      "Jennifer Cody",
+      "Jim Cummings",
+      "Peter Bartlett",
+      "Jenifer Lewis",
+      "Oprah Winfrey",
+      "Terrence Howard",
+      "John Goodman"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/The_Princess_and_the_Frog"
+  },
+  "ff447549a65a": {
+    "director": "Sam Raimi",
+    "cast": [
+      "Tobey Maguire",
+      "Kirsten Dunst",
+      "James Franco",
+      "Thomas Haden Church",
+      "Topher Grace",
+      "Bryce Dallas Howard",
+      "James Cromwell",
+      "Rosemary Harris",
+      "J. K. Simmons"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Spider-Man_3",
+    "saga": "Homem-Aranha de Sam Raimi",
+    "order": 3
+  }
+}

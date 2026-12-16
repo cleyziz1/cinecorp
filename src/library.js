@@ -19,6 +19,7 @@ const sagas = [
   "Harry Potter",
 ];
 export function collection(movie) {
+  if (movie.extra?.saga) return movie.extra.saga;
   const title = " " + clean(movie.title.replace(/&/g, " e ")) + " ";
   return sagas.find((s) => title.includes(" " + clean(s) + " ")) || "";
 }
@@ -45,7 +46,16 @@ export function matches(movie, q) {
   const index =
     title +
     " " +
-    clean([movie.year, ...movie.genres, movie.overview].join(" "));
+    clean(
+      [
+        movie.year,
+        ...movie.genres,
+        movie.overview,
+        movie.extra?.director,
+        ...(movie.extra?.cast || []),
+        collection(movie),
+      ].join(" "),
+    );
   return clean(q)
     .split(" ")
     .every(
@@ -59,7 +69,13 @@ export function recommend(films, seeds, status) {
     for (const g of m.genres) weights.set(g, (weights.get(g) || 0) + 1);
   const score = (m) => m.genres.reduce((n, g) => n + (weights.get(g) || 0), 0);
   return films
-    .filter((m) => !seeds.includes(m) && status(m).vote !== -1 && score(m) > 0)
+    .filter(
+      (m) =>
+        !seeds.includes(m) &&
+        !status(m).dismiss &&
+        status(m).vote !== -1 &&
+        score(m) > 0,
+    )
     .sort((a, b) => score(b) - score(a) || rating(a, b));
 }
 export function state(remote = {}, local = {}) {
@@ -82,6 +98,9 @@ export function browse(items, status, filters, query, genre) {
       mins = m.minutes || Math.round(s.duration / 60);
     return (
       (!genre || m.genres.includes(genre)) &&
+      (!filters.resolution || +s.height >= +filters.resolution) &&
+      (!filters.second || m.genres.includes(filters.second)) &&
+      (!filters.audio || s.audio?.includes(filters.audio)) &&
       matches(m, query) &&
       (!year || Number(m.year) >= +year) &&
       (!until || (+m.year > 0 && Number(m.year) <= +until)) &&
@@ -95,6 +114,8 @@ export function browse(items, status, filters, query, genre) {
           fresh: !s.started,
           resume: s.resume,
           liked: s.vote === 1,
+          favorite: s.favorite,
+          again: s.again,
         }[mode])
     );
   });

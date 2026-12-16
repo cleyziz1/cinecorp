@@ -6,6 +6,7 @@
     "test": "node --import ./test-streams.mjs --test test.mjs",
     "build": "vite build --mode localapp",
     "start": "node server.mjs",
+    "audit:catalog": "node audit.mjs",
     "catalog": "node catalog.mjs",
     "smoke": "node smoke.mjs",
     "lint": "prettier --check src index.html *.mjs --ignore-path .gitignore",

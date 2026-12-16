@@ -1,3 +1,5 @@
+import { unpack } from "./src/backup.js";
+import { activity, observe } from "./src/activity.js";
 import {
   animeRoute,
   canJoin,
@@ -51,6 +53,9 @@ export class Account extends DurableObject {
           user: {
             ...db.get("profile"),
             id: libraryId,
+            ...(this.env.CINECORP_ADMIN_ID === libraryId
+              ? { admin: true }
+              : {}),
             library: Object.values(db.get("library") || {}).sort(
               (a, b) => b.stamp - a.stamp,
             ),
@@ -83,10 +88,69 @@ export class Account extends DurableObject {
         if (db.get("profile")) return bad("E-mail já cadastrado.", 409);
         db.put("profile", { name: name.trim(), avatar });
         db.put("auth", { salt, digest });
+      } else if (data.action === "recover") {
+        const codeHash =
+          typeof data.code === "string" && /^[a-f0-9]{64}$/.test(data.code)
+            ? await hash(data.code)
+            : null;
+        const newSalt = random(),
+          newDigest = await derive(password, newSalt);
+        if (
+          !auth ||
+          !codeHash ||
+          db.get("recovery") !== codeHash ||
+          db.get("auth")?.salt !== salt
+        )
+          return bad("Código ou e-mail incorreto.", 401);
+        db.put("auth", { salt: newSalt, digest: newDigest });
+        db.delete("recovery");
+        db.put("sessions", []);
+        return json({ user: null }, 200, cookie("", 0));
       } else if (!auth || !crypto.subtle.timingSafeEqual(auth.digest, digest))
         return bad("E-mail ou senha incorretos.", 401);
+      if (op === "login" && data.action) {
+        const active = () =>
+          db.get("auth")?.salt === salt &&
+          (db.get("sessions") || []).some(
+            (s) => s.secret === session && s.until > Date.now(),
+          );
+        if (!active()) return bad("Entre novamente.", 403);
+        if (data.action === "sessions")
+          return json({
+            sessions: db
+              .get("sessions")
+              .filter((s) => s.until > Date.now())
+              .map((s) => ({
+                expires: s.until,
+                current: s.secret === session,
+              })),
+          });
+        if (data.action === "issue") {
+          const code = random(),
+            h = await hash(code);
+          if (!active()) return bad("Entre novamente.", 403);
+          db.put("recovery", h);
+          return json({ code });
+        }
+        if (data.action === "change") {
+          if (
+            typeof data.next !== "string" ||
+            data.next.length < 8 ||
+            data.next.length > 128
+          )
+            return bad("Use de 8 a 128 caracteres.");
+          const ns = random(),
+            nd = await derive(data.next, ns);
+          if (!active()) return bad("Entre novamente.", 403);
+          db.put("auth", { salt: ns, digest: nd });
+          db.delete("recovery");
+        } else if (data.action !== "endAll") return bad("Ação inválida.");
+        db.put("sessions", []);
+        return json({ user: null }, 200, cookie("", 0));
+      }
       const token = random();
       const secret = await hash(token);
+      if (db.get("auth")?.salt !== salt) return bad("Entre novamente.", 401);
       const sessions = (db.get("sessions") || [])
         .filter((s) => s.until > Date.now())
         .slice(-9);
@@ -112,6 +176,19 @@ export class Account extends DurableObject {
     if (op === "me") return result();
     if (data.accountId != null && data.accountId !== libraryId)
       return bad("Conta alterada. Atualize a página.", 409);
+    if (["backup", "restore"].includes(data.action)) {
+      if (data.accountId !== libraryId) return bad("Confirme a conta.", 409);
+      if (data.action === "restore")
+        return json({ backup: db.get("backup") || null });
+      try {
+        const backup = unpack(data.backup);
+        if (JSON.stringify(backup).length > 6800) throw Error();
+        db.put("backup", backup);
+        return json({ ok: true });
+      } catch {
+        return bad("Cópia inválida ou muito grande.");
+      }
+    }
     const { avatar, movie: key, saved, position, duration } = data;
     if (avatar !== undefined) {
       const profile = updateProfile(user, data);
@@ -173,6 +250,13 @@ export class Room extends DurableObject {
       peers,
       (p) => p.deserializeAttachment()?.film,
       (p, film) => p.serializeAttachment({ order: this.order(p), film }),
+      (target) => {
+        target.serializeAttachment({
+          ...target.deserializeAttachment(),
+          order: this.order(peers[0]) - 1,
+        });
+        this.announce();
+      },
     );
   }
   announce() {
@@ -183,6 +267,22 @@ export class Room extends DurableObject {
     );
   }
   fetch(request) {
+    if (request.url === "https://internal/summary")
+      return json(
+        activity(
+          this.ctx
+            .getWebSockets("monitor")
+            .map((ws) => ws.deserializeAttachment()),
+        ),
+      );
+    if (new URL(request.url).pathname === "/api/activity") {
+      if (this.ctx.getWebSockets("monitor").length >= 200)
+        return bad("Lotado", 429);
+      const [client, server] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(server, ["monitor"]);
+      server.serializeAttachment({ monitor: true, watch: false, room: "" });
+      return new Response(null, { status: 101, webSocket: client });
+    }
     const match = animeRoute.exec(new URL(request.url).pathname);
     if (match) {
       const role = match[2];
@@ -204,15 +304,21 @@ export class Room extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
     const peers = this.peers();
+    if (peers[0]?.deserializeAttachment()?.film?.locked)
+      return bad("Sala fechada", 403);
     if (peers.length >= 12) return bad("Sala cheia", 409);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment(peers.length ? this.order(peers.at(-1)) + 1 : 1);
+    server.serializeAttachment({
+      order: peers.length ? this.order(peers.at(-1)) + 1 : 1,
+      film: { memberId: crypto.randomUUID() },
+    });
     this.announce();
     return new Response(null, { status: 101, webSocket: client });
   }
   webSocketClose(ws, code, reason) {
     if (code !== 1006) ws.close(1000);
+    if (ws.deserializeAttachment()?.monitor) return;
     if (ws.deserializeAttachment()?.anime)
       return announceAnime(this.animePeers(ws));
     if (ws.deserializeAttachment()?.role) return this.publicRoom(ws).announce();
@@ -224,6 +330,12 @@ export class Room extends DurableObject {
     if (ws.deserializeAttachment()?.role) this.publicRoom(ws).announce();
   }
   webSocketMessage(ws, raw) {
+    if (ws.deserializeAttachment()?.monitor) {
+      const state = observe(raw);
+      if (!state) return ws.close(1008);
+      ws.serializeAttachment({ ...state, monitor: true });
+      return;
+    }
     if (ws.deserializeAttachment()?.anime)
       return relayAnime(this.animePeers(), ws, raw);
     if (ws.deserializeAttachment()?.role)
@@ -236,7 +348,11 @@ export class Room extends DurableObject {
         this.social(peers).update(ws, message.action);
         return;
       }
-      if (ws !== peers[0]) return;
+      if (
+        !peers.includes(ws) ||
+        (ws !== peers[0] && !peers[0]?.deserializeAttachment()?.film?.shared)
+      )
+        return;
       const { time, paused } = message;
       if (
         Number.isFinite(time) &&
@@ -244,7 +360,9 @@ export class Room extends DurableObject {
         time < 86400 &&
         typeof paused === "boolean"
       )
-        peers.slice(1).forEach((p) => p.send(JSON.stringify({ time, paused })));
+        peers
+          .filter((p) => p !== ws)
+          .forEach((p) => p.send(JSON.stringify({ time, paused })));
     } catch {}
   }
 }
@@ -279,6 +397,22 @@ export default {
         response.headers.set("Vary", "Origin");
       }
       return response;
+    }
+    if (
+      pathname === "/api/activity" &&
+      env.CINECORP_ADMIN_ID &&
+      r.headers.get("Upgrade") === "websocket" &&
+      allowedOrigin(origin, r.headers.get("Origin"))
+    ) {
+      if (
+        !(
+          await env.LIMIT.limit({
+            key: "presence:" + (r.headers.get("cf-connecting-ip") || "local"),
+          })
+        ).success
+      )
+        return bad("Aguarde", 429);
+      return ctx.exports.Room.getByName("monitor-v1").fetch(r);
     }
     const anime = animeRoute.exec(pathname);
     if (
@@ -348,6 +482,34 @@ export default {
       )
         return bad("Confira seu e-mail e senha.");
       id = await hash(email.toLowerCase());
+    }
+    if (op === "save" && data.action === "admin") {
+      if (!id || !env.CINECORP_ADMIN_ID) return bad("Acesso restrito", 403);
+      const res = await ctx.exports.Account.getByName(id).fetch(
+        "https://account.internal/",
+        {
+          method: "POST",
+          body: JSON.stringify({ op: "me", id, session: await hash(token) }),
+        },
+      );
+      if (!(await res.json()).user?.admin) return bad("Acesso restrito", 403);
+      return ctx.exports.Room.getByName("monitor-v1").fetch(
+        "https://internal/summary",
+      );
+    }
+    if (op === "me" && env.CINECORP_ADMIN_ID) {
+      const info = id
+        ? await (
+            await ctx.exports.Account.getByName(id).fetch(
+              "https://account.internal/",
+              {
+                method: "POST",
+                body: JSON.stringify({ op, id, session: await hash(token) }),
+              },
+            )
+          ).json()
+        : { user: null };
+      return json({ ...info, monitor: true });
     }
     if (!id)
       return op === "save"

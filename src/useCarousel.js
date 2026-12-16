@@ -7,13 +7,25 @@ export function useCarousel(films, highlights, enabled) {
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   const [current, select] = useState(highlights[0]);
-  const last = useRef([]);
+  const last = useRef({ order: [], key: "" });
+  const pins = highlights.join(",");
+  useEffect(() => {
+    select(
+      highlights.find((id) => films.some((m) => m.id === id)) || films[0]?.id,
+    );
+  }, [pins]);
   const order = useMemo(
-    () => rotation(films, highlights, last.current, current),
+    () =>
+      rotation(
+        films,
+        highlights,
+        last.current.key === pins ? last.current.order : [],
+        current,
+      ),
     [films, highlights, current],
   );
   useEffect(() => {
-    last.current = order;
+    last.current = { order, key: pins };
   }, [order]);
   const count = order.length;
   const index = Math.max(0, order.indexOf(current));

@@ -1,3 +1,4 @@
+import { getPlan } from "./playbackPlan";
 import React, { useEffect, useRef, useState } from "react";
 import { mediaOrigin } from "./settings";
 const origin = mediaOrigin(location.origin);
@@ -24,8 +25,7 @@ export default function Preview({ movie, open, children, disabled }) {
     const timer = setTimeout(async () => {
       try {
         load(true);
-        const r = await fetch(route + "/plan", { signal: abort.signal });
-        const plan = r.ok ? await r.json() : {};
+        const plan = await getPlan(movie.id);
         if (abort.signal.aborted) return;
         if (plan.converting) return stop();
         el.src = origin + route + (plan.compat ? "/compat.mp4" : "");

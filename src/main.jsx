@@ -1,5 +1,6 @@
 import { Pulse } from "./Pulse";
 import { LibraryTools, ListChoice, Explore } from "./LibraryTools";
+import { preparePlan } from "./playbackPlan";
 import { Editorial, enrich, orderBySaga } from "./Editorial";
 import { Security, Dashboard, usePresence } from "./Control";
 import "./studio.css";
@@ -160,7 +161,12 @@ function Row({ name, Icon, items, card, more }) {
       </div>
       <div className="rail" ref={rail}>
         {items.map((m, i) =>
-          card(m, name === "Top 10 por nota" ? i + 1 : null),
+          card(
+            m,
+            name === "Top 10 por nota" || name === "Em alta · 7 dias"
+              ? i + 1
+              : null,
+          ),
         )}
       </div>
     </section>
@@ -197,7 +203,7 @@ function App() {
     [pending, saveAfter] = use(null);
   const [resolved, resolveSession] = use(false);
   const [monitor, enableMonitor] = use(false);
-  const reportIssue = usePresence(
+  const { reportIssue, playbackSignal, popular } = usePresence(
     monitor,
     modal === "play",
     location.hash ? room : "",
@@ -392,6 +398,7 @@ function App() {
       joined.current = true;
       select(movie);
       setRoom(key);
+      preparePlan(movie);
       show("room");
     }
   }, [films]);
@@ -399,6 +406,7 @@ function App() {
     if (!modal) focusReturn.current = document.activeElement;
     resetPosition(false);
     select(m);
+    if (type === "info" || type === "room") preparePlan(m);
     if (type === "info") history.replaceState(null, "", "/?filme=" + m.id);
     if (type === "info") document.querySelector("dialog")?.scrollTo(0, 0);
     show(type);
@@ -493,7 +501,12 @@ function App() {
     const Saved = status(m).saved ? Check : Plus;
     return (
       <div className="actions">
-        <button className="primary" onClick={() => open("play", m)}>
+        <button
+          className="primary"
+          onPointerEnter={() => preparePlan(m)}
+          onFocus={() => preparePlan(m)}
+          onClick={() => open("play", m)}
+        >
           <Play size={21} fill="currentColor" />
           {progress.includes(m) ? "Continuar" : "Assistir agora"}
         </button>
@@ -774,6 +787,12 @@ function App() {
               card={card}
             />
             <Row
+              name="Em alta · 7 dias"
+              Icon={Flame}
+              items={available(popular)}
+              card={card}
+            />
+            <Row
               name="Seleção CineCorp"
               Icon={Flame}
               items={picks}
@@ -970,6 +989,7 @@ function App() {
             }
           }}
           reportIssue={reportIssue}
+          playbackSignal={playbackSignal}
           identity={user ? { name: user.name, avatar: user.avatar } : null}
           extras={{
             intro: film.extra?.intro,

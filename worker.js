@@ -1,5 +1,5 @@
 import { unpack } from "./src/backup.js";
-import { activity, observe } from "./src/activity.js";
+import { traffic } from "./traffic.js";
 import {
   animeRoute,
   canJoin,
@@ -269,7 +269,7 @@ export class Room extends DurableObject {
   fetch(request) {
     if (request.url === "https://internal/summary")
       return json(
-        activity(
+        traffic(this.ctx.storage.kv).summary(
           this.ctx
             .getWebSockets("monitor")
             .map((ws) => ws.deserializeAttachment()),
@@ -281,6 +281,7 @@ export class Room extends DurableObject {
       const [client, server] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(server, ["monitor"]);
       server.serializeAttachment({ monitor: true, watch: false, room: "" });
+      server.send(traffic(this.ctx.storage.kv).hello());
       return new Response(null, { status: 101, webSocket: client });
     }
     const match = animeRoute.exec(new URL(request.url).pathname);
@@ -331,9 +332,18 @@ export class Room extends DurableObject {
   }
   webSocketMessage(ws, raw) {
     if (ws.deserializeAttachment()?.monitor) {
-      const state = observe(raw);
-      if (!state) return ws.close(1008);
-      ws.serializeAttachment({ ...state, monitor: true });
+      const stats = traffic(this.ctx.storage.kv);
+      const result = stats.receive(ws.deserializeAttachment(), raw);
+      if (!result) return ws.close(1008);
+      ws.serializeAttachment(result.next);
+      if (result.ack)
+        ws.send(
+          JSON.stringify({
+            qualified: result.ack,
+            day: result.next.day,
+            popular: stats.popular(),
+          }),
+        );
       return;
     }
     if (ws.deserializeAttachment()?.anime)

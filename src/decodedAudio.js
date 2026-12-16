@@ -25,12 +25,15 @@ export function localAudio(video, url, report, known) {
     playing = false,
     selected = false,
     owned = known,
-    timer;
+    timer,
+    prepared;
   if (owned) video.muted = true;
   const startup = setTimeout(fail, 18000);
   const nodes = new Set();
   function clear() {
     epoch++;
+    prepared?.iterator.return().catch(() => {});
+    prepared = undefined;
     clearTimeout(timer);
     for (const node of nodes) {
       node.onended = null;
@@ -63,29 +66,61 @@ export function localAudio(video, url, report, known) {
   function volume() {
     if (gain) gain.gain.value = video.volume;
   }
+  // A primeira amostra é buscada em paralelo ao vídeo e só toca após playing.
+  function prime() {
+    playing = false;
+    clear();
+    if (!sink || video.paused || signal.aborted) return;
+    const at = video.currentTime - delay;
+    const iterator = sink.buffers(Math.max(0, at));
+    const first = iterator.next();
+    first.catch(() => {});
+    prepared = { iterator, first, at };
+  }
   function start() {
     if (!sink) return;
+    if (video.paused || video.seeking || !playing || signal.aborted) return;
+    const ready =
+      prepared && Math.abs(prepared.at - (video.currentTime - delay)) < 0.3
+        ? prepared
+        : null;
+    if (ready) prepared = undefined;
     clear();
-    if (!sink || video.paused || video.seeking || !playing || signal.aborted)
-      return;
     const seq = epoch;
     timer = setTimeout(() => {
       if (seq === epoch) fail();
     }, 16000);
-    pump(seq).catch(() => {
+    pump(seq, ready).catch(() => {
       if (seq === epoch) fail();
     });
   }
-  async function pump(seq) {
-    await context.resume();
-    if (seq !== epoch) return;
+  async function* audioFrames(ready, position) {
+    if (!ready) {
+      yield* sink.buffers(Math.max(0, position));
+      return;
+    }
+    try {
+      const first = await ready.first;
+      if (!first.done) yield first.value;
+      yield* ready.iterator;
+    } finally {
+      await ready.iterator.return();
+    }
+  }
+  async function pump(seq, ready) {
+    if (context.state !== "running") await context.resume();
+    if (seq !== epoch) {
+      await ready?.iterator.return();
+      return;
+    }
     const speed = video.playbackRate;
     let anchor,
       mediaTime,
       started = false;
     const position = () => video.currentTime - delay;
-    for await (const { buffer, timestamp, duration } of sink.buffers(
-      Math.max(0, position()),
+    for await (const { buffer, timestamp, duration } of audioFrames(
+      ready,
+      position(),
     )) {
       if (seq !== epoch) return;
       while (timestamp > position() + 1.2) {
@@ -141,8 +176,10 @@ export function localAudio(video, url, report, known) {
     playing = true;
     start();
   });
-  for (const event of ["pause", "waiting", "seeking", "ended"])
+  on("seeking", prime);
+  for (const event of ["pause", "waiting", "ended"])
     on(event, () => {
+      if (event === "waiting" && prepared) return;
       playing = false;
       clear();
     });

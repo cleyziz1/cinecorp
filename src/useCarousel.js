@@ -3,7 +3,7 @@ import { rotation } from "./rotation";
 
 export function useCarousel(films, highlights, enabled) {
   const heroRef = useRef(null);
-  const [paused, setPaused] = useState(false);
+  const [fading, setFading] = useState(false);
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   const [current, select] = useState(highlights[0]);
@@ -30,7 +30,7 @@ export function useCarousel(films, highlights, enabled) {
   const count = order.length;
   const index = Math.max(0, order.indexOf(current));
   const next = order[(index + 1) % count];
-  const running = enabled && visible && !paused && !focused && count > 1;
+  const running = enabled && visible && !focused && count > 1;
   useEffect(() => {
     const el = heroRef.current;
     if (!enabled || !el) return;
@@ -51,16 +51,36 @@ export function useCarousel(films, highlights, enabled) {
   }, [enabled]);
   useEffect(() => {
     if (!running) return;
-    const timer = setTimeout(() => select(next), 7000);
-    return () => clearTimeout(timer);
+    let cancelled = false,
+      swap;
+    const timer = setTimeout(async () => {
+      const image = Array.from(
+        heroRef.current?.querySelectorAll(".back") || [],
+      ).find((el) => el.dataset.film === next);
+      if (image)
+        await Promise.race([
+          image.decode().catch(() => {}),
+          new Promise((resolve) => setTimeout(resolve, 2500)),
+        ]);
+      if (cancelled) return;
+      setFading(true);
+      swap = setTimeout(() => {
+        select(next);
+        setFading(false);
+      }, 350);
+    }, 8000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      clearTimeout(swap);
+      setFading(false);
+    };
   }, [running, next]);
   return {
     heroRef,
     order,
     index,
-    paused,
+    fading,
     setFocused,
-    toggle: () => setPaused((value) => !value),
-    goTo: (i) => select(order[(i + count) % count]),
   };
 }

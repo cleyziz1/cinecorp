@@ -20,7 +20,6 @@ import {
   ChevronRight,
   ChevronDown,
   Play,
-  Pause,
   Plus,
   Check,
   UsersRound,
@@ -291,10 +290,12 @@ function App() {
     ],
     [films, shelf.custom?.genres],
   );
-  const { heroRef, order, index, paused, toggle, goTo, setFocused } =
-    useCarousel(films, pins, resolved && page === "Início" && !modal);
+  const { heroRef, order, index, fading, setFocused } = useCarousel(
+    films,
+    pins,
+    resolved && page === "Início" && !modal,
+  );
   const featured = available(order);
-  const startDot = Math.floor(index / 7) * 7;
   const hero = featured[index],
     slide = highlights.indexOf(hero.id),
     library = new Map((user?.library || []).map((x) => [x.movie, x])),
@@ -680,6 +681,7 @@ function App() {
               .map((m) => (
                 <img
                   className={m.id === hero.id ? "back current" : "back"}
+                  data-film={m.id}
                   key={m.id}
                   src={m.backdrop || m.poster}
                   onError={(e) => {
@@ -697,7 +699,7 @@ function App() {
               ))}
             <Suspense fallback={null}>{!modal && <Scene />}</Suspense>
             <div
-              className="copy"
+              className={fading ? "copy fading" : "copy"}
               key={hero.id}
               onFocus={(e) => setFocused(e.target.matches(":focus-visible"))}
               onBlur={() => setFocused(false)}
@@ -730,46 +732,6 @@ function App() {
               <p>{short[slide] || hero.overview}</p>
               {actions(hero)}
             </div>
-            {featured.length > 1 && (
-              <div className="slides">
-                <button
-                  className="circle"
-                  onClick={toggle}
-                  aria-label={paused ? "Retomar destaques" : "Pausar destaques"}
-                >
-                  {paused ? (
-                    <Play size={16} fill="currentColor" />
-                  ) : (
-                    <Pause size={16} fill="currentColor" />
-                  )}
-                </button>
-                <button
-                  className="circle"
-                  aria-label="Destaque anterior"
-                  onClick={() => goTo(index - 1)}
-                >
-                  <ChevronLeft />
-                </button>
-                <div>
-                  {featured.slice(startDot, startDot + 7).map((m, i) => (
-                    <button
-                      key={m.id}
-                      aria-current={index === startDot + i ? "true" : undefined}
-                      aria-label={m.title}
-                      className={index === startDot + i ? "on" : ""}
-                      onClick={() => goTo(startDot + i)}
-                    />
-                  ))}
-                </div>
-                <button
-                  className="circle"
-                  aria-label="Próximo destaque"
-                  onClick={() => goTo(index + 1)}
-                >
-                  <ChevronRight />
-                </button>
-              </div>
-            )}
           </main>
           <Rows custom={shelf.custom} shelf={shelf}>
             <Row

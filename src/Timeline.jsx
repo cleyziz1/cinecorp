@@ -9,6 +9,8 @@ export default function Timeline({
   clock,
   preview,
 }) {
+  const dragging = useRef(false);
+  const [target, setTarget] = useState(null);
   const [ratio, move] = useState(null);
   const [grid, setGrid] = useState(null);
   const [requested, request] = useState(false);
@@ -114,10 +116,25 @@ export default function Timeline({
         type="range"
         min={0}
         max={duration || 1}
-        value={time}
+        value={target ?? time}
+        onPointerDown={(e) => {
+          dragging.current = true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onLostPointerCapture={(e) => {
+          if (dragging.current && target !== null) seek(+e.currentTarget.value);
+          dragging.current = false;
+          setTarget(null);
+        }}
+        onPointerCancel={() => {
+          dragging.current = false;
+          setTarget(null);
+        }}
         step=".1"
         disabled={disabled}
-        onChange={(e) => seek(+e.target.value)}
+        onChange={(e) =>
+          dragging.current ? setTarget(+e.target.value) : seek(+e.target.value)
+        }
       />
       {visible && (
         <div

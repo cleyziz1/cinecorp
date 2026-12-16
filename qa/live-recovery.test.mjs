@@ -1,3 +1,4 @@
+import { dropOffline } from "./offline.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startServer, launch, page } from "./harness.mjs";
@@ -55,7 +56,8 @@ test("Sala pública mantém o vídeo e a fila após saída, perda da conexão e 
   await count(host, 1);
   await count(host, 2);
   assert.ok(await frame.evaluate((el) => el.isConnected));
-  await drop(host);
+  if (process.env.QA_LONG) await dropOffline(host, "liveSocket", 4001);
+  else await drop(host);
   await host
     .getByText(/Reconectando/)
     .first()

@@ -8,8 +8,7 @@ export function connectLive(url, clock, setRoom, notify) {
     rejoining = false,
     pendingUpdate,
     lastSeen = 0,
-    pingAt = 0,
-    until = 0;
+    pingAt = 0;
   function emit(msg) {
     if (ws?.readyState !== 1) return false;
     try {
@@ -23,7 +22,6 @@ export function connectLive(url, clock, setRoom, notify) {
     active = null;
     pendingUpdate = null;
     rejoining = false;
-    until = 0;
     clock.current.sample = null;
   }
   function send(msg) {
@@ -49,7 +47,6 @@ export function connectLive(url, clock, setRoom, notify) {
     }
     pingAt = 0;
     if (active) {
-      until ||= Date.now() + 45000;
       rejoining = true;
       setRoom({ ...active, connected: false });
       notify("Reconectando à sala…");
@@ -60,7 +57,7 @@ export function connectLive(url, clock, setRoom, notify) {
     );
   }
   function connect() {
-    if (disposed || ws) return;
+    if (disposed || ws || !navigator.onLine) return;
     clearTimeout(retry);
     lastSeen = Date.now();
     try {
@@ -80,12 +77,7 @@ export function connectLive(url, clock, setRoom, notify) {
       if (m.type === "room") {
         attempt = 0;
         if (rejoining && active && m.role === "lobby") {
-          if (
-            active.session &&
-            m.session === active.session &&
-            m.key &&
-            Date.now() < until
-          ) {
+          if (active.session && m.session === active.session && m.key) {
             if (requested) return;
             if (active.role === "guest" && m.recovering) return;
             requested = true;
@@ -110,7 +102,6 @@ export function connectLive(url, clock, setRoom, notify) {
             clock.current.sample = null;
           active = m;
           rejoining = false;
-          until = 0;
           if (restored) notify("");
           if (m.role === "host" && pendingUpdate) {
             if (restored) emit(pendingUpdate);
@@ -140,12 +131,6 @@ export function connectLive(url, clock, setRoom, notify) {
   }
   function check() {
     const now = Date.now();
-    if (rejoining && now >= until) {
-      reset();
-      notify("A conexão expirou. Confira a sala para entrar novamente.");
-      setRoom({ role: "lobby", connected: false, key: "", count: 0 });
-      if (ws) lost(ws);
-    }
     if (!ws) return;
     if (pingAt && now - pingAt > 12000) {
       lost(ws);
@@ -156,8 +141,11 @@ export function connectLive(url, clock, setRoom, notify) {
       else lost(ws);
     }
   }
+  function offline() {
+    if (ws) lost(ws);
+  }
   function online() {
-    if (!ws) connect();
+    if (!ws && navigator.onLine) connect();
     else check();
   }
   function leave() {
@@ -166,6 +154,7 @@ export function connectLive(url, clock, setRoom, notify) {
   }
   connect();
   const heartbeat = setInterval(check, 5000);
+  window.addEventListener("offline", offline);
   window.addEventListener("online", online);
   window.addEventListener("pagehide", leave);
   document.addEventListener("visibilitychange", online);
@@ -175,6 +164,7 @@ export function connectLive(url, clock, setRoom, notify) {
       disposed = true;
       clearInterval(heartbeat);
       clearTimeout(retry);
+      window.removeEventListener("offline", offline);
       window.removeEventListener("online", online);
       window.removeEventListener("pagehide", leave);
       document.removeEventListener("visibilitychange", online);

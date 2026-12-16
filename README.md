@@ -157,3 +157,7 @@ O segredo opcional `TMDB_TOKEN` é o token de leitura do TMDB para uso não come
 Uma correspondência única exige título normalizado e ano quando informado, sem divergência substancial de duração. Sem ano, exige duração compatível. A pontuação é uma regra interna, sem probabilidade estatística. A busca pode deixar pendências quando não houver vídeo oficial, classificação brasileira ou identificação segura. As fichas editoriais têm preferência sobre os dados automáticos.
 
 Em Administração, Gerenciar catálogo, confira título, ano e duração antes de salvar. A prévia mantém capa e fundo atuais por padrão. Para trocar, escolha outra imagem antes de salvar. O painel aceita links HTTPS de youtube.com, m.youtube.com e youtu.be e descarta parâmetros de tempo. Uma seleção manual bloqueia novas buscas para o filme até o desbloqueio. A prévia vale por dez minutos e é substituída pela próxima seleção. A API de edição requer a sessão administrativa do Worker. Os testes locais usam fontes simuladas. Para reverter, republique os builds anteriores da interface e do Worker preservando os dados e segredos.
+
+### Estabilidade da reprodução
+
+O endereço inicial de um filme ou sala pode aguardar o catálogo do Drive. Quando o espectador navega, atualizações em segundo plano não voltam a abrir a ficha. O player conserva a lista usada no início da sessão e a vitrine aplica a versão mais recente ao sair. Fichas inválidas mantêm a cópia anterior. Para testar localmente após o build, rode `node --test qa/player-refresh.test.mjs` em uma cópia de QA sem dados reais.

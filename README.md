@@ -139,3 +139,11 @@ O monitor existente soma sessões por filme após 30 segundos efetivos de reprod
 O painel administrativo acompanha problemas, lacunas de catálogo e a média até iniciar a reprodução individual. A atualização automática faz até 15 consultas por rodada, uma por minuto com a aba visível. A saída do último player observado não garante ausência de espectadores desconectados. Nenhuma publicação é automática pelo painel.
 
 O Worker grava apenas totais diários por filme no monitor existente e descarta dias vencidos na próxima escrita. O servidor local mantém esses totais em memória. A ficha e o player compartilham a consulta de formato por até dois minutos, sem guardar mídia. Para reverter, restaure a versão anterior do Worker e o commit anterior da interface, preservando os dados.
+
+## Faixa de áudio preferida
+
+No catálogo de filmes, o player usa a faixa M4A em português quando disponível. Caso contrário, procura a faixa principal em português brasileiro e depois outras variantes de português. Comentários do diretor ficam fora da preferência. O conversor AVI usa a mesma regra. Faixas sem identificação mantêm o idioma do arquivo.
+
+Quando a seleção nativa é insuficiente, o navegador usa Mediabunny e o decodificador AC-3/E-AC-3 sob demanda. Esse modo pode ler o arquivo uma segunda vez e consumir mais banda e CPU no computador. Não cria cópias no Drive. A reprodução original continua disponível se a preparação falhar.
+
+A auditoria manual npm run audit:audio lê metadados públicos do CineCorp e gera audio-review.log localmente. Aceita IDs separados por espaço com npm run audit:audio -- ID. Confira o resultado antes de atualizar src/audioHints.json. As dicas de reprodução só valem para a mesma versão do filme. Uma substituição invalida a dica pelo addedAt. O relatório não comprova o idioma falado em faixas sem identificação.

@@ -41,6 +41,8 @@
       "codex/corp-ritmo": false,
       "codex/corp-fichas": false,
       "codex/corp-drive": false,
+      "codex/corp-pt": false,
+      "claude/corp-capas": false,
       "claude/corp-trailers": false
     }
   }

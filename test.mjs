@@ -1,3 +1,41 @@
+import { nativePortuguese, portugueseTrack } from "./src/audioChoice.js";
+test("Prefere português brasileiro e exclui comentários", () => {
+  const tracks = [
+    { language: "eng", main: true },
+    { language: "por", label: "Comentários do diretor" },
+    { language: "pt-PT", main: true },
+    { language: "pt_BR" },
+    { language: "pob", description: true },
+  ];
+  assert.equal(portugueseTrack(tracks), tracks[3]);
+  assert.equal(portugueseTrack(tracks.slice(0, 2)), undefined);
+});
+test("Aceita abreviações e rótulos de dublagem em arquivos sem idioma", () => {
+  for (const t of [
+    { language: "pt" },
+    { language: "por" },
+    { language: "pob" },
+    { label: "Português (Brasil)" },
+    { label: "Portuguese" },
+    { label: "PT-BR 5.1" },
+    { label: "Dublado" },
+  ])
+    assert.equal(portugueseTrack([t]), t);
+  assert.equal(
+    portugueseTrack([{ language: "eng" }, { label: "original" }]),
+    undefined,
+  );
+});
+test("Seleciona a faixa nativa quando disponível e preserva o áudio sem correspondência", () => {
+  const a = { language: "eng", enabled: true },
+    b = { language: "por", enabled: false };
+  assert.equal(nativePortuguese({ audioTracks: [a] }), false);
+  assert.equal(a.enabled, true);
+  assert.equal(nativePortuguese({ audioTracks: [a, b] }), true);
+  assert.equal(a.enabled, false);
+  assert.equal(b.enabled, true);
+  assert.equal(nativePortuguese({}), false);
+});
 import { reconcile } from "./inventory.mjs";
 import { children, Directory, stream } from "./reader.mjs";
 const mediaItem = (id, name, height = 720) => ({

@@ -12,8 +12,24 @@ export function enrich(items) {
       const { year, genres, rating, poster, backdrop } = fixed;
       m = { ...m, year, genres, rating, poster, backdrop };
     }
+    if (m.id === "92a053b1dd93" && m.minutes === 97) {
+      m = {
+        ...m,
+        title: "Procurando Dory",
+        originalTitle: "Finding Dory",
+        year: "2016",
+        genres: ["Animação", "Aventura", "Família"],
+        overview:
+          "Uma lembrança de infância leva Dory a procurar os pais. Com Marlin e Nemo, ela atravessa o oceano até a costa da Califórnia.",
+      };
+    }
     const art = covers[m.id];
-    if (art?.poster === "/art/capas/" + m.id + ".jpg") {
+    if (
+      art &&
+      ["/art/capas/" + m.id + ".jpg", "/art/capas/" + m.id + ".webp"].includes(
+        art.poster,
+      )
+    ) {
       m = {
         ...m,
         poster: art.poster,

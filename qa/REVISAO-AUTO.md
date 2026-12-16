@@ -92,6 +92,17 @@ Sugestão: separar campos essenciais (pôster, ano, duração, sinopse, gêneros
 **A2 · média · remake no mesmo ID mistura fichas.** Se o arquivo 860dd8e1ff6c for a versão de 108 min, o TMDB acerta o remake de 2025 (ano, sinopse, capa), mas direção, elenco e fonte continuam os da ficha editorial de 2002. Nada sinaliza a mistura (teste "remake no mesmo ID").
 Sugestão: em `merge`, quando há `extra.source` editorial e o ano ou a duração do TMDB divergem da ficha editorial, não mesclar e gravar o motivo "Conferir versão". Uma alternativa é fixar o `tmdb` esperado na ficha editorial dos IDs com remake.
 
+**A2 · decisão do usuário (16/12/2026): quer a versão de 108 min (live-action 2025).** O arquivo de hoje no Drive é a animação de 2002, com 85 min e 16 s (`editorial/NOTAS.md`). Por isso a ficha de 860dd8e1ff6c continua a de 2002, e nenhuma ficha foi alterada. Um arquivo novo de 108 min não entra nesse ID. `inventory.mjs` só agrupa versões com diferença de até 6 min, então o arquivo novo ganha um ID próprio (hash do arquivo no Drive). Para facilitar, nomeie o arquivo como `Lilo & Stitch (2025).mp4`. Com o ano e os 108 min, a busca automática acha o filme de 2025 sem ambiguidade. Depois do upload, a ficha editorial abaixo pode entrar no ID novo. Se o arquivo de 2002 sair do Drive, o ID 860dd8e1ff6c vai para o arquivo, e `curated.mjs` e `src/films.json` deixam de valer para ele.
+
+| Campo | Lilo & Stitch (2025) |
+| --- | --- |
+| Direção | Dean Fleischer Camp |
+| Elenco (ordem da Wikipédia) | Sydney Elizebeth Agudong, Billy Magnussen, Hannah Waddingham, Chris Sanders, Courtney B. Vance, Zach Galifianakis, Maia Kealoha |
+| País | Estados Unidos |
+| Duração | 108 min |
+| Trailer | https://www.youtube.com/watch?v=oLnS1Ij9-Kk ("Lilo e Stitch · Trailer Oficial Dublado", canal verificado Walt Disney Studios BR, conferido pelo oEmbed em 16/12/2026) |
+| Fonte | https://en.wikipedia.org/wiki/Lilo_%26_Stitch_(2025_film) |
+
 **A3 · baixa/média · PT-BR.** Com TMDB, uma sinopse vazia em português cai para a tradução em inglês (`translations`) e aparece na ficha pública sem aviso. Sem `TMDB_TOKEN`, o Cinemeta traz gêneros e sinopse em inglês ("Animation", "Adventure"), que criam gêneros separados de "Animação" nas fileiras e nos semelhantes.
 Sugestão: sem sinopse pt-BR, manter "Sinopse em processamento" e o motivo "Sem sinopse em português". No Cinemeta, usar só pôster, fundo e duração, ou mapear os gêneros para pt-BR.
 

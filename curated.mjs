@@ -2,11 +2,14 @@ import seed from "./src/films.json" with { type: "json" };
 import covers from "./editorial/capas.json" with { type: "json" };
 import data from "./editorial/filmes.json" with { type: "json" };
 const editions = new Map(seed.map((f) => [f.id, f]));
+export function differentYear(a, b) {
+  return !!(a?.year && b?.year && String(a.year) !== String(b.year));
+}
 export function conflicts(a, b) {
   return !!(
     a &&
     b &&
-    ((a.year && b.year && String(a.year) !== String(b.year)) ||
+    (differentYear(a, b) ||
       (a.minutes &&
         b.minutes &&
         Math.abs(a.minutes - b.minutes) > Math.max(6, a.minutes * 0.07)))
@@ -36,7 +39,7 @@ export function enrich(items) {
           "Uma lembrança de infância leva Dory a procurar os pais. Com Marlin e Nemo, ela atravessa o oceano até a costa da Califórnia.",
       };
     }
-    if (versionConflict(m)) return { ...m, extra: {} };
+    if (differentYear(editions.get(m.id), m)) return { ...m, extra: {} };
     const art = covers[m.id];
     if (
       art &&

@@ -1,5 +1,10 @@
 import { provider, confidence, match, daily } from "./providers.mjs";
-import { enrich, conflicts, versionConflict } from "./curated.mjs";
+import {
+  enrich,
+  conflicts,
+  differentYear,
+  versionConflict,
+} from "./curated.mjs";
 const day = 86400000;
 const present = (v) =>
   Array.isArray(v) ? v.length > 0 : !!v && v !== "Sinopse em processamento.";
@@ -9,7 +14,7 @@ function blend(a, b) {
   return out;
 }
 function merge(base, record) {
-  const stale = conflicts(base, record.fields) && !record.manual;
+  const stale = differentYear(base, record.fields) && !record.manual;
   const m = stale ? {} : { ...record.fields };
   if (record.fields && !record.manual && record.readerVersion !== 3) {
     delete m.overview;
@@ -107,11 +112,18 @@ export class Metadata {
       const x = this.get(m.id);
       if (x.locked) locked.push(m.id);
       const gaps = missing(m);
-      const conflict = !x.manual && versionConflict(m);
-      if (conflict || gaps.length)
+      const conflict =
+        !x.manual &&
+        (versionConflict(m) || m.reviewCut || conflicts(m, x.fields));
+      const unavailable = x.issue === "Fonte indisponível";
+      if (conflict || gaps.length || unavailable)
         pending.push({
           id: m.id,
-          reason: [conflict ? "Conferir versão" : x.issue, ...gaps]
+          reason: [
+            conflict ? "Conferir versão" : null,
+            !conflict || unavailable ? x.issue : null,
+            ...gaps,
+          ]
             .filter(Boolean)
             .join(" · "),
           retry: x.next,
@@ -146,7 +158,8 @@ export class Metadata {
             x.sig === sig &&
             x.readerVersion === 3 &&
             x.source === this.api.source &&
-            (!missing(m).length || x.next > Date.now()))
+            ((!missing(m).length && x.issue !== "Fonte indisponível") ||
+              x.next > Date.now()))
         )
           continue;
         if (!left--) break;

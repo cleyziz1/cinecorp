@@ -1,4 +1,4 @@
-import { conflicts } from "./curated.mjs";
+import { conflicts, differentYear } from "./curated.mjs";
 import seed from "./src/films.json" with { type: "json" };
 import baseline from "./baseline.json" with { type: "json" };
 import { cleanTitle } from "./identification.mjs";
@@ -158,7 +158,7 @@ export async function reconcile(
     const differentCut =
       top.minutes && meta.minutes && conflicts(meta, { minutes: top.minutes });
     const movie = {
-      ...(differentCut
+      ...(differentCut && differentYear(meta, top)
         ? {
             id,
             title: top.title,
@@ -170,6 +170,7 @@ export async function reconcile(
             rating: null,
           }
         : meta),
+      ...(differentCut && !differentYear(meta, top) ? { reviewCut: true } : {}),
       addedAt,
       qualityHeight: top.quality,
       dimensions:

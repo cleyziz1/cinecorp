@@ -39,6 +39,7 @@
       "codex/corp-evolucao": false,
       "claude/corp-editorial": false,
       "codex/corp-ritmo": false,
+      "codex/corp-fichas": false,
       "claude/corp-trailers": false
     }
   }

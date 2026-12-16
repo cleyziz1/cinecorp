@@ -1,7 +1,7 @@
 # Fichas editoriais · notas e limitações
 
 Arquivo: `editorial/filmes.json`, objeto indexado pelo `id` de 12 caracteres de `src/films.json`.
-Base: 57 filmes no catálogo, 55 com ficha. Pesquisa feita em 16/12/2026, uma página por filme, sem downloads nem scraping em massa.
+Base: 61 títulos (57 de `src/films.json` e 4 Barbies que só aparecem na API pública), 61 com ficha e 47 com trailer. Pesquisa feita em 16/12/2026, uma consulta por título, sem downloads nem scraping em massa.
 
 ## Fontes
 
@@ -20,15 +20,32 @@ O catálogo usa o título brasileiro. Nestes casos a correspondência foi confir
 - Tom & Jerry Uma Aventura no Museu = Tom and Jerry: Forbidden Compass (2025). Só a direção foi incluída (Box Office Mojo); elenco e país não estavam claros. A duração listada lá (104 min) difere da do catálogo (99 min).
 - Batman A Queda do Morcego - Parte 1 = Batman: Knightfall – Part 1 (2026). Direção e elenco da página oficial da DC, que não informa os papéis.
 
-## Itens omitidos
+## Seis fichas da segunda passada
 
-- **Lilo & Stitch (860dd8e1ff6c)**: o catálogo diz 2025, mas a duração de 85 min corresponde à animação de 2002 (o filme de 2025 tem 108 min). Sem saber qual arquivo é, a ficha ficou de fora.
-- **Pinóquio (bfb2c7d1b5e7)**: não foi possível identificar qual Pinóquio de 2024 com 88 min é este. Sem ficha.
-- **Hot Wheels AcceleRacers**: a fonte lista o elenco da série inteira, não por filme; o elenco foi repetido nos quatro. País omitido (produção da canadense Mainframe com a Mattel, sem país declarado na fonte).
+- **Barbie e o Portal Secreto (eb614be8d74b)** = Barbie and the Secret Door (2014, 81 min). Wikipédia; AdoroCinema confirma o título brasileiro e a direção.
+- **Barbie e as Sapatilhas Mágicas (9f3458f2c302)** = Barbie in the Pink Shoes (2013). Direção e elenco pelo JustWatch Brasil (título brasileiro, 2013, Owen Hurley); a lista da franquia na Wikipédia confirma a direção. País não informado na fonte.
+- **Barbie: A Princesa e a Pop Star (589d83a21656)** = Barbie: The Princess & the Popstar (2012). Só existe um filme com esse título. A Wikipédia dá 75 min e a lista da API diz 86 min; a diferença ficou registrada, a identidade não muda.
+- **Barbie Butterfly: A Nova Aventura em Fairytopia (f860acc3d2b6)** = Barbie Mariposa (2008, 75 min, Conrad Helten). O AdoroCinema lista "Barbie Butterfly: Uma Aventura em Fairytopia" com essa direção; ano e duração batem. Ficha pelo TMDB, sem país.
+- **Pinóquio (bfb2c7d1b5e7)** = Pinocchio (Disney, 1940). O cartaz do catálogo é a Edição Platinum de 70º aniversário da Disney e a duração de 88 min é a do filme de 1940. Ano corrigido para 1940. Fundos e notas das duas animações e cartaz de Lilo vieram do Cinemeta (tt0032910 e tt0275847).
+- **Lilo & Stitch (860dd8e1ff6c)** corresponde à animação de 2002. O vídeo tem 85 min e 16 s. Direção e vozes conferidas no [D23 da Disney](https://d23.com/a-to-z/lilo-stitch-film/).- **Hot Wheels AcceleRacers**: a fonte lista o elenco da série inteira, não por filme; o elenco foi repetido nos quatro. País omitido (produção da canadense Mainframe com a Mattel, sem país declarado na fonte).
 - **Bambi**: a fonte não traz elenco principal; só a direção supervisora.
 
 ## Campos não preenchidos
 
 - `certificate`: só em Coração Selvagem. A fonte primária (ClassInd, Ministério da Justiça) não foi consultada filme a filme; preencher a partir dela num segundo passe.
-- `trailer`: nenhum. Não foi possível confirmar de forma confiável, a partir deste ambiente, que um vídeo do YouTube é de canal oficial. Melhor deixar vazio do que apontar para cópia de terceiros.
+- `trailer`: 47 de 61. Ver seção abaixo.
 - `intro` e `credits`: nenhum. Exigem conferência no arquivo de vídeo, que não foi usado aqui.
+
+## Trailers
+
+Cada link foi conferido em 16/12/2026 pelo oEmbed do YouTube: vídeo disponível (HTTP 200), título do vídeo e canal. Só entraram canais oficiais do estúdio ou da distribuidora, com selo de verificado: Universal Pictures Brasil, Sony Pictures Brasil, Walt Disney Studios BR, Warner Bros. Pictures Brasil, Paramount Brasil, Netflix Brasil, 20th Century Studios Brasil, Imagem Filmes, Marvel Brasil, Barbie Português (Mattel), e os canais globais Pixar, Marvel Entertainment, The Fast Saga, LAIKA Studios, Walt Disney Animation Studios, Disney UK, Disney Australia & New Zealand, Warner Bros. Entertainment, WB Kids, Harry Potter, Sony Pictures Entertainment, Sony Pics at Home, 20th Century Studios e Barbie.
+
+- 30 trailers são em português (dublados ou legendados). Os demais são o trailer original do estúdio, usados quando o canal brasileiro não tinha o vídeo.
+- Alguns são de relançamento ou edição doméstica do mesmo filme: Procurando Nemo (3D), Bambi (Diamond Edition), Gigantes de Aço (Blu-ray), Clube da Luta (#TBT). Looney Tunes e Barbie e o Portal Secreto são teasers.
+- Canais de agregadores (ingresso.com, ONE Media, Space Trailers, Rotten Tomatoes, Movieclips, KinoCheck) foram descartados mesmo quando verificados.
+
+Sem trailer oficial encontrado (14): Hércules, Stitch! O Filme, Robôs, Pinóquio, O Corcunda de Notre Dame, O Resgate do Soldado Ryan, Lilo & Stitch, Barbie: Escola de Princesas, Por Água Abaixo, os quatro Hot Wheels AcceleRacers e Barbie Butterfly. Para esses só havia cópias de terceiros, capturas de VHS, filmes completos ou trailers de outra versão (Pinóquio de 2022, Mariposa de 2013).
+
+## Verificação
+
+Exportação limpa desta branch com `npm ci`: `npm run audit:catalog` sem itens inválidos (2 alertas antigos do catálogo: Carros e Pinóquio sem backdrop/nota), `npm test` 42/42, `npm run build` ok, `npm run lint` ok. Nenhum teste usou produção ou login.

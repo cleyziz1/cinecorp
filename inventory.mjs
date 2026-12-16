@@ -1,3 +1,4 @@
+import { conflicts } from "./curated.mjs";
 import seed from "./src/films.json" with { type: "json" };
 import baseline from "./baseline.json" with { type: "json" };
 import { cleanTitle } from "./identification.mjs";
@@ -154,13 +155,26 @@ export async function reconcile(
     const addedAt = changed
       ? now
       : old?.movie.addedAt || baseline.dates[id] || top.created || now;
+    const differentCut =
+      top.minutes && meta.minutes && conflicts(meta, { minutes: top.minutes });
     const movie = {
-      ...meta,
+      ...(differentCut
+        ? {
+            id,
+            title: top.title,
+            year: top.year,
+            genres: [],
+            overview: "Sinopse em processamento.",
+            poster: null,
+            backdrop: null,
+            rating: null,
+          }
+        : meta),
       addedAt,
       qualityHeight: top.quality,
       dimensions:
         top.width && top.height ? top.width + " × " + top.height : null,
-      minutes: meta.minutes || top.minutes,
+      minutes: top.minutes || meta.minutes,
       ...(top.avi ? { avi: true } : {}),
     };
     delete archive[id];

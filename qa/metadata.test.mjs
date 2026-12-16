@@ -169,3 +169,95 @@ test("Não envia token a redirecionamentos da fonte", async () => {
   await assert.rejects(p.search("Filme"), /provider/);
   assert.equal(calls, 1);
 });
+
+test("Lacunas opcionais não geram pendência nem busca semanal", async () => {
+  const { meta, db, calls, fetch } = fixture();
+  assert.match(meta.report(rows).pending[0].reason, /capa.*sinopse.*gêneros/);
+  await meta.process(rows);
+  const entry = db.get("meta:" + base.id);
+  delete entry.fields.extra.certificate;
+  entry.next = 1;
+  const again = new Metadata(db, env, fetch);
+  assert.deepEqual(again.report(rows).pending, []);
+  await again.process(rows);
+  assert.equal(calls.length, 2);
+});
+test("Remake no mesmo ID usa a duração do Drive e descarta os créditos antigos", async () => {
+  const { meta } = fixture();
+  const id = "860dd8e1ff6c";
+  const file = {
+    id: "drivefile_12345678",
+    size: 9000000,
+    name: "Lilo & Stitch 2025.mp4",
+    videoMediaMetadata: { durationMillis: 108 * 60000 },
+  };
+  const { fingerprint } = await import("../inventory.mjs");
+  const state = await reconcile([file], {
+    identities: { [await fingerprint(file.id)]: id },
+  });
+  meta.put(id, {
+    fields: { year: "2002", minutes: 85, extra: { director: "Antigo" } },
+  });
+  const [m] = meta.list(state.rows);
+  assert.equal(m.year, "2025");
+  assert.equal(m.minutes, 108);
+  assert.equal(m.extra.director, undefined);
+  assert.equal(m.extra.source, undefined);
+  assert.match(meta.report(state.rows).pending[0].reason, /Conferir versão/);
+});
+test("Sem tradução, mantém sinopse pendente e indica idioma do trailer", async () => {
+  const { db } = fixture();
+  const item = {
+    ...movie,
+    overview: "",
+    translations: {
+      translations: [{ iso_639_1: "en", data: { overview: "English" } }],
+    },
+    videos: { results: [movie.videos.results[0]] },
+  };
+  const meta = new Metadata(db, env, async (u) =>
+    Response.json(u.pathname.endsWith("/55") ? item : { results: [movie] }),
+  );
+  await meta.process(rows);
+  const [m] = meta.list(rows);
+  assert.equal(m.overview, "Sinopse em processamento.");
+  assert.equal(m.extra.trailerLanguage, "en");
+  assert.match(meta.report(rows).pending[0].reason, /Sem sinopse em português/);
+});
+test("Prévia preserva as duas artes atuais sem seleção explícita", async () => {
+  const { meta } = fixture();
+  const film = { ...base, poster: "/p.jpg", backdrop: "/b.jpg" };
+  const send = (d) =>
+    meta.admin([{ movie: film }], { id: film.id, choice: "55", ...d });
+  await send({ mode: "preview" });
+  const {
+    films: [saved],
+  } = await send({
+    mode: "save",
+    replace: true,
+    title: film.title,
+    poster: "",
+    backdrop: "",
+  });
+  assert.equal(saved.poster, film.poster);
+  assert.equal(saved.backdrop, film.backdrop);
+});
+test("Links curtos, móveis e com tempo viram URLs canônicas, domínios falsos são recusados", async () => {
+  const { meta } = fixture();
+  const send = (link) =>
+    meta.admin(rows, { mode: "save", id: base.id, title: base.title, link });
+  for (const host of ["youtu.be.evil.com", "youtube.com@evil.org", "evil.com"])
+    assert.ok((await send("https://" + host + "/watch?v=abcdefghijk")).error);
+  for (const url of [
+    "youtu.be/abcdefghijk?t=32",
+    "m.youtube.com/watch?v=abcdefghijk",
+    "www.youtube.com/watch?v=abcdefghijk&t=20",
+  ]) {
+    const r = await send("https://" + url);
+    assert.equal(
+      r.films[0].extra.trailer,
+      "https://www.youtube.com/watch?v=abcdefghijk",
+    );
+    await meta.admin(rows, { mode: "unlock", id: base.id });
+  }
+});

@@ -6,6 +6,16 @@ export function orderBySaga(a, b) {
     ? a.extra.order - b.extra.order
     : a.year - b.year;
 }
+function trailerLabel(extra) {
+  if (extra.unverified) return "Trailer";
+  const code = extra.trailerLanguage;
+  if (!code || code === "pt" || !/^[a-z]{2,3}$/.test(code))
+    return "Trailer oficial";
+  return (
+    "Trailer oficial · " +
+    new Intl.DisplayNames(["pt-BR"], { type: "language" }).of(code)
+  );
+}
 export function Editorial({ film, films, open, entry, patch }) {
   const [note, set] = useState("");
   const {
@@ -64,7 +74,7 @@ export function Editorial({ film, films, open, entry, patch }) {
       {certificate && <small>Classificação · {certificate}</small>}
       {/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(trailer) && (
         <a href={trailer} target="_blank" rel="noopener noreferrer">
-          {film.extra.unverified ? "Trailer" : "Trailer oficial"} ↗
+          {trailerLabel(film.extra)} ↗
         </a>
       )}
       <button

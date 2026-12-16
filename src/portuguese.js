@@ -1,3 +1,4 @@
+import { getPlan } from "./playbackPlan.js";
 const labels = {
   native: "Português",
   prepared: "Português",
@@ -22,6 +23,7 @@ function attachAudio(video, url, report) {
     abort = new AbortController();
   const listen = (el, type, fn) =>
     el.addEventListener(type, fn, { signal: abort.signal });
+  audio.preload = "auto";
   audio.crossOrigin = "anonymous";
   video.cineAudio = audio;
   let delay = 0;
@@ -140,11 +142,7 @@ export function prepareMovie(video, endpoint, id, report, reset, pending) {
   async function check() {
     let plan;
     try {
-      const response = await fetch(route + "/plan", {
-        signal: AbortSignal.timeout(14000),
-      });
-      if (!response.ok) throw Error();
-      plan = await response.json();
+      plan = await getPlan(id);
     } catch {
       plan = { status: "unknown", retry: true };
     }

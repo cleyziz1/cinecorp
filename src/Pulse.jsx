@@ -1,16 +1,40 @@
-import React, { useState, useEffect } from "react";
-export function useViewing(ref, room, patch, privateMode) {
+import React, { useState, useEffect, useRef } from "react";
+export function useViewing(ref, room, patch, privateMode, id, send) {
+  const notify = useRef(send);
+  notify.current = send;
   useEffect(() => {
     if (privateMode) return;
     const video = ref.current;
+    const opened = performance.now();
+    let startup,
+      viewed = 0,
+      qualified = false,
+      signalTimer;
     let since = null,
       elapsed = 0;
     const start = () => {
-      if (since === null) since = performance.now();
+      if (since !== null) return;
+      since = performance.now();
+      if (!room && !startup) startup = Math.max(1, Math.round(since - opened));
+      if (!qualified)
+        signalTimer = setTimeout(qualify, Math.max(1, 30000 - viewed));
     };
+    function qualify() {
+      if (since === null || qualified) return;
+      const remaining = 30000 - viewed - (performance.now() - since);
+      if (remaining > 0) {
+        signalTimer = setTimeout(qualify, remaining);
+        return;
+      }
+      qualified = notify.current?.(id, "qualified", startup);
+      if (!qualified) signalTimer = setTimeout(qualify, 15000);
+    }
     const stop = () => {
+      clearTimeout(signalTimer);
       if (since !== null) {
-        elapsed += performance.now() - since;
+        const delta = performance.now() - since;
+        elapsed += delta;
+        viewed += delta;
         since = null;
       }
     };
@@ -45,8 +69,9 @@ export function useViewing(ref, room, patch, privateMode) {
       clearInterval(timer);
       window.removeEventListener("pagehide", flush);
       flush();
+      clearTimeout(signalTimer);
     };
-  }, [privateMode]);
+  }, [privateMode, id, room]);
 }
 function RowPrefs({ shelf, patch }) {
   const defaults = [
@@ -56,6 +81,7 @@ function RowPrefs({ shelf, patch }) {
     "Para você",
     "Em até 90 minutos",
     "Seus gêneros favoritos",
+    "Em alta · 7 dias",
     "Seleção CineCorp",
     "Adicionados recentemente",
     "Top 10 por nota",

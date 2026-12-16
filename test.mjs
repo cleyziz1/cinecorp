@@ -1,3 +1,5 @@
+import { traffic, memoryStore } from "./traffic.js";
+import { planCache } from "./src/playbackPlan.js";
 import { pack, unpack, restore } from "./src/backup.js";
 import { activity, observe, audit } from "./src/activity.js";
 import { test } from "node:test";
@@ -15,6 +17,80 @@ import {
 } from "./src/library.js";
 import { captions, indexCaptions } from "./src/captions.js";
 
+test("Ranking exige reprodução, ignora repetições e expira no sétimo dia", () => {
+  const store = memoryStore(),
+    base = Date.UTC(2026, 10, 1, 3),
+    movie = films[0].id;
+  const at = (ms) => traffic(store, base + ms);
+  const play = JSON.stringify({ event: "qualified", movie, ms: 1800 });
+  const watch = at(0).receive(
+    {},
+    JSON.stringify({ watch: true, room: "" }),
+  ).next;
+  assert.equal(at(30000).receive({}, play).ack, undefined);
+  assert.equal(at(20000).receive(watch, play).ack, undefined);
+  const first = at(30000).receive(watch, play);
+  assert.equal(first.ack, movie);
+  assert.equal(at(62000).receive(first.next, play).ack, undefined);
+  assert.deepEqual(at(62000).popular(), []);
+  at(65000).receive({ ...watch }, play);
+  assert.deepEqual(at(65000).popular(), [movie]);
+  assert.deepEqual(at(86400000).summary([]).metrics, [
+    { movie, today: 0, plays: 2, starts: 2, ms: 3600, problems: {} },
+  ]);
+  assert.deepEqual(at(7 * 86400000).popular(), []);
+});
+test("Monitor limita falhas, descarta campos pessoais e rejeita sinal inválido", () => {
+  const store = memoryStore(),
+    stats = traffic(store, 123456),
+    movie = films[1].id;
+  const state = { watch: true, room: "" };
+  const event = JSON.stringify({ event: "failure", movie, name: "Pessoal" });
+  const first = stats.receive(state, event);
+  stats.receive(first.next, event);
+  stats.receive(
+    first.next,
+    JSON.stringify({ ...state, issue: { movie, type: "audio" } }),
+  );
+  stats.receive(
+    state,
+    JSON.stringify({ event: "failure", movie: "__proto__" }),
+  );
+  assert.equal(stats.receive(state, "{"), null);
+  assert.deepEqual(stats.summary([]).metrics[0].problems, {
+    falha: 1,
+    audio: 1,
+  });
+  assert.equal(JSON.stringify(store.get("window")).includes("Pessoal"), false);
+  assert.deepEqual(stats.popular(), []);
+});
+test("Ficha e player compartilham a consulta e renovam planos vencidos", async () => {
+  let n = 0,
+    time = 0;
+  const id = films[0].id,
+    read = planCache(
+      () => ({ status: "prepared", n: ++n }),
+      () => time,
+    );
+  const a = read(id);
+  assert.equal(a, read(id));
+  await a;
+  assert.equal((await read(id)).n, 1);
+  time = 121000;
+  assert.equal((await read(id)).n, 2);
+});
+test("Conversão e falha de consulta não ficam presas no cache", async () => {
+  let n = 0;
+  const id = films[1].id,
+    read = planCache(() => {
+      if (++n === 1) throw Error("rede");
+      return { status: "native", videoPending: n === 2, n };
+    });
+  await assert.rejects(read(id));
+  await read(id);
+  assert.equal((await read(id)).n, 3);
+  await assert.rejects(read("../"));
+});
 test("Biblioteca distingue convidados, progresso, lista e conclusão", () => {
   assert.notEqual(shelfKey(null), shelfKey({ id: 1 }));
   assert.notEqual(shelfKey({ id: 1 }), shelfKey({ id: 2 }));

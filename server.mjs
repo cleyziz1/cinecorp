@@ -1,5 +1,5 @@
 import { unpack } from "./src/backup.js";
-import { activity, observe } from "./src/activity.js";
+import { traffic, memoryStore } from "./traffic.js";
 import {
   animeRoute,
   canJoin,
@@ -69,14 +69,25 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
   });
   const admin = process.env.CINECORP_ADMIN_ID;
   const monitors = new Map();
+  const counts = memoryStore();
   app.get("/api/activity", { websocket: true }, (ws, req) => {
     if (!admin || !req.headers.origin || monitors.size >= 200)
       return ws.close(1008);
     monitors.set(ws, { watch: false });
+    ws.send(traffic(counts).hello());
     ws.on("message", (raw) => {
-      const state = observe(raw.toString());
-      if (!state) return ws.close(1008);
-      monitors.set(ws, state);
+      const stats = traffic(counts);
+      const result = stats.receive(monitors.get(ws) || {}, raw.toString());
+      if (!result) return ws.close(1008);
+      monitors.set(ws, result.next);
+      if (result.ack)
+        ws.send(
+          JSON.stringify({
+            qualified: result.ack,
+            day: result.next.day,
+            popular: stats.popular(),
+          }),
+        );
     });
     ws.on("close", () => monitors.delete(ws));
   });
@@ -231,7 +242,7 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
   app.post("/api/save", async (r, res) => {
     if (r.body?.action === "admin")
       return r.user && admin === String(r.user.id)
-        ? activity([...monitors.values()])
+        ? traffic(counts).summary([...monitors.values()])
         : bad(res, "Acesso restrito", 403);
     if (!r.user) return bad(res, "Entre para continuar.", 401);
     const { movie, saved, position, duration, avatar } = r.body || {};

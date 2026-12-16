@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import { mediaOrigin } from "./settings";
-import { audit } from "./activity";
+import { AdminReport } from "./AdminReport";
 export function usePresence(enabled, watch, room) {
   const state = useRef(),
     socket = useRef();
   const issue = useRef();
+  const [popular, rank] = useState([]);
+  const day = useRef("");
   state.current = JSON.stringify({
     watch,
     room: watch ? room : "",
@@ -21,7 +23,23 @@ export function usePresence(enabled, watch, room) {
         mediaOrigin(location.origin).replace(/^http/, "ws") + "/api/activity",
       );
       socket.current = ws;
-      ws.onopen = () => ws.send(state.current);
+      ws.onopen = () => {
+        ws.readySince = performance.now();
+        ws.send(state.current);
+      };
+      ws.onmessage = (e) => {
+        if (stop || ws !== socket.current) return;
+        try {
+          const data = JSON.parse(e.data);
+          if (data.day) day.current = data.day;
+          if (Array.isArray(data.popular)) rank(data.popular);
+          if (data.qualified && day.current)
+            sessionStorage.setItem(
+              "cinecorp.qualified." + data.qualified,
+              day.current,
+            );
+        } catch {}
+      };
       ws.onclose = () => {
         if (!stop && tries < 3) timer = setTimeout(join, 5000 * ++tries);
       };
@@ -36,7 +54,7 @@ export function usePresence(enabled, watch, room) {
   useEffect(() => {
     if (socket.current?.readyState === 1) socket.current.send(state.current);
   }, [watch, room]);
-  return enabled
+  const reportIssue = enabled
     ? (movie, type) => {
         if (socket.current?.readyState !== 1) return false;
         issue.current = { movie, type };
@@ -48,6 +66,23 @@ export function usePresence(enabled, watch, room) {
         return true;
       }
     : null;
+  function playbackSignal(movie, event, ms) {
+    const ws = socket.current;
+    if (!enabled || !watch || ws?.readyState !== 1) return false;
+    try {
+      if (
+        event === "qualified" &&
+        day.current &&
+        sessionStorage.getItem("cinecorp.qualified." + movie) === day.current
+      )
+        return true;
+    } catch {}
+    if (event === "qualified" && performance.now() - ws.readySince < 30000)
+      return false;
+    ws.send(JSON.stringify({ movie, event, ms }));
+    return true;
+  }
+  return { reportIssue, playbackSignal, popular };
 }
 export async function request(data, route = "save") {
   const res = await fetch("/api/" + route, {
@@ -164,26 +199,86 @@ export function Security({ recover, finish }) {
 export function Dashboard({ films, update }) {
   const [stats, set] = useState(null),
     [status, note] = useState("");
-  const issues = audit(films);
+  const busy = useRef(false),
+    previous = useRef(null);
+  const [idle, notify] = useState(false),
+    [automatic, enable] = useState(true);
+  const [changes, log] = useState([]),
+    seen = useRef(new Map(films.map((m) => [m.id, m.title])));
+  useEffect(() => {
+    const next = new Map(films.map((m) => [m.id, m.title]));
+    const updates = [];
+    for (const [id, title] of next)
+      if (!seen.current.has(id)) updates.push("Entrou · " + title);
+    for (const [id, title] of seen.current)
+      if (!next.has(id)) updates.push("Saiu da listagem · " + title);
+    seen.current = next;
+    if (updates.length) log((old) => [...updates, ...old].slice(0, 40));
+  }, [films]);
   async function check() {
-    set(null);
+    if (busy.current) return;
+    busy.current = true;
     note("Consultando…");
     try {
       const data = await request({ action: "admin" });
       if (!data.checked) throw Error();
+      if (data.watching) notify(false);
+      else if (previous.current > 0) notify(true);
+      previous.current = data.watching;
       set(data);
       note("Consulta às " + new Date(data.checked).toLocaleTimeString("pt-BR"));
     } catch {
+      set(null);
+      notify(false);
+      previous.current = null;
       note("Atividade desconhecida. Não publique.");
+    } finally {
+      busy.current = false;
     }
   }
   useEffect(() => {
     check();
   }, []);
+  useEffect(() => {
+    if (!automatic) return;
+    let checks = 0;
+    function refresh() {
+      if (document.hidden || busy.current) return;
+      if (++checks >= 15) enable(false);
+      check();
+    }
+    const t = setInterval(refresh, 60000);
+    function onVisibility() {
+      if (document.hidden) {
+        set(null);
+        note("Consulta suspensa.");
+        notify(false);
+      } else if (automatic) refresh();
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [automatic]);
   return (
     <section className="studio">
       <h2>Administração</h2>
-      <small>{status}</small>
+      <small role="status">{status}</small>
+      <label>
+        <input
+          type="checkbox"
+          checked={automatic}
+          onChange={(e) => enable(e.target.checked)}
+        />{" "}
+        Atualizar a cada minuto por até 15 consultas
+      </label>
+      {idle && (
+        <p role="alert">
+          O último player monitorado saiu. Confirme com os espectadores antes de
+          publicar.
+        </p>
+      )}
       {stats && (
         <>
           <p>
@@ -202,6 +297,15 @@ export function Dashboard({ films, update }) {
         incorporados podem ficar de fora.
       </p>
       <button onClick={check}>Consultar atividade</button>
+      <AdminReport films={films} stats={stats} />
+      {changes.length > 0 && (
+        <details>
+          <summary>Mudanças desde a abertura do painel</summary>
+          {changes.map((line, i) => (
+            <small key={i}>{line}</small>
+          ))}
+        </details>
+      )}
       <h3>Avisos das abas conectadas</h3>
       {stats?.reports?.length ? (
         stats.reports.map((r, i) => (
@@ -231,11 +335,6 @@ export function Dashboard({ films, update }) {
       >
         Atualizar catálogo
       </button>
-      {issues.map(({ title, missing }, i) => (
-        <small key={i}>
-          {title} · {missing.join(", ")}
-        </small>
-      ))}
     </section>
   );
 }

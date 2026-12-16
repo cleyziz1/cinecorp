@@ -28,6 +28,7 @@ export default function Player({
   preferences,
   identity,
   reportIssue,
+  playbackSignal,
   switchFilm,
   movie,
   room,
@@ -77,7 +78,7 @@ export default function Player({
     reconnect = useRef(),
     host = useRef(!room),
     timer = useRef();
-  useViewing(ref, room, patch, options.private);
+  useViewing(ref, room, patch, options.private, movie.id, playbackSignal);
   const [playing, play] = use(false),
     [offline, disconnected] = use(false),
     [panel, show] = use(false),
@@ -523,6 +524,7 @@ export default function Player({
             return;
           }
           load(false);
+          if (!options.private) playbackSignal(movie.id, "failure");
           fail(
             "Não foi possível reproduzir este vídeo. Confira a conexão ou tente outro título.",
           );

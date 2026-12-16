@@ -33,7 +33,8 @@ export function observe(raw) {
   }
 }
 export function audit(films) {
-  const ids = new Set();
+  const ids = new Set(),
+    titles = new Set();
   return films.flatMap((m) => {
     const missing = [
       "title",
@@ -47,6 +48,16 @@ export function audit(films) {
     if (!m.genres?.length) missing.push("genres");
     if (ids.has(m.id)) missing.push("id duplicado");
     ids.add(m.id);
+    const key =
+      String(m.title)
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .trim() +
+      " " +
+      m.year;
+    if (titles.has(key)) missing.push("possível duplicata");
+    titles.add(key);
     return missing.length ? [{ title: m.title, missing }] : [];
   });
 }

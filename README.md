@@ -127,3 +127,11 @@ O workflow avi.yml verifica a fila a cada duas horas e admite execução manual 
 O Worker cinecorp usa o segredo CINECORP_DRIVE com client_id, client_secret, refresh_token e folder de uma conexão própria com escopo drive.file. O robô autentica por OIDC e recebe uma sessão de envio só para a cópia. Sem conexão, o player sinaliza a pendência. Para reverter, desative o workflow e restaure o frontend e o Worker anteriores. Nenhum arquivo precisa ser apagado.
 
 O CineCorp limpa sufixos de conversores e perfis nos nomes dos filmes. Quando a origem ainda não identificou o título, usa fichas revisadas e, para capas ausentes, consulta o Cinemeta pelo título limpo. Resultados ambíguos são descartados. A imagem de fundo e o título servem de reserva se a capa falhar. O player apresenta avisos de processamento e de ausência confirmada de português. O idioma indefinido não gera aviso nem consultas repetidas. Se a origem já oferece uma cópia compatível completa, o player pode usá-la enquanto não houver cópia no Drive do CineCorp. O conversor verifica o formato real de arquivos com extensão AVI.
+
+## Em alta e acompanhamento
+
+O monitor existente soma sessões por filme após 30 segundos efetivos de reprodução. Pausas, esperas, prévias e o modo privado ficam fora da contagem. A aba evita repetir o filme no mesmo dia após confirmação. São sessões estimadas, não espectadores únicos. A fileira aparece a partir de duas reproduções por filme e mostra até dez filmes nos sete dias de calendário mais recentes (UTC−3).
+
+O painel administrativo acompanha problemas, lacunas de catálogo e a média até iniciar a reprodução individual. A atualização automática faz até 15 consultas por rodada, uma por minuto com a aba visível. A saída do último player observado não garante ausência de espectadores desconectados. Nenhuma publicação é automática pelo painel.
+
+O Worker grava apenas totais diários por filme no monitor existente e descarta dias vencidos na próxima escrita. O servidor local mantém esses totais em memória. A ficha e o player compartilham a consulta de formato por até dois minutos, sem guardar mídia. Para reverter, restaure a versão anterior do Worker e o commit anterior da interface, preservando os dados.

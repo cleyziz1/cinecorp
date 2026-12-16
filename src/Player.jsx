@@ -41,6 +41,37 @@ export default function Player({
   advance,
   close,
 }) {
+  const frame = useRef();
+  useEffect(() => {
+    const box = frame.current;
+    const siblings = [...box.parentElement.children].filter(
+      (el) => el !== box && !el.inert,
+    );
+    siblings.forEach((el) => (el.inert = true));
+    box.focus({ preventScroll: true });
+    function tab(e) {
+      if (e.key !== "Tab") return;
+      const controls = [
+        ...box.querySelectorAll(
+          "button:not(:disabled),input:not(:disabled),summary,select:not(:disabled),[tabindex='0']",
+        ),
+      ].filter((el) => el.getClientRects().length);
+      const index = controls.indexOf(document.activeElement);
+      if (
+        index === -1 ||
+        (!e.shiftKey && index === controls.length - 1) ||
+        (e.shiftKey && index === 0)
+      ) {
+        e.preventDefault();
+        controls[e.shiftKey ? controls.length - 1 : 0]?.focus();
+      }
+    }
+    box.addEventListener("keydown", tab);
+    return () => {
+      siblings.forEach((el) => (el.inert = false));
+      box.removeEventListener("keydown", tab);
+    };
+  }, []);
   const ref = useRef(),
     sock = useRef(),
     reconnect = useRef(),
@@ -424,6 +455,11 @@ export default function Player({
   const hidden = playing && !controls && !error && !previewing && !panel;
   return (
     <div
+      ref={frame}
+      role="dialog"
+      aria-modal="true"
+      aria-label={movie.title}
+      tabIndex={-1}
       className={"player " + (hidden ? "hidden" : "")}
       style={picture}
       onFocus={reveal}
@@ -509,6 +545,7 @@ export default function Player({
           setPicture,
           language,
           reportIssue,
+          identity,
           panel,
           show,
           options,

@@ -20,7 +20,7 @@ export function filmSession(peers, read, write, promote) {
         const s = read(p) || {};
         return {
           id: s.memberId,
-          name: s.name || "Visitante " + (i + 1),
+          name: s.name || "Convidado " + (i + 1),
           avatar: s.avatar ?? i % 9,
           ready: !!s.ready,
           loading: !!s.loading,
@@ -28,6 +28,10 @@ export function filmSession(peers, read, write, promote) {
           reactionUntil: s.reactionUntil || 0,
         };
       }),
+      startAt:
+        peers.length && read(peers[0])?.startAt > Date.now()
+          ? read(peers[0]).startAt
+          : 0,
       shared: !!(peers.length && read(peers[0])?.shared),
       locked: peers.length > 0 && !!read(peers[0])?.locked,
       votes: [...votes].sort((a, b) => b[1] - a[1]),
@@ -90,13 +94,24 @@ export function filmSession(peers, read, write, promote) {
         );
       return true;
     }
-    if (peer === peers[0] && kind === "shared" && typeof value === "boolean")
+    if (
+      peer === peers[0] &&
+      kind === "countdown" &&
+      typeof value === "boolean"
+    ) {
+      s.startAt = value ? now + 5000 : 0;
+      s.until = 0;
+    } else if (
+      peer === peers[0] &&
+      kind === "shared" &&
+      typeof value === "boolean"
+    )
       s.shared = value;
     else if (
       kind === "profile" &&
       typeof value?.name === "string" &&
       value.name.trim().length > 0 &&
-      value.name.length <= 32 &&
+      value.name.length <= 40 &&
       Number.isInteger(value.avatar) &&
       value.avatar >= 0 &&
       value.avatar < 9
@@ -137,9 +152,10 @@ export function filmSession(peers, read, write, promote) {
       kind === "break" &&
       peer === peers[0] &&
       [0, 5, 10].includes(value)
-    )
+    ) {
       s.until = now + value * 60000;
-    else return false;
+      s.startAt = 0;
+    } else return false;
     write(peer, {
       ...s,
       memberId: s.memberId || crypto.randomUUID(),

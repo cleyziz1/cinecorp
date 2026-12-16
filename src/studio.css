@@ -1,3 +1,26 @@
+.loadingCorp {
+  padding: 36px var(--pad);
+  color: #c8c8cf;
+  display: grid;
+  gap: 32px;
+}
+.loadingCorp strong {
+  font:
+    800 28px "Barlow Condensed",
+    sans-serif;
+  color: white;
+}
+.loadingCorp strong span {
+  color: var(--accent);
+}
+.loadingCorp div {
+  height: 54vh;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #19191f, #232329, #141418);
+}
+.catalog .refine select[aria-label="Coleções"] {
+  width: 140px;
+}
 .catalog > .utility {
   margin-inline: var(--pad);
   gap: 10px;
@@ -227,8 +250,8 @@
   height: 30px;
   border-radius: 50%;
 }
-.player:fullscreen .crew:not(:hover):not(:focus-within) span,
-.player .crew.folded:not(:hover):not(:focus-within) span {
+.player:fullscreen .crew:not(:hover):not(:focus-visible) span,
+.player .crew.folded:not(:hover):not(:focus-visible) span {
   opacity: 0;
   pointer-events: none;
 }

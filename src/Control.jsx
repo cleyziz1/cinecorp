@@ -154,7 +154,9 @@ export function Security({ recover, finish }) {
             ? "Confirme suas credenciais para consultar as sessões."
             : "As sessões serão encerradas. Entre novamente após confirmar."}
       </small>
-      <button disabled={busy}>Confirmar</button>
+      <button className="primary" disabled={busy}>
+        Confirmar
+      </button>
       <output style={{ overflowWrap: "anywhere" }}>{message}</output>
     </form>
   );

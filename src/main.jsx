@@ -109,7 +109,7 @@ function Modal({ close, children }) {
     </dialog>
   );
 }
-function Rows({ children, custom }) {
+function Rows({ children, custom, shelf }) {
   const names = custom?.rows || [];
   const rank = (row) => {
     const key = row.props.group || row.props.name;
@@ -121,7 +121,12 @@ function Rows({ children, custom }) {
         .filter(
           (row) => !custom?.hidden?.includes(row.props.group || row.props.name),
         )
-        .sort((a, b) => rank(a) - rank(b))}
+        .sort((a, b) => rank(a) - rank(b))
+        .map((row) =>
+          React.cloneElement(row, {
+            items: row.props.items.filter((m) => !shelf[m.id]?.hideHome),
+          }),
+        )}
     </div>
   );
 }
@@ -190,6 +195,7 @@ function App() {
     [busy, wait] = use(false),
     [room, setRoom] = use(""),
     [pending, saveAfter] = use(null);
+  const [resolved, resolveSession] = use(false);
   const [monitor, enableMonitor] = use(false);
   const reportIssue = usePresence(
     monitor,
@@ -228,7 +234,7 @@ function App() {
     [films, shelf.custom?.genres],
   );
   const { heroRef, order, index, paused, toggle, goTo, setFocused } =
-    useCarousel(films, pins, page === "Início" && !modal);
+    useCarousel(films, pins, resolved && page === "Início" && !modal);
   const featured = available(order);
   const startDot = Math.floor(index / 7) * 7;
   const hero = featured[index],
@@ -306,7 +312,7 @@ function App() {
             ),
             keepalive: true,
           }
-        : {},
+        : { signal: AbortSignal.timeout(6500) },
     );
     const result = await response.json();
     if (!response.ok) throw Error(result.error || "Tente novamente.");
@@ -315,7 +321,9 @@ function App() {
     return result.user;
   }
   useEffect(() => {
-    api("me").catch(() => fail("Servidor indisponível."));
+    api("me")
+      .catch(() => fail("Servidor indisponível."))
+      .finally(() => resolveSession(true));
     let cancelled = false,
       busy = false,
       last = 0,
@@ -363,6 +371,7 @@ function App() {
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   }, [modal, page]);
+  const focusReturn = useRef(null);
   const joined = useRef(false);
   useEffect(() => {
     if (joined.current) return;
@@ -374,6 +383,11 @@ function App() {
     }
     const [id, key] = location.hash.slice(1).split("/");
     const movie = films.find((x) => x.id === id);
+    if (movie && location.hash === "#" + movie.id) {
+      joined.current = true;
+      open("info", movie);
+      return;
+    }
     if (movie && /^[a-f0-9-]{36}$/.test(key)) {
       joined.current = true;
       select(movie);
@@ -382,6 +396,7 @@ function App() {
     }
   }, [films]);
   function open(type, m = film) {
+    if (!modal) focusReturn.current = document.activeElement;
     resetPosition(false);
     select(m);
     if (type === "info") history.replaceState(null, "", "/?filme=" + m.id);
@@ -393,6 +408,11 @@ function App() {
     change(user?.preferences || defaults);
   }
   function close() {
+    const back = focusReturn.current;
+    focusReturn.current = null;
+    requestAnimationFrame(() => {
+      if (back?.isConnected) back.focus({ preventScroll: true });
+    });
     show("");
     fail("");
     saveAfter(null);
@@ -505,6 +525,16 @@ function App() {
       </div>
     );
   }
+  if (!resolved)
+    return (
+      <main className="loadingCorp" aria-busy="true">
+        <strong>
+          CINE<span>CORP</span>
+        </strong>
+        <span role="status">Carregando sua biblioteca…</span>
+        <div />
+      </main>
+    );
   const home = page === "Início";
   return (
     <>
@@ -672,7 +702,7 @@ function App() {
               </div>
             )}
           </main>
-          <Rows custom={shelf.custom}>
+          <Rows custom={shelf.custom} shelf={shelf}>
             <Row
               name="Continuar assistindo"
               Icon={History}
@@ -1270,6 +1300,11 @@ function App() {
                       : "Criar conta"}
                   </button>
                 )}
+                {modal === "profile" && user?.admin && (
+                  <button type="button" onClick={() => open("admin")}>
+                    Administração do CineCorp
+                  </button>
+                )}
                 {modal === "profile" && (
                   <button type="button" onClick={() => open("security")}>
                     Segurança e sessões
@@ -1277,7 +1312,7 @@ function App() {
                 )}
                 {modal === "login" && (
                   <button type="button" onClick={() => open("recover")}>
-                    Usar código de recuperação
+                    Recuperar acesso com código
                   </button>
                 )}
               </form>

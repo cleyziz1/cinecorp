@@ -1,10 +1,6 @@
 import React, { useState } from "react";
 import { collection } from "./library";
-const importData = import.meta.glob("../editorial/filmes.json", {
-  eager: true,
-  import: "default",
-});
-const data = Object.values(importData)[0] || {};
+import data from "../editorial/filmes.json";
 export function enrich(items) {
   return items.map((m) => ({ ...m, extra: data[m.id] || {} }));
 }
@@ -34,8 +30,20 @@ export function Editorial({ film, films, open, entry, patch }) {
   return (
     <section className="utility">
       {director && <small>Direção · {director}</small>}
-      {cast.length > 0 && <small>Elenco · {cast.join(", ")}</small>}
+      {cast.length > 0 && <small>Elenco original · {cast.join(", ")}</small>}
       {country && <small>{country}</small>}
+      {/^https:\/\/(?:en\.wikipedia\.org|www\.dc\.com|awn\.com|www\.adorocinema\.com|www\.boxofficemojo\.com)\//.test(
+        film.extra?.source,
+      ) && (
+        <a
+          href={film.extra.source}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ color: "#ffb291" }}
+        >
+          Fonte da ficha ↗
+        </a>
+      )}
       {certificate && <small>Classificação · {certificate}</small>}
       {/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(trailer) && (
         <a href={trailer} target="_blank" rel="noopener noreferrer">
@@ -57,6 +65,9 @@ export function Editorial({ film, films, open, entry, patch }) {
       </button>
       <button onClick={() => patch(film.id, { dismiss: !entry.dismiss })}>
         {entry.dismiss ? "Voltar a recomendar" : "Não recomendar"}
+      </button>
+      <button onClick={() => patch(film.id, { hideHome: !entry.hideHome })}>
+        {entry.hideHome ? "Mostrar no início" : "Ocultar do início"}
       </button>
       {entry.resume && (
         <button onClick={() => patch(film.id, { hide: !entry.hide })}>

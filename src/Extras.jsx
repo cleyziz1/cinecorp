@@ -23,6 +23,7 @@ export function Extras({
   setPicture,
   language,
   reportIssue,
+  identity,
   options,
   extras,
   patch,
@@ -40,6 +41,26 @@ export function Extras({
   ended,
 }) {
   const sound = useSound(video);
+  const [countdown, setCountdown] = useState(0);
+  useEffect(() => {
+    const end = session?.startAt;
+    if (!end) {
+      setCountdown(0);
+      return;
+    }
+    let timer;
+    function step() {
+      const seconds = Math.ceil((end - Date.now()) / 1000);
+      setCountdown(Math.max(0, seconds));
+      if (seconds > 0)
+        timer = setTimeout(step, Math.min(250, end - Date.now()));
+      else if (host)
+        video.current?.play().catch(() => tell("Clique para reproduzir."));
+    }
+    step();
+    return () => clearTimeout(timer);
+  }, [session?.startAt, host]);
+  const [nickname, nick] = useState("");
   const [timer, sleep] = useState(0),
     [notice, tell] = useState(""),
     [subs, subtitle] = useState([]),
@@ -210,6 +231,11 @@ export function Extras({
   }
   return (
     <>
+      {countdown > 0 && (
+        <div className="signal" role="status">
+          Começa em {countdown} s
+        </div>
+      )}
       {room && session?.members && options.crew !== "off" && (
         <aside
           aria-label="Participantes"
@@ -218,7 +244,11 @@ export function Extras({
         >
           {session.members.map((m, i) => (
             <span key={i}>
-              <i style={portrait(m.avatar)} />
+              <i
+                role="img"
+                aria-label={"Avatar de " + m.name}
+                style={portrait(m.avatar)}
+              />
               {m.name}
               {i === 0 ? " · Controle" : ""}
               {m.loading ? " · Carregando" : m.ready ? " ✓" : ""}{" "}
@@ -392,9 +422,40 @@ export function Extras({
             {room && session && (
               <>
                 <h3>Sessão · {session.ready} prontos</h3>
+                <form
+                  className="utility"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (nickname.trim())
+                      action("profile", {
+                        name: nickname.trim(),
+                        avatar: identity?.avatar ?? 0,
+                      });
+                  }}
+                >
+                  <input
+                    aria-label="Apelido na sala"
+                    maxLength={40}
+                    value={nickname}
+                    placeholder="Apelido nesta sala"
+                    onChange={(e) => nick(e.target.value)}
+                  />
+                  <button disabled={!nickname.trim()}>Usar apelido</button>
+                </form>
                 {host && (
                   <details>
                     <summary>Gerenciar sala</summary>
+                    <button
+                      onClick={() => {
+                        if (send({ kind: "countdown", value: !countdown })) {
+                          video.current.pause();
+                        } else tell("Aguarde um instante.");
+                      }}
+                    >
+                      {countdown
+                        ? "Cancelar contagem"
+                        : "Começar em 5 segundos"}
+                    </button>
                     <button onClick={() => action("shared", !session.shared)}>
                       {session.shared
                         ? "Só anfitrião controla"

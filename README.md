@@ -24,6 +24,22 @@ Em **Opções**, carregue SRT ou VTT local de até 2 MB e ajuste tamanho, cor e 
 
 Em **Assistir junto**, a janela de convite permite salvar um evento de calendário e copiar um convite com o apelido de um amigo. Não envia mensagens nem reserva uma sala. Dentro da sala, abra **Opções e sessão**. Cada conexão tem um voto, uma sugestão e uma nota. A fila gera convites para os próximos filmes. Quem tem controle pode pausar para intervalo e retomar manualmente. Os sinais usam o WebSocket de filmes existente, com `action` contendo `kind` e `value` e uma resposta agregada `session`. Os dados são descartados ao desconectar. Só o anfitrião controla o relógio da sessão. Não há serviço de notificações, cobrança ou nova persistência no servidor.
 
+## Segunda etapa de filmes no desktop
+
+Na barra superior, **Seu CineCorp** abre novidades, preferências de fileiras, gêneros favoritos, retrospectiva local e reprodução privada. O tempo mede reprodução neste navegador a partir desta versão. Pausas e espera de dados ficam de fora. Em modo privado, a posição, o histórico e o tempo não são atualizados. O painel de atividade continua contando a aba sem identificar a pessoa.
+
+A ficha aceita `/?filme=<id>` e `/#<id>`. O botão de compartilhamento usa a primeira forma. A seleção de filmes em destaque é editorial e aceita preferências pessoais. O Top 10 usa notas. Consulte [as fontes e limites das fichas](editorial/NOTAS.md). Use `npm run audit:catalog` para conferir campos, duplicatas e artes da cópia local sem rede. A auditoria não reproduz filmes.
+
+Em **Minha lista**, crie coleções pela ficha, ordene, compartilhe títulos com um link e compare os títulos recebidos com seus favoritos. A cópia manual transfere coleções pessoais, marcações, avaliações e opções entre computadores. A cópia na conta tem limite de tamanho e requer confirmação. Para bibliotecas maiores há exportação em arquivo. O progresso e a lista principal da conta continuam automáticos.
+
+Em **Segurança e sessões**, confirme e-mail e senha para gerar um código de recuperação de uso único. Guarde-o fora do site. Cada código novo substitui o anterior. A troca ou recuperação da senha invalida o código e as sessões. Sem código prévio não há recuperação automática. A API usa a rota de login com ações validadas e limite de tentativas. Não se deve informar senhas ou códigos no chat.
+
+Em **Opções e sessão**, configure os participantes, use um apelido temporário ou uma reação. Em tela cheia, revele a lista no canto superior esquerdo com o mouse ou o teclado. Não há chat. O controle pode ser transferido ou compartilhado. Bloquear entrada evita novas conexões, inclusive reconexões. Remover encerra a conexão sem banimento permanente. A troca coletiva usa o mesmo código de convite com o ID do novo filme. O primeiro conectado assume o controle da nova sala. Uma falha de rede pode exigir reentrada pelo convite. Atualize o Worker antes de integrar o frontend.
+
+O painel **Administração do CineCorp** requer `CINECORP_ADMIN_ID` com o identificador permanente da conta no ambiente correspondente. O Worker compara o ID da biblioteca da conta autenticada. O servidor local usa o ID do SQLite. Sem configuração o monitor fica desligado. A contagem agrega conexões WebSocket e players de filmes abertos. O último aviso voluntário de cada aba inclui somente filme e categoria e expira ao desconectar. A ausência de conexões não prova que o site está vazio. Antes de publicar, confira plano Free, confirmação do responsável, atividade e versão ativa. Mantenha o Worker anterior disponível para reversão. Não apague as classes, dados ou segredos.
+
+Testes em [qa/README.md](qa/README.md). Use sempre uma exportação descartável para o harness. `node account-smoke.mjs` testa a autenticação apenas no emulador em 127.0.0.1 na porta 5198 com conta sintética. O emulador não configura privilégios reais.
+
 ## Desenvolvimento
 
 Testado com Node 26.12.1 e Chrome. Em nova instalação, execute em ordem os comandos abaixo.

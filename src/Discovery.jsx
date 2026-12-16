@@ -208,7 +208,7 @@ export function Schedule({ film, friends, patch }) {
     const date = new Date(time),
       utc = (d) => d.toISOString().replace(/[:-]/g, "").split(".")[0] + "Z";
     if (!(date > new Date()))
-      return alert("Selecione uma data e hora futuras.");
+      return respond("Selecione uma data e hora futuras.");
     const text = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",

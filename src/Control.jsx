@@ -92,7 +92,9 @@ export async function request(data, route = "save") {
     body: JSON.stringify(data),
     signal: AbortSignal.timeout(data?.action === "metadata" ? 30000 : 12000),
   });
-  const body = await res.json();
+  const body = await res.json().catch(() => null);
+  if (!body || typeof body !== "object")
+    throw Error("Serviço indisponível. Tente novamente.");
   if (!res.ok) throw Error(body.error || "Falha na solicitação.");
   return body;
 }

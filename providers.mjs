@@ -17,6 +17,31 @@ const image = (file, size = "w500") =>
     : null;
 const yt = (id) =>
   /^[\w-]{11}$/.test(id) ? "https://www.youtube.com/watch?v=" + id : null;
+const genresPt = {
+  Action: "Ação",
+  Adventure: "Aventura",
+  Animation: "Animação",
+  Comedy: "Comédia",
+  Crime: "Crime",
+  Documentary: "Documentário",
+  Drama: "Drama",
+  Family: "Família",
+  Fantasy: "Fantasia",
+  History: "História",
+  Horror: "Terror",
+  Music: "Música",
+  Musical: "Musical",
+  Mystery: "Mistério",
+  Romance: "Romance",
+  "Sci-Fi": "Ficção científica",
+  "Science Fiction": "Ficção científica",
+  Thriller: "Suspense",
+  War: "Guerra",
+  Western: "Faroeste",
+  Biography: "Biografia",
+  Sport: "Esporte",
+  Short: "Curta-metragem",
+};
 export const daily = 250;
 export function provider(db, env, request = fetch) {
   const token = env.TMDB_TOKEN?.trim();
@@ -107,8 +132,10 @@ export function provider(db, env, request = fetch) {
           backdrop,
           title: clean(m.name),
           year: year(m.releaseInfo),
-          overview: clean(m.description),
-          genres: m.genres || [],
+          overview: "",
+          genres: (m.genres || [])
+            .filter((g) => Object.hasOwn(genresPt, g))
+            .map((g) => genresPt[g]),
           minutes: parseInt(m.runtime) || null,
           rating: clean(m.imdbRating),
           extra: {
@@ -157,17 +184,12 @@ export function provider(db, env, request = fetch) {
       .map((v) => ({
         name: [v.iso_3166_1, clean(v.name)].filter(Boolean).join(" · "),
         url: yt(v.key),
+        language: v.iso_639_1,
       }));
     const translations = m.translations?.translations || [];
     const overview =
-      m.overview ||
-      ["en", m.original_language]
-        .map(
-          (l) =>
-            translations.find((t) => t.iso_639_1 === l && t.data?.overview)
-              ?.data.overview,
-        )
-        .find(Boolean);
+      translations.find((t) => t.iso_639_1 === "pt" && t.iso_3166_1 === "BR")
+        ?.data?.overview || m.overview;
     return {
       posters,
       backdrops,
@@ -194,6 +216,7 @@ export function provider(db, env, request = fetch) {
             ?.release_dates?.find((r) => r.certification)?.certification,
           saga: m.belongs_to_collection?.name,
           trailer: trailers[0]?.url,
+          trailerLanguage: trailers[0]?.language,
           tmdb: id,
         },
       },

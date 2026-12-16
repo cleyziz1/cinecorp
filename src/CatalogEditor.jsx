@@ -58,7 +58,12 @@ export function CatalogEditor({ films, info, request, onChange }) {
         );
       } else throw Error();
     } catch (e) {
-      note(e.message || "Operação indisponível.");
+      note(
+        e instanceof TypeError ||
+          ["AbortError", "TimeoutError"].includes(e.name)
+          ? "Sem conexão. Tente novamente."
+          : e.message || "Operação indisponível.",
+      );
     } finally {
       wait(false);
     }
@@ -70,8 +75,8 @@ export function CatalogEditor({ films, info, request, onChange }) {
       <summary>Gerenciar catálogo · {info.pending.length} pendências</summary>
       <p>
         {info.source} · {info.count} de {info.daily} consultas hoje ·{" "}
-        {films.length} filmes · {films.length - info.pending.length} fichas
-        completas
+        {films.length} filmes · {films.length - info.pending.length} fichas com
+        dados essenciais completos
       </p>
       <small>
         {films.filter((f) => !f.poster).length} sem capa ·{" "}
@@ -119,7 +124,7 @@ export function CatalogEditor({ films, info, request, onChange }) {
           </select>
         </label>
         <small>
-          {film.minutes || "?"} min · {reason || "Ficha completa"}
+          {film.minutes || "?"} min · {reason || "Dados essenciais completos"}
         </small>
         <button onClick={() => run(locked ? "unlock" : "lock")}>
           {locked ? "Desbloquear ficha" : "Bloquear ficha"}
@@ -163,7 +168,9 @@ export function CatalogEditor({ films, info, request, onChange }) {
               </p>
             )}
             <form
-              key={film.id + "-" + selected.title + selected.year + !!preview}
+              key={
+                film.id + "-" + selected.title + selected.year + preview?.choice
+              }
               onSubmit={(e) => {
                 e.preventDefault();
                 run("save", {
@@ -188,13 +195,25 @@ export function CatalogEditor({ films, info, request, onChange }) {
                     <div key={k}>
                       <strong>{k === "poster" ? "Capa" : "Fundo"}</strong>
                       <div className="artChoices">
+                        {film[k] && (
+                          <label>
+                            <input
+                              type="radio"
+                              name={k}
+                              value=""
+                              defaultChecked
+                            />
+                            <img src={film[k]} alt="Arte atual" />
+                            <span>Manter atual</span>
+                          </label>
+                        )}
                         {preview[k + "s"].map((url, i) => (
                           <label key={url}>
                             <input
                               type="radio"
                               name={k}
                               value={url}
-                              defaultChecked={i === 0}
+                              defaultChecked={!film[k] && i === 0}
                             />
                             <img
                               loading="lazy"

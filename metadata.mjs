@@ -1,5 +1,10 @@
 import { provider, confidence, match, daily } from "./providers.mjs";
-import { enrich } from "./curated.mjs";
+import {
+  enrich,
+  conflicts,
+  differentYear,
+  versionConflict,
+} from "./curated.mjs";
 const day = 86400000;
 const present = (v) =>
   Array.isArray(v) ? v.length > 0 : !!v && v !== "Sinopse em processamento.";
@@ -9,35 +14,65 @@ function blend(a, b) {
   return out;
 }
 function merge(base, record) {
-  const m = record.fields || {};
+  const stale = differentYear(base, record.fields) && !record.manual;
+  const m = stale ? {} : { ...record.fields };
+  if (record.fields && !record.manual && record.readerVersion !== 3) {
+    delete m.overview;
+    if (record.source === "Cinemeta") delete m.genres;
+  }
+  if (record.manual && conflicts(base, m)) base = { ...base, extra: {} };
+
   const extra = record.manual
     ? blend(base.extra, m.extra)
     : blend(m.extra, base.extra);
-  if (base.extra.trailer && !record.manual) delete extra.unverified;
+  if (base.extra.trailer && !record.manual) {
+    delete extra.unverified;
+    delete extra.trailerLanguage;
+  }
   return {
     ...base,
     ...(record.manual ? blend(base, m) : blend(m, base)),
     ...(!record.manual && m.extra?.tmdb && m.title && !base.poster
       ? { title: m.title }
       : {}),
+    overview:
+      (record.manual ? m.overview : present(base.overview) && base.overview) ||
+      m.overview ||
+      base.overview ||
+      "Sinopse em processamento.",
     id: base.id,
     extra,
     enriched: true,
   };
 }
-const needs = (m) =>
-  !m.poster ||
-  !m.backdrop ||
-  !m.year ||
-  !m.minutes ||
-  !m.rating ||
-  !m.extra.certificate ||
-  !m.originalTitle ||
-  !present(m.overview) ||
-  !m.genres?.length ||
-  !m.extra.director ||
-  !m.extra.trailer ||
-  !m.extra.cast?.length;
+function missing(m) {
+  return [
+    !m.poster && "capa",
+    !m.year && "ano",
+    !m.minutes && "duração",
+    !present(m.overview) && "Sem sinopse em português",
+    !m.genres?.length && "gêneros",
+  ].filter(Boolean);
+}
+function youtube(value) {
+  if (typeof value !== "string" || value.length > 2048) return;
+  try {
+    const u = new URL(value);
+    if (u.protocol !== "https:" || u.username || u.password || u.port) return;
+    const id =
+      u.hostname === "youtu.be"
+        ? u.pathname.slice(1)
+        : ["www.youtube.com", "youtube.com", "m.youtube.com"].includes(
+              u.hostname,
+            ) && u.pathname === "/watch"
+          ? u.searchParams.get("v")
+          : null;
+    if (id && /^[\w-]{11}$/.test(id))
+      return "https://www.youtube.com/watch?v=" + id;
+  } catch {
+    return;
+  }
+}
 const signature = (r) =>
   JSON.stringify([
     r.file,
@@ -76,10 +111,21 @@ export class Metadata {
     for (const m of films) {
       const x = this.get(m.id);
       if (x.locked) locked.push(m.id);
-      if (x.issue || needs(m))
+      const gaps = missing(m);
+      const conflict =
+        !x.manual &&
+        (versionConflict(m) || m.reviewCut || conflicts(m, x.fields));
+      const unavailable = x.issue === "Fonte indisponível";
+      if (conflict || gaps.length || unavailable)
         pending.push({
           id: m.id,
-          reason: x.issue || "Ficha incompleta",
+          reason: [
+            conflict ? "Conferir versão" : null,
+            !conflict || unavailable ? x.issue : null,
+            ...gaps,
+          ]
+            .filter(Boolean)
+            .join(" · "),
           retry: x.next,
         });
       const k = m.extra.tmdb || [m.title.toLowerCase(), m.year].join("|");
@@ -108,20 +154,29 @@ export class Metadata {
           sig = signature(r);
         if (
           x.locked ||
-          (!needs(m) && !x.issue && !all && (!x.sig || x.sig === sig)) ||
           (!all &&
             x.sig === sig &&
-            (x.issue !== "Fonte indisponível" || x.readerVersion === 2) &&
+            x.readerVersion === 3 &&
             x.source === this.api.source &&
-            x.next > Date.now())
+            ((!missing(m).length && x.issue !== "Fonte indisponível") ||
+              x.next > Date.now()))
         )
           continue;
         if (!left--) break;
         const attempt = {
           ...x,
+          ...(x.readerVersion !== 3 && !x.manual && x.fields
+            ? {
+                fields: {
+                  ...x.fields,
+                  overview: "",
+                  ...(x.source === "Cinemeta" ? { genres: [] } : {}),
+                },
+              }
+            : {}),
           sig,
           source: this.api.source,
-          readerVersion: 2,
+          readerVersion: 3,
           next: Date.now() + 7 * day,
         };
         const save = (v) => {
@@ -172,6 +227,8 @@ export class Metadata {
     else {
       const old = this.get(id);
       const current = this.list([r])[0];
+      if (old.locked && ["search", "preview"].includes(d.mode))
+        return fail("Desbloqueie a ficha primeiro.");
       if (d.mode === "search")
         return { results: (await this.api.search(d.query)).slice(0, 12) };
       if (d.mode === "preview") {
@@ -206,22 +263,26 @@ export class Metadata {
           extra: { ...m.extra },
         };
         if (options) {
-          if (options.posters.includes(d.poster)) fields.poster = d.poster;
-          if (options.backdrops.includes(d.backdrop))
-            fields.backdrop = d.backdrop;
-          if (options.trailers.some((t) => t.url === d.trailer))
-            fields.extra.trailer = d.trailer;
+          fields.poster = options.posters.includes(d.poster)
+            ? d.poster
+            : current.poster || m.poster;
+          fields.backdrop = options.backdrops.includes(d.backdrop)
+            ? d.backdrop
+            : current.backdrop || m.backdrop;
+          const selected = options.trailers.find((t) => t.url === d.trailer);
+          if (selected) {
+            fields.extra.trailer = selected.url;
+            fields.extra.trailerLanguage = selected.language;
+          }
         }
         if (d.link) {
-          if (
-            typeof d.link !== "string" ||
-            !/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(d.link)
-          )
-            return fail("Use o link completo do YouTube.");
-          fields.extra.trailer = d.link;
+          const url = youtube(d.link);
+          if (!url) return fail("Use um link válido do YouTube.");
+          fields.extra.trailer = url;
+          delete fields.extra.trailerLanguage;
           fields.extra.unverified = true;
         }
-        this.put(id, { fields, manual: true, locked: true });
+        this.put(id, { fields, manual: true, locked: true, readerVersion: 3 });
       } else return fail("Operação inválida.");
     }
     return { films: this.list(rows), metadata: this.report(rows) };

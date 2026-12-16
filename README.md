@@ -10,9 +10,19 @@ Na aba Animes, busque pelo nome no Animes Online ou cole uma URL HTTPS de animes
 
 - Clique no avatar no topo para entrar ou criar conta. Cada personagem tem um retrato no atlas `public/elenco.png` e um modelo geométrico animado em `src/Scene.jsx`. A geração dos retratos está documentada em [prompt.md](prompt.md).
 - Abra o título em destaque ou um cartaz para ver detalhes. O botão Minha lista salva o filme. Na versão local, contas e histórico ficam no arquivo local `cine.sqlite`. Não há recuperação por e-mail.
-- No player, use espaço para pausar, setas para saltar 10 segundos, F para tela cheia e Esc para voltar. A posição é salva a cada dez segundos e na saída para usuários conectados.
+- No player, use espaço para pausar, setas para saltar 10 segundos, F para tela cheia e Esc para fechar as opções abertas ou voltar. Se a conexão da sala cair, o filme continua em modo individual. Use **Reconectar à sala** para voltar sem recarregar o vídeo. Votos, sugestões e confirmação de presença precisam ser enviados novamente. A posição é salva a cada dez segundos e na saída para usuários conectados.
 - Em Assistir junto, escolha o filme e entre antes de enviar o link. A primeira conexão assume os controles. Cada sala aceita até 12 conexões e desaparece ao esvaziar. No endereço local, use janelas do mesmo computador.
 - Para conectar outros dispositivos, o servidor aceita um proxy HTTPS no mesmo host com a variável PUBLIC_ORIGIN definida como a origem HTTPS exata. Preserve o cabeçalho Host e encaminhe WebSocket e Range. Essa configuração externa não foi publicada nem testada. Use uma instância com disco persistente. Revise os direitos sobre mídia e imagens antes de publicar.
+
+## Biblioteca e sessões de filmes
+
+Em **Filmes**, use Biblioteca para consultar o histórico, os títulos concluídos, os que você curtiu e os que ainda não viu. Combine com gênero, intervalo de anos, duração, nota, ordenação e coleções por título. A busca também considera a sinopse e o título original disponível. O Top 10 ordena por nota. As sugestões usam os gêneros dos filmes curtidos e vistos recentemente. Os tempos de 21 títulos que estavam sem duração vieram dos cabeçalhos MP4 e Matroska dos arquivos existentes, arredondados para minutos. Catálogos atualizados continuam tendo preferência.
+
+A conta mantém lista, posição e duração. O fim do filme corresponde a posição zero com duração positiva. Remover do histórico zera os dois campos sem alterar a lista. `stamp` indica a última atualização. Quando o cliente envia `accountId` diferente da sessão, o servidor recusa a gravação com HTTP 409. No Worker, o identificador da biblioteca é derivado do objeto da conta. O navegador guarda separadamente avaliações pessoais, preferências extras, cenas, marcas e apelidos de amigos. Visitantes compartilham o histórico local de convidado do mesmo perfil de navegador. Limpar o armazenamento do navegador apaga os dados locais. O resumo do ano considera a última visualização de cada título.
+
+Em **Opções**, carregue SRT ou VTT local de até 2 MB e ajuste tamanho, cor e atraso. A legenda é sobreposta à imagem dentro da página. A janela flutuante, quando disponível, mostra o vídeo nativo. No modo individual, marque o fim da abertura e o começo dos créditos no ponto atual. O próximo filme automático é opcional e tem contagem de dez segundos. O temporizador pausa a reprodução individual.
+
+Em **Assistir junto**, a janela de convite permite salvar um evento de calendário e copiar um convite com o apelido de um amigo. Não envia mensagens nem reserva uma sala. Dentro da sala, abra **Opções e sessão**. Cada conexão tem um voto, uma sugestão e uma nota. A fila gera convites para os próximos filmes. Quem tem controle pode pausar para intervalo e retomar manualmente. Os sinais usam o WebSocket de filmes existente, com `action` contendo `kind` e `value` e uma resposta agregada `session`. Os dados são descartados ao desconectar. Só o anfitrião controla o relógio da sessão. Não há serviço de notificações, cobrança ou nova persistência no servidor.
 
 ## Desenvolvimento
 
@@ -34,7 +44,7 @@ A rota de mídia transmite os bytes sob demanda. Disponibilidade, áudio e víde
 ## Validação
 
 - `npm run lint` verifica formatação com Prettier. O build valida a compilação.
-- `npm test` testa a API com SQLite em memória.
+- `npm test` testa a API com SQLite em memória e mapa de mídia sintético. Basta instalar as dependências com Node 22.15 ou superior compatível com `module.registerHooks`. A suíte dispensa `npm run catalog`.
 - `npm run smoke` abre Chrome pelo Playwright em servidor isolado com banco em memória. Usa mídia real para testar conta, lista, reprodução, retomada e sala entre duas janelas.
 - `node preview.mjs` captura a interface no servidor local em desktop e celular e confere as prévias de avatar.
 

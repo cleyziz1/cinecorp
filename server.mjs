@@ -5,6 +5,7 @@ import {
   relayAnime,
 } from "./anime-room.js";
 import { lookupAnime } from "./anime-catalog.mjs";
+import { filmSession } from "./film-session.js";
 import { liveRoom } from "./live-room.js";
 import { validAvatar as valid, updateProfile } from "./src/settings.js";
 import Fastify from "fastify";
@@ -71,7 +72,7 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
               "null",
           ),
           library: sql(
-            "SELECT movie,saved,position,duration FROM library WHERE uid=? ORDER BY stamp DESC",
+            "SELECT movie,saved,position,duration,stamp FROM library WHERE uid=? ORDER BY stamp DESC",
           ).all(u.id),
         }
       : null;
@@ -151,6 +152,8 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     if (!r.user) return bad(res, "Entre para continuar.", 401);
     const { movie, saved, position, duration, avatar } = r.body || {};
     const uid = r.user.id;
+    if (r.body?.accountId != null && r.body.accountId !== uid)
+      return bad(res, "Conta alterada. Atualize a página.", 409);
     if (avatar !== undefined) {
       const profile = updateProfile(account(r.user), r.body);
       if (!profile) return bad(res, "Confira o apelido e as preferências.");
@@ -195,15 +198,17 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
         req.headers.range,
         controller.signal,
         (m, asset, range) =>
-          fetch(
-            "https://cinecorp.cz-santosf.workers.dev/api/play/" +
-              m.id +
-              (asset ? "/" + asset : ""),
-            { headers: range ? { range } : {} },
-          ).then(
-            (r) =>
-              new Response(r.body, { status: r.status, headers: r.headers }),
-          ),
+          source
+            .fetch(
+              "https://cinecorp.cz-santosf.workers.dev/api/play/" +
+                m.id +
+                (asset ? "/" + asset : ""),
+              { headers: range ? { range } : {} },
+            )
+            .then(
+              (r) =>
+                new Response(r.body, { status: r.status, headers: r.headers }),
+            ),
       );
       response.headers.forEach((value, key) => res.header(key, value));
       return res.code(response.status).send(response.body);
@@ -262,11 +267,20 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     if (peers.size >= 12) return ws.close();
     rooms.set(id, peers);
     peers.add(ws);
+    const social = () =>
+      filmSession(
+        [...peers],
+        (p) => p.filmState,
+        (p, s) => {
+          p.filmState = s;
+        },
+      );
     const announce = () =>
       peers.forEach((p) =>
         p.send(
           JSON.stringify({
             host: p === peers.values().next().value,
+            session: social().snapshot(),
             count: peers.size,
           }),
         ),
@@ -274,9 +288,11 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     announce();
     ws.on("message", (raw) => {
       if (raw.length > 1024) return ws.close(1008);
-      if (peers.values().next().value !== ws) return;
       try {
-        const { time, paused } = JSON.parse(raw);
+        const message = JSON.parse(raw);
+        if (message.action) return social().update(ws, message.action);
+        if (peers.values().next().value !== ws) return;
+        const { time, paused } = message;
         if (
           Number.isFinite(time) &&
           time >= 0 &&

@@ -2,6 +2,113 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "./server.mjs";
 import films from "./src/films.json" with { type: "json" };
+import { filmSession } from "./film-session.js";
+import {
+  matches,
+  collection,
+  state,
+  recommend,
+  browse,
+  shelfKey,
+} from "./src/library.js";
+import { captions, indexCaptions } from "./src/captions.js";
+
+test("Biblioteca distingue convidados, progresso, lista e conclusão", () => {
+  assert.notEqual(shelfKey(null), shelfKey({ id: 1 }));
+  assert.notEqual(shelfKey({ id: 1 }), shelfKey({ id: 2 }));
+  assert.equal(shelfKey({ name: "Ana" }), null);
+  assert.equal(state({ position: 0, duration: 0, saved: 1 }).started, false);
+  assert.equal(state({ position: 54, duration: 100 }).resume, true);
+  assert.equal(state({ position: 0, duration: 100 }).done, true);
+  assert.equal(state({ position: 96, duration: 100 }).resume, false);
+});
+test("Busca, coleções, recomendações e filtros combinados", () => {
+  const a = {
+    id: "a",
+    title: "Hércules",
+    genres: ["Ação"],
+    overview: "Semideus",
+    year: "1997",
+    rating: "8",
+    minutes: 90,
+  };
+  const b = {
+    ...a,
+    id: "b",
+    title: "Velozes & Furiosos 7",
+    year: "2015",
+    minutes: 140,
+  };
+  const c = { ...b, id: "c", title: "Outro filme" };
+  assert(matches(a, "hercules acao"));
+  assert(matches(a, "herculs"));
+  assert(matches(a, "semideus"));
+  assert.equal(collection(b), "Velozes e Furiosos");
+  const status = (m) => (m === c ? { vote: -1 } : {});
+  assert.deepEqual(recommend([a, b, c], [a], status), [b]);
+  assert.deepEqual(
+    browse([a, b, c], status, { limit: 90, year: 1990, stars: 8 }, "", "Ação"),
+    [a],
+  );
+  assert.equal(browse([a, b], status, { until: 1980 }, "", "").length, 0);
+});
+test("Lê legendas SRT e VTT sem interpretar marcação", () => {
+  assert.deepEqual(
+    captions("1\r\n00:00:02,100 --> 00:00:04,000\r\n<b>Olá</b>"),
+    [{ from: 2.1, to: 4, text: "Olá" }],
+  );
+  assert.equal(
+    captions("WEBVTT\n\n00:02.000 --> 00:04.000 align:center\nTeste")[0].text,
+    "Teste",
+  );
+  assert.deepEqual(captions("00:03.000 --> 00:01.000\nInválida"), []);
+});
+test("Busca de legendas respeita intervalos, sobreposições e retrocessos", () => {
+  const at = indexCaptions(
+    captions(
+      "00:07.000 --> 00:08.000\nFinal\n\n00:03.000 --> 00:06.000\nSegunda\n\n00:01.000 --> 00:05.000\nPrimeira",
+    ),
+  );
+  assert.equal(at(0), undefined);
+  assert.equal(at(4).text, "Primeira");
+  assert.equal(at(5).text, "Segunda");
+  assert.equal(at(6), undefined);
+  assert.equal(at(7).text, "Final");
+  assert.equal(at(8), undefined);
+  assert.equal(at(1).text, "Primeira");
+  assert.equal(indexCaptions([])(0), undefined);
+});
+test("Votos e fila duram por conexão, apenas anfitrião abre intervalo", () => {
+  const peer = () => ({
+    send(msg) {
+      this.last = JSON.parse(msg);
+    },
+  });
+  const a = peer(),
+    b = peer(),
+    peers = [a, b];
+  const room = filmSession(
+    peers,
+    (p) => p.state,
+    (p, s) => (p.state = s),
+  );
+  const send = (kind, value, at, p = b) => room.update(p, { kind, value }, at);
+  assert(!send("break", 5, 1000));
+  assert(!send("vote", "fora", 1000));
+  assert(!send("score", 6, 1000));
+  assert(!send("play", 1, 1000));
+  assert(!send("ready", true, 1000, peer()));
+  assert(send("vote", films[0].id, 1000));
+  assert(!send("vote", films[1].id, 1050));
+  assert(send("vote", films[1].id, 1500));
+  assert(send("suggestion", films[2].id, 1800));
+  assert(send("break", 5, Date.now(), a));
+  assert.deepEqual(a.last.session.votes, [[films[1].id, 1]]);
+  assert.deepEqual(a.last.session.queue, [films[2].id]);
+  assert(a.last.session.until > Date.now());
+  peers.pop();
+  assert.equal(room.snapshot().votes.length, 0);
+});
 const app = await createApp(":memory:", {
   fetch: async () => {
     throw Error("offline");
@@ -82,6 +189,17 @@ test("lista, posição, avatar e isolamento", async () => {
     await post("save", { movie, duration: 50, position: 12 }, cookie)
   ).json().user;
   assert.equal(u.library[0].position, 12);
+  assert.ok(u.library[0].stamp > 0);
+  assert.equal(
+    (
+      await post(
+        "save",
+        { movie, accountId: "outra-conta", position: 14, duration: 50 },
+        cookie,
+      )
+    ).statusCode,
+    409,
+  );
   assert.equal(u.library[0].saved, 1);
   assert.equal(
     (await post("save", { avatar: 3 }, cookie)).json().user.avatar,
@@ -492,6 +610,24 @@ test("Consulta alternativa exige título sem ambiguidade e preserva dados existe
     }),
   );
   assert.equal(b.poster, undefined);
+});
+test("Servidor local usa a fonte injetada também para o plano AVI", async (t) => {
+  const requests = [];
+  const server = await createApp(":memory:", {
+    async fetch(url) {
+      requests.push(new URL(url).pathname);
+      if (requests.length === 1)
+        return Response.json({
+          movies: [{ ...newMovie, fileName: "teste.avi" }],
+        });
+      return Response.json({ status: "native", fixture: true });
+    },
+  });
+  t.after(() => server.close());
+  const [film] = (await server.inject("/api/catalog")).json();
+  const route = "/api/play/" + film.id + "/plan";
+  assert.equal((await server.inject(route)).json().fixture, true);
+  assert.deepEqual(requests, ["/api/drive/catalog", route]);
 });
 test("Nome AVI com MP4 completo na origem funciona sem esperar outra conversão", async () => {
   let complete = true;

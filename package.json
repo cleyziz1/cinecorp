@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node --test test.mjs",
+    "test": "node --import ./test-streams.mjs --test test.mjs",
     "build": "vite build --mode localapp",
     "start": "node server.mjs",
     "catalog": "node catalog.mjs",

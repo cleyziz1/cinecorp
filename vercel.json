@@ -32,5 +32,10 @@
       "source": "/api/logout",
       "destination": "https://cinecorp.cz-santosf.workers.dev/api/logout"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "codex/corp-livre": false
+    }
+  }
 }

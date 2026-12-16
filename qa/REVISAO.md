@@ -2,62 +2,105 @@
 
 ## Estado da revisão
 
-| Item                              | Valor                                                                             |
-| --------------------------------- | --------------------------------------------------------------------------------- |
-| Data                              | 2026-12-15 (UTC)                                                                  |
-| Revisor                           | Claude (branch `claude/corp-qa`)                                                  |
-| Branch alvo                       | `codex/corp-livre`                                                                |
-| SHA revisado da branch alvo       | **pendente**: a branch `codex/corp-livre` não existe no GitHub nesta data         |
-| SHA de referência (linha de base) | `842207c6ed8ebfc8b0dcb6de99fc7ce5daf5a243` (`main`, PR #23)                       |
-| Plano                             | `PLANO-CLAUDE.md` não foi encontrado na `main` nem em outra branch do repositório |
+| Item             | Valor                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Data             | 2026-12-16 (UTC)                                                                                                                           |
+| Revisor          | Claude, branch `claude/corp-qa`                                                                                                            |
+| PR               | #24 "CineCorp · biblioteca, opções do player e sessões compartilhadas"                                                                     |
+| Branch revisada  | `codex/corp-livre`                                                                                                                         |
+| **SHA revisado** | **`688ab23f2819d7329608fc8fec3cc32427327ada`** (`git rev-parse origin/codex/corp-livre`)                                                   |
+| Base             | `main` em `842207c6ed8ebfc8b0dcb6de99fc7ce5daf5a243`                                                                                       |
+| Plano            | `PLANO-CLAUDE.md` no SHA revisado                                                                                                          |
+| Veredito         | **Aprovar após corrigir o achado 1.** Nenhum problema de mistura de contas, perda de histórico ou controle indevido de sala foi encontrado |
 
-Conferido com `git ls-remote origin` e pela API do GitHub: o repositório só tem a branch `main`. A revisão da `codex/corp-livre` será feita quando ela for enviada, seguindo `qa/README.md`. Esta primeira rodada valida os testes de desktop contra a `main`, para que qualquer falha futura possa ser atribuída à mudança do Codex.
+Nada foi publicado, e a branch do Codex não foi alterada. A revisão usou uma worktree descartável desse SHA, sem `streams.json` real. O harness criou o próprio mapa sintético, sem contas reais e com toda a rede externa bloqueada.
 
-## Linha de base: `main` em `842207c`
+## Ambiente e comandos
 
-Ambiente: Linux, Node 22.23.5, Chromium 1243 do Playwright (`QA_CHROME`), FFmpeg para o vídeo de teste. Sem acesso à produção (veja Isolamento em `qa/README.md`).
+Linux, Node 22.23.5, Chromium 1243 do Playwright (`QA_CHROME=/opt/pw-browsers/chromium`) e FFmpeg para o vídeo de teste de 40 s.
 
-| Verificação                       | Resultado                                                               |
-| --------------------------------- | ----------------------------------------------------------------------- |
-| `npm run lint`                    | OK                                                                      |
-| `npm run build`                   | OK, com avisos de tamanho de bloco e de `"use client"` do lucide-react  |
-| `npm test`                        | 31/31 com `streams.json` de teste. Sem `streams.json`: 29/31 (achado 1) |
-| `node --test qa/desktop.test.mjs` | 11/11                                                                   |
+```sh
+git fetch origin codex/corp-livre
+git worktree add --detach /tmp/corp-livre-qa 688ab23
+(cd /tmp/corp-livre-qa && npm ci && npm run build && npm run lint && npm test)
+QA_ROOT=/tmp/corp-livre-qa node --test --test-reporter=spec qa/desktop.test.mjs qa/cinecorp-desktop.mjs
+```
 
-Testes de desktop na linha de base:
+| Verificação                                       | Resultado                                                             |
+| ------------------------------------------------- | --------------------------------------------------------------------- |
+| `npm run lint`                                    | OK                                                                    |
+| `npm run build`                                   | OK, com os mesmos avisos da `main` (tamanho de bloco, `"use client"`) |
+| `npm test` (sem `streams.json`)                   | 37/37                                                                 |
+| `qa/desktop.test.mjs` (regressão, 1280/1440/1920) | 11/11                                                                 |
+| `qa/cinecorp-desktop.mjs` (cenários do plano)     | 8/9, falha no achado 1                                                |
+| Chamadas a produção                               | Nenhuma no navegador nem no `fetch` do servidor                       |
 
-| Teste                                 | Resultado |
-| ------------------------------------- | --------- |
-| Início em 1280×720                    | OK        |
-| Início em 1440×900                    | OK        |
-| Início em 1920×1080                   | OK        |
-| Navegação pelas abas do topo          | OK        |
-| Destaques: pausar, avançar e retomar  | OK        |
-| Busca e filtro por gênero             | OK        |
-| Ficha do filme (Esc e Fechar)         | OK        |
-| Conta: criar, lista, recarregar, sair | OK        |
-| Player: tocar, setas, espaço, Esc     | OK        |
-| Foco visível por Tab                  | OK        |
-| Nenhuma chamada a produção            | OK        |
+## Cenários do plano (`qa/cinecorp-desktop.mjs`)
 
-O navegador tentou carregar miniaturas de `i.vimeocdn.com`, `thumb.wikimedia.org` e `i.ytimg.com` (aba Animes). O QA bloqueou essas chamadas. Não são hosts de produção do CineCorp.
+| Cenário                                                                                                                                  | Critério | Resultado           |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| Duas contas: lista, progresso e "Gostei" isolados. A conta A reaparece intacta após B                                                    | 1, 2     | OK                  |
+| Duas abas: a aba A grava depois de a aba B trocar de conta → HTTP 409, e B não recebe nada                                               | 2        | OK                  |
+| Busca com e sem acento, maiúsculas, erro de uma letra ("Hercles"), palavra da sinopse e sem resultado                                    | 3        | OK                  |
+| Coleção em ordem de ano, ordenação A–Z com gênero, nota e intervalo de anos combinados, vazio e "Limpar filtros"                         | 3        | OK                  |
+| Retomar, "Do início", marcar como assistido e remover do histórico (posição e duração zeradas)                                           | 3        | OK                  |
+| Ficha em 1280×720: Tab fica no modal, há rolagem e Esc fecha                                                                             | 4        | OK                  |
+| Player em 1280×720: Esc fecha Opções antes de sair, legenda VTT local, janela flutuante, sem sessão coletiva no modo individual          | 4, 5     | OK                  |
+| Player em 1280×720: nenhum controle encoberto com Opções aberto                                                                          | 4        | **Falha, achado 1** |
+| Sala com duas janelas: espaço do convidado não pausa o anfitrião, troca de voto, intervalo só para o anfitrião                           | 5        | OK                  |
+| Sala: mensagens forjadas de convidado (`time/paused` e `break`) são ignoradas pelo servidor                                              | 5        | OK                  |
+| Sala: queda dos sockets mostra "Reconectar à sala". O anfitrião volta como Controle e o convidado como Espectador, sem reiniciar o vídeo | 5        | OK                  |
 
-## Achados na linha de base
+## Achados
 
-1. **Baixa.** `test.mjs` depende de `streams.json`, que é gerado por `npm run catalog` e ignorado pelo Git. Em um clone novo, os testes "lista, posição, avatar e isolamento" e "mídia desconhecida e range inválido" falham, e `npm run catalog` exige rede até a origem de mídia. O harness de QA cria um `streams.json` de teste para contornar isso.
-2. **Média, para isolamento.** `server.mjs` (rota `/api/play`, filmes AVI) chama `https://cinecorp.cz-santosf.workers.dev` diretamente com o `fetch` global, mesmo no servidor local com banco em memória. Um teste local de AVI pode atingir o Worker de produção. O QA bloqueia esse `fetch`.
-3. **Informativo.** Um push de qualquer branch gera preview na Vercel, e o preview encaminha `/api/login`, `/api/register` e outras rotas ao Worker de produção (`vercel.json`). Por isso a `claude/corp-qa` desativa o próprio preview em `vercel.json`. A `codex/corp-livre` não deve ser testada pela URL de preview.
+### 1. Média: o painel Opções encobre Nitidez, Velocidade e Tela cheia em 1280×720
 
-## Checklist para a `codex/corp-livre`
+- Arquivo: `src/discover.css:118` (`.extraBody { max-height: calc(100dvh - 160px) }`)
+- Passos: abrir um filme em 1280×720 e clicar em **Opções**.
+- Esperado: os controles do player continuam acessíveis (critério 4, "sem sobreposição ou perda de controles").
+- Observado: o painel começa em cerca de 126 px e desce até cerca de 686 px. Ele fica por cima da barra inferior, e `elementFromPoint` no centro de **Nitidez**, **Velocidade** e **Tela cheia** retorna o painel. Em 1440×900 não acontece.
+- Evidência: `qa/out/player-opcoes-1280.png` e o teste "player: opções…" em `qa/cinecorp-desktop.mjs`.
+- Patch sugerido, verificado numa cópia local (o teste passa com ele):
 
-Preencher quando a branch existir. Não alterar a branch, só a worktree descartável.
+  ```diff
+  -  max-height: calc(100dvh - 160px);
+  +  max-height: calc(100dvh - 250px);
+  ```
 
-- [ ] SHA revisado anotado acima
-- [ ] Diff lido por inteiro contra a `main` (`git diff main...origin/codex/corp-livre`)
-- [ ] Mudança confere com `PLANO-CLAUDE.md`
-- [ ] `npm run lint`, `npm run build` e `npm test` sem regressão em relação à linha de base
-- [ ] `qa/desktop.test.mjs` 11/11 com `QA_ROOT` apontando para a worktree
-- [ ] Nenhuma nova chamada a produção no navegador ou no servidor local
-- [ ] Nenhum segredo, token ou URL de produção nova no diff
-- [ ] README atualizado quando o comportamento visível mudar
-- [ ] Capturas em `qa/out/` conferidas visualmente
+### 2. Média, publicação: a ordem do deploy afeta dados locais
+
+- Arquivos: `src/library.js:127` (`shelfKey`) e `worker.js:47` (`libraryId`)
+- Com o frontend novo e o Worker antigo, `user.id` chega vazio e `shelfKey` devolve `null`. Isso acontece se a Vercel publicar a `main` antes de o Worker ser publicado. Nesse intervalo, Gostei/Não gostei, cenas salvas, opções de legenda e amigos de usuários conectados ficam só na memória e se perdem ao recarregar. Não há mistura de contas.
+- Recomendação: publicar o Worker antes do merge na `main`, ou na mesma janela, e conferir `GET /api/me` com `user.id` presente.
+
+### 3. Baixa: o agendamento usa `alert()`
+
+- Arquivo: `src/Discovery.jsx:196`
+- Uma data no passado abre um diálogo nativo que bloqueia a página. O resto da interface usa mensagens `role="status"`. Sugestão: usar a mesma mensagem de status (`respond`) do bloco de amigos.
+
+### 4. Informativo
+
+- `vercel.json` passa a desativar o preview da `codex/corp-livre`. Isso é inofensivo na `main`, e a `claude/corp-qa` faz o mesmo para si.
+- O achado 2 da linha de base foi resolvido: o caminho de AVI do servidor agora usa a fonte injetada, e o harness não registrou nenhum `fetch` direto à produção.
+- O achado 1 da linha de base foi resolvido: `npm test` passa sem `streams.json`, usando `test-streams.mjs`.
+- Votos, notas e "pronto" são por conexão e somem ao reconectar, como diz o README.
+
+## O que persiste onde
+
+| Dado                                                                                | Onde fica                                                                                                 |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Minha lista, posição, duração, data (`stamp`)                                       | Conta (SQLite local ou Durable Object)                                                                    |
+| Gostei/Não gostei, cenas, abertura/créditos, legenda, amigos, áudio e altura vistos | `localStorage` por conta (`cinecorp.shelf.1.user.<id>`) ou compartilhado entre convidados do mesmo perfil |
+| Votos, sugestões, notas, prontos e intervalo da sala                                | Memória do socket, descartados ao desconectar                                                             |
+
+## Não testado
+
+- O Worker e o emulador (`npm run smoke -- --edge`, `cf deploy --dry-run`). Também `npm run smoke` com mídia real, porque a origem de mídia fica fora da rede permitida aqui.
+- Tela cheia real e a janela flutuante aberta. Em Chromium headless, só a presença do botão foi conferida.
+- Próximo filme automático e temporizador de pausa, que exigem esperar o fim do vídeo ou minutos.
+- Calendário `.ics` e cópia para a área de transferência.
+- Windows com Chrome instalado. O harness usa `channel: "chrome"` quando `QA_CHROME` não está definido.
+
+## Linha de base anterior (`main` em `842207c`)
+
+Lint OK, build OK, `npm test` 31/31 com `streams.json` de teste (29/31 sem ele) e `qa/desktop.test.mjs` 11/11.

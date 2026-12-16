@@ -20,7 +20,8 @@ export const production = [
   "cine-pomp.cz-santosf.workers.dev",
 ];
 const loopback = (host) => ["127.0.0.1", "localhost", "[::1]"].includes(host);
-export const blocked = { browser: [], server: [] };
+// browser/server: tentativas reais bloqueadas; simulated: atendidas pela fonte simulada.
+export const blocked = { browser: [], server: [], simulated: [] };
 
 // Bloqueia o fetch global do processo (o servidor usa fetch direto para AVI).
 const realFetch = globalThis.fetch;
@@ -113,8 +114,7 @@ const source = {
     }
     // Catálogo remoto, grade de cenas e o restante: indisponível no QA.
     // O servidor cai na cópia da instalação (src/films.json).
-    if (!url.pathname.startsWith("/api/drive/catalog"))
-      blocked.server.push(url.href);
+    blocked.simulated.push(url.href);
     throw Error("QA offline");
   },
 };

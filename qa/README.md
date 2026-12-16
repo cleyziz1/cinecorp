@@ -16,6 +16,8 @@ Testes de desktop e revisão independente. Tudo aqui fica em `qa/` e não altera
 - Foco visível nos 12 primeiros elementos navegáveis por Tab.
 - Guarda de produção: nenhuma requisição do navegador aos hosts de produção.
 
+`qa/cinecorp-desktop.mjs` cobre os critérios do `PLANO-CLAUDE.md` para o PR #24: duas contas e duas abas (isolamento e HTTP 409), busca com acentos e erro de digitação, filtros combinados e coleções, histórico, retomada e Do início, foco nos modais, opções do player com legenda local, e sala com duas janelas (votos, controle exclusivo do anfitrião, mensagens forjadas e reconexão). Rode os dois arquivos juntos: `node --test qa/desktop.test.mjs qa/cinecorp-desktop.mjs`.
+
 Capturas de tela vão para `qa/out/` (ignorada pelo Git).
 
 ## Isolamento (sem produção)

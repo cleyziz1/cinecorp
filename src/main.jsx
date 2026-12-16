@@ -172,9 +172,56 @@ function Row({ name, Icon, items, card, more }) {
     </section>
   ) : null;
 }
+function validFilm(m) {
+  const strings = (value) =>
+    Array.isArray(value) && value.every((s) => typeof s === "string");
+  return (
+    m &&
+    typeof m.id === "string" &&
+    !!m.id &&
+    typeof m.title === "string" &&
+    !!m.title.trim() &&
+    strings(m.genres) &&
+    (m.extra?.cast == null || strings(m.extra.cast)) &&
+    (!m.enriched ||
+      (m.extra && typeof m.extra === "object" && !Array.isArray(m.extra))) &&
+    [
+      m.originalTitle,
+      m.overview,
+      m.poster,
+      m.backdrop,
+      m.extra?.director,
+      m.extra?.saga,
+      m.extra?.country,
+      m.extra?.trailer,
+    ].every((v) => v == null || typeof v === "string") &&
+    [m.year, m.rating, m.minutes, m.extra?.certificate].every(
+      (v) => v == null || typeof v === "string" || typeof v === "number",
+    )
+  );
+}
 function App() {
-  const [films, storeFilms] = use(() => enrich(seed));
-  const setFilms = (rows) => storeFilms(enrich(rows));
+  const [catalog, storeFilms] = use(() => enrich(seed));
+  // A vitrine recebe as novidades em segundo plano. A sessão usa a edição
+  // escolhida no início até o espectador sair do player.
+  const [playingCatalog, pinCatalog] = use(null);
+  const films = playingCatalog ?? catalog;
+  const setFilms = (rows) => {
+    if (!Array.isArray(rows) || !rows.length) return;
+    const valid = rows.filter(validFilm);
+    if (!valid.length) return;
+    const incoming = enrich(valid);
+    if (valid.length === rows.length) {
+      storeFilms(incoming);
+      return;
+    }
+    // Uma resposta parcial não deve apagar os demais títulos.
+    storeFilms((previous) => {
+      const byId = new Map(previous.map((f) => [f.id, f]));
+      for (const f of incoming) byId.set(f.id, f);
+      return [...byId.values()];
+    });
+  };
   const byId = useMemo(() => {
     const map = new Map(films.map((m) => [m.id, m]));
     if (!map.has("a0e9135e88a5") && map.has("c180e27ad599"))
@@ -383,24 +430,23 @@ function App() {
     return () => window.removeEventListener("keydown", keys);
   }, [modal, page]);
   const focusReturn = useRef(null);
-  const joined = useRef(false);
+  // Só o endereço de entrada pode abrir uma ficha ou sala após a carga remota.
+  const entry = useRef(location.href);
   useEffect(() => {
-    if (joined.current) return;
+    if (!entry.current || entry.current !== location.href) return;
     const linked = byId.get(new URLSearchParams(location.search).get("filme"));
     if (linked && !location.hash) {
-      joined.current = true;
       open("info", linked);
       return;
     }
     const [id, key] = location.hash.slice(1).split("/");
     const movie = films.find((x) => x.id === id);
     if (movie && location.hash === "#" + movie.id) {
-      joined.current = true;
       open("info", movie);
       return;
     }
     if (movie && /^[a-f0-9-]{36}$/.test(key)) {
-      joined.current = true;
+      entry.current = null;
       select(movie);
       setRoom(key);
       preparePlan(movie);
@@ -408,6 +454,8 @@ function App() {
     }
   }, [films]);
   function open(type, m = film) {
+    entry.current = null;
+    pinCatalog(type === "play" ? films : null);
     if (!modal) focusReturn.current = document.activeElement;
     resetPosition(false);
     select(m);
@@ -421,6 +469,8 @@ function App() {
     change(user?.preferences || defaults);
   }
   function close() {
+    entry.current = null;
+    pinCatalog(null);
     const back = focusReturn.current;
     focusReturn.current = null;
     requestAnimationFrame(() => {
@@ -457,7 +507,7 @@ function App() {
     );
   }
   function together(m) {
-    joined.current = true;
+    entry.current = null;
     const key = crypto.randomUUID();
     setRoom(key);
     history.replaceState(null, "", "#" + m.id + "/" + key);
@@ -1372,4 +1422,35 @@ function App() {
     </>
   );
 }
-createRoot(document.querySelector("#root")).render(<App />);
+class Recovery extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main
+        role="alert"
+        style={{ maxWidth: 540, margin: "15vh auto", padding: 24 }}
+      >
+        <h1>Não foi possível exibir esta tela.</h1>
+        <p>Você pode tentar novamente ou voltar ao catálogo.</p>
+        <button
+          className="primary"
+          onClick={() => this.setState({ failed: false })}
+        >
+          Tentar novamente
+        </button>{" "}
+        <a href="/" style={{ color: "inherit" }}>
+          Voltar ao catálogo
+        </a>
+      </main>
+    );
+  }
+}
+createRoot(document.querySelector("#root")).render(
+  <Recovery>
+    <App />
+  </Recovery>,
+);

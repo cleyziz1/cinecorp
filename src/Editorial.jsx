@@ -39,6 +39,12 @@ export function Editorial({ film, films, open, entry, patch }) {
     films.filter((m) => collection(m) === collection(film)).sort(orderBySaga);
   return (
     <section className="utility">
+      {film.qualityHeight > 0 && (
+        <small>
+          Arquivo selecionado · {film.qualityHeight}p
+          {film.dimensions ? " · " + film.dimensions : " (pelo nome)"}
+        </small>
+      )}
       {director && <small>Direção · {director}</small>}
       {cast.length > 0 && <small>Elenco original · {cast.join(", ")}</small>}
       {country && <small>{country}</small>}

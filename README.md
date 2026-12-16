@@ -51,9 +51,13 @@ npm run build
 npm start
 ```
 
-O CineCorp consulta o catálogo público do Cine Pompeia ao abrir, ao voltar à aba e a cada minuto com a página visível. O servidor reutiliza o resultado por até um minuto. Adicione o arquivo na pasta do Drive já monitorada pelos robôs. Depois da identificação e do processamento na origem, os dados aparecem sem novo build. A seleção editorial, as imagens locais e os IDs existentes são preservados. Em caso de falha, o servidor usa o último catálogo em memória ou a cópia da instalação.
+O CineCorp lê diretamente a pasta Cine pompeia no Google Drive. CINECORP_READER é a conexão de leitura separada do Worker, com client_id, client_secret, refresh_token e folder em um JSON secreto. O Google concede drive.readonly para a conta. O indexador restringe a descoberta à pasta configurada e às pastas auxiliares de áudio, vídeo compatível e prévias. Só coloque na pasta monitorada vídeos que deseja disponibilizar no site. A pasta de MP4 continua reservada ao conversor.
 
-Ao iniciar um filme, o player consulta o diagnóstico da mídia, prefere a faixa em português ou acompanha o vídeo com o áudio separado completo (M4A ou HLS). Usa a versão compatível quando disponível. Preparações pendentes são consultadas novamente a cada minuto. A disponibilidade de nota, imagem, sinopse e dublagem depende da origem. Não há geração de dublagem. O comando npm run catalog continua disponível para montar a cópia local inicial e o arquivo streams.json ignorado pelo Git.
+O índice privado roda no objeto library-v1. A primeira consulta agenda verificações a cada 15 minutos. Com o site aberto, a atualização de catálogo consulta a pasta a partir de 90 segundos da última tentativa. O botão Sincronizar Drive agora exige autorização administrativa e respeita um intervalo de 12 segundos. Falhas de leitura, resposta vazia ou queda superior a 35% preservam a última lista válida. Consulte pendências no painel.
+
+Arquivos restaurados retornam com a mesma identidade. Para trocar de cópia, use Título (ano) 1080p.mkv, por exemplo. A combinação exige título normalizado e ano iguais, duração próxima quando conhecida e uma única correspondência. A resolução medida tem prioridade sobre o nome. O índice guarda a referência anterior para reconhecer restaurações e nunca apaga arquivos. O servidor local usa as rotas públicas do próprio CineCorp. O adaptador antigo é usado apenas por testes com fonte injetada.
+
+O player consulta o plano do arquivo selecionado. Aproveita MP4, áudio M4A em português e prévias já disponíveis no Drive. Novos arquivos dependem dos codecs aceitos no navegador. O comando npm run catalog mostra o inventário publicado sem gravar arquivos.
 
 A rota de mídia transmite os bytes sob demanda. Disponibilidade, áudio e vídeo dependem do Worker e dos formatos aceitos pelo navegador. Sem transcodificação local. Carros e Pinóquio usam o próprio cartaz nos detalhes por falta de imagem horizontal.
 
@@ -66,7 +70,7 @@ A rota de mídia transmite os bytes sob demanda. Disponibilidade, áudio e víde
 
 ## Hospedagem do CineCorp
 
-O build de produção usa Vite com o plugin da Cloudflare, Workers Static Assets, um Durable Object SQLite por conta e outro por sala com WebSocket. O Worker usa o catálogo público do Cine Pompeia para a mídia, sem modificar o projeto de origem. A conta local do Fastify não é transferida.
+O build de produção usa Vite com o plugin da Cloudflare, Workers Static Assets, um Durable Object SQLite por conta e outro por sala com WebSocket. A mídia é lida pelo Worker do CineCorp diretamente do Drive. A conta local do Fastify não é transferida.
 
 Após instalar as dependências e gerar o catálogo, use `npm run edge` e `npx cf deploy --prebuilt --dry-run`. Para testar o Worker localmente, execute `npx vite --host 127.0.0.1 --port 5197 --strictPort` e em outro terminal `npm run smoke -- --edge`. O teste cria uma conta somente no emulador local.
 

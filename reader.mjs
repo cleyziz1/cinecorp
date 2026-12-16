@@ -1,0 +1,280 @@
+import { reconcile } from "./inventory.mjs";
+import { converted } from "./drive.mjs";
+import { complete } from "./identification.mjs";
+const api = "https://www.googleapis.com/drive/v3/files";
+const safe = /^[\w-]{10,128}$/;
+let cached;
+async function get(env, url, options = {}) {
+  const { client_id, client_secret, refresh_token } = JSON.parse(
+    env.CINECORP_READER,
+  );
+  if (!cached || cached.client_id !== client_id || Date.now() >= cached.until) {
+    const r = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      body: new URLSearchParams({
+        client_id,
+        client_secret,
+        refresh_token,
+        grant_type: "refresh_token",
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) throw Error("oauth");
+    const a = await r.json();
+    cached = {
+      client_id,
+      token: a.access_token,
+      until: Date.now() + Math.min(3000, a.expires_in - 90) * 1000,
+    };
+  }
+  const r = await fetch(url, {
+    ...options,
+    headers: { ...options.headers, Authorization: "Bearer " + cached.token },
+    redirect: "manual",
+  });
+  if (r.status === 401) cached = null;
+  if (!r.ok && r.status !== 416) {
+    await r.body?.cancel();
+    throw Error("drive" + r.status);
+  }
+  return r;
+}
+export async function children(env, folder, read = get) {
+  if (!safe.test(folder)) throw Error("folder");
+  const all = [],
+    seen = new Set();
+  let pageToken = "";
+  do {
+    if (seen.has(pageToken) || seen.size >= 10) throw Error("page");
+    seen.add(pageToken);
+    const params = new URLSearchParams({
+      q: "'" + folder + "' in parents and trashed=false",
+      fields:
+        "nextPageToken,incompleteSearch,files(id,name,mimeType,size,createdTime,modifiedTime,md5Checksum,videoMediaMetadata,capabilities(canDownload))",
+      pageSize: "1000",
+      ...(pageToken ? { pageToken } : {}),
+    });
+    const data = await (
+      await read(env, api + "?" + params, {
+        signal: AbortSignal.timeout(10000),
+      })
+    ).json();
+    if (data.incompleteSearch || !Array.isArray(data.files))
+      throw Error("page");
+    all.push(...data.files);
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+  return all;
+}
+export async function scan(env, previous = {}) {
+  const root = JSON.parse(env.CINECORP_READER).folder;
+  const files = await children(env, root);
+  const originals = files.filter(
+    (f) =>
+      f.mimeType.startsWith("video/") ||
+      f.mimeType === "application/octet-stream" ||
+      f.mimeType === "application/x-matroska",
+  );
+  const assets = new Map(),
+    byFile = new Map(originals.map((f) => [f.id, f]));
+  const fields = [
+    ["_Áudio Cine Pompeia", "audio", ".pt-BR.m4a"],
+    ["_Vídeo compatível Cine Pompeia", "compat", ".compat.mp4"],
+    ["_Previews Cine Pompeia", "story", ".storyboard.jpg"],
+  ];
+  await Promise.all(
+    fields.map(async ([name, field, end]) => {
+      const folder = files.find(
+        (f) =>
+          f.name === name &&
+          f.mimeType === "application/vnd.google-apps.folder",
+      );
+      if (!folder) return;
+      for (const f of await children(env, folder.id)) {
+        if (
+          !safe.test(f.id) ||
+          !f.name.endsWith(end) ||
+          !Number(f.size) ||
+          f.capabilities?.canDownload === false
+        )
+          continue;
+        const id = f.name.slice(0, -end.length),
+          source = byFile.get(id);
+        if (
+          !source ||
+          Date.parse(f.modifiedTime) < Date.parse(source.modifiedTime) ||
+          !/^(video\/mp4|audio\/[\w.+-]+|image\/jpeg|application\/octet-stream)$/.test(
+            f.mimeType,
+          )
+        )
+          continue;
+        const record = assets.get(id) || {};
+        record[field] = f.id;
+        assets.set(id, record);
+      }
+    }),
+  );
+  const next = await reconcile(
+    originals.map((f) =>
+      f.capabilities?.canDownload === false ? { ...f, size: 0 } : f,
+    ),
+    previous,
+    assets,
+  );
+  if (
+    !next.rows.length ||
+    next.rows.length < (previous.rows?.length || 0) * 0.65
+  )
+    throw Error("partial");
+  const before = new Map(previous.rows?.map((r) => [r.movie.id, r]));
+  for (const r of next.rows) {
+    if (!before.has(r.movie.id) && previous.checked)
+      next.changes.push(r.movie.title + " · entrou ou voltou");
+    if (!r.movie.poster) next.issues.push(r.movie.title + " · capa pendente");
+    if (r.movie.avi && !r.compat)
+      next.issues.push(r.movie.title + " · conferir conversão MP4");
+  }
+  const films = await complete(
+    next.rows.map((r) => r.movie),
+    (u, o) => fetch(u, { ...o, signal: AbortSignal.timeout(3200) }),
+  );
+  next.rows.forEach((r, i) => {
+    r.movie = films[i];
+  });
+  return next;
+}
+const warnings = {
+  oauth: "Reconecte a leitura do Drive.",
+  drive403: "Acesso à pasta negado ou limite do Drive atingido.",
+  drive429: "Limite do Drive. Nova tentativa automática.",
+  partial: "Leitura vazia ou queda acima de 35%. Último catálogo preservado.",
+  page: "Listagem incompleta. Último catálogo preservado.",
+};
+export class Directory {
+  constructor(storage, env, read = scan) {
+    this.storage = storage;
+    this.env = env;
+    this.read = read;
+  }
+  load() {
+    if (this.current) return this.current;
+    const db = this.storage.kv,
+      n = db.get("pages");
+    this.current = n
+      ? JSON.parse(
+          Array.from({ length: n }, (_, i) => db.get("part" + i)).join(""),
+        )
+      : { rows: [] };
+    return this.current;
+  }
+  async refresh(force = false) {
+    if (this.busy) return this.busy;
+    const db = this.storage.kv;
+    const now = Date.now();
+    const prior = this.load();
+    if (now - (db.get("attempt") || 0) < (force ? 12000 : 90000)) return prior;
+    db.put("attempt", now);
+    this.busy = (async () => {
+      try {
+        const data = await this.read(this.env, prior);
+        if (!data.changes.length && prior.changes) data.changes = prior.changes;
+        const s = JSON.stringify(data),
+          size = 24000,
+          n = Math.ceil(s.length / size);
+        this.storage.transactionSync(() => {
+          for (let i = 0; i < n; i++)
+            db.put("part" + i, s.slice(i * size, (i + 1) * size));
+          db.put("pages", n);
+          db.put("error", "");
+        });
+        this.current = data;
+      } catch (e) {
+        db.put(
+          "error",
+          warnings[e.message] ||
+            "Falha ao consultar o Drive. Nova tentativa automática.",
+        );
+      } finally {
+        this.busy = null;
+      }
+      return this.current;
+    })();
+    return this.busy;
+  }
+  async respond(action) {
+    const s =
+      action === "sync" || action === "list" || !this.load().checked
+        ? await this.refresh(action === "sync")
+        : this.load();
+    const { checked, scanned, issues, changes, rows } = s;
+    const report = {
+      checked,
+      scanned,
+      total: rows.length,
+      issues,
+      changes,
+      error: this.storage.kv.get("error"),
+      attempt: this.storage.kv.get("attempt"),
+    };
+    if (action === "status" || action === "sync")
+      return Response.json({
+        report,
+        ...(action === "sync" ? { films: rows.map((r) => r.movie) } : {}),
+      });
+    if (action === "list") return Response.json(rows.map((r) => r.movie));
+    return Response.json(rows.find((r) => r.movie.id === action) || null);
+  }
+}
+export async function index(ctx, action) {
+  const r = await ctx.exports.Room.getByName("library-v1").fetch(
+    "https://library.internal/" + action,
+  );
+  if (!r.ok) throw Error("index");
+  return r.json();
+}
+export async function stream(env, row, asset, range, signal, read = get) {
+  const json = (data) =>
+    Response.json(data, { headers: { "cache-control": "no-store" } });
+  const missing = () => new Response(null, { status: 404 });
+  if (!row) return missing();
+  if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range))
+    return new Response(null, { status: 416 });
+  const { movie, compat, audio, story, file } = row;
+  if (movie.avi && !compat && ["plan", "compat.mp4", undefined].includes(asset))
+    return converted(env, movie, asset, range);
+  if (asset === "plan")
+    return json({
+      compat: !!compat,
+      status: audio ? "prepared" : "unknown",
+      audio: audio ? "audio-pt.m4a" : null,
+    });
+  const target = new Map([
+    ...(movie.avi ? [["original", [file, row.format]]] : []),
+    [undefined, [file, row.format]],
+    ["compat.mp4", [compat, "video/mp4"]],
+    ["audio-pt.m4a", [audio, "audio/mp4"]],
+    ["storyboard.jpg", [story, "image/jpeg"]],
+  ]).get(asset);
+  if (!target || !target[0] || !safe.test(target[0])) return missing();
+  const r = await read(env, api + "/" + target[0] + "?alt=media", {
+    signal,
+    headers: range ? { range } : {},
+  });
+  if (r.status === 416 || (range && r.status !== 206)) {
+    await r.body?.cancel();
+    return new Response(null, { status: 416 });
+  }
+  const headers = new Headers({
+    "content-type": target[1],
+    "x-content-type-options": "nosniff",
+    "cache-control": "private, no-store",
+    "accept-ranges": "bytes",
+  });
+  if (asset === "storyboard.jpg") {
+    headers.set("X-Storyboard", "12,12,144");
+    headers.set("Access-Control-Expose-Headers", "X-Storyboard");
+  }
+  for (const h of ["content-range", "content-length"])
+    if (r.headers.has(h)) headers.set(h, r.headers.get(h));
+  return new Response(r.body, { headers, status: r.status });
+}

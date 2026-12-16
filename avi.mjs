@@ -1,11 +1,10 @@
-import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { open, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 const site = "https://cinecorp.cz-santosf.workers.dev";
-const driveSource = "https://cine-pomp.cz-santosf.workers.dev";
+
 const part = 8 * 1024 ** 2;
 const probe = (file) =>
   JSON.parse(
@@ -91,14 +90,14 @@ export function convert(input, output) {
   return !!pt;
 }
 async function download(path, input) {
-  if (!/^\/api\/(?:gdrive\/stream\/[\w-]+|videos\/[\w-]+\/stream)$/.test(path))
+  if (!/^\/api\/play\/[a-f0-9]{12}\/original$/.test(path))
     throw Error("Origem inválida");
   const out = await open(input, "wx");
   try {
     let pos = 0,
       total;
     do {
-      const r = await fetch(driveSource + path, {
+      const r = await fetch(site + path, {
         headers: { range: "bytes=" + pos + "-" + (pos + part - 1) },
         redirect: "error",
         signal: AbortSignal.timeout(120000),
@@ -178,26 +177,15 @@ async function send(movie, file, pt) {
 async function run() {
   const movies = (await json(site + "/api/catalog")).filter((m) => m.avi);
   if (!movies.length) return console.log("Sem AVI na fila.");
-  const { movies: source } = await json(
-    driveSource + "/api/drive/catalog?layout=ids",
-  );
   for (const m of movies) {
     const plan = await json(site + "/api/play/" + m.id + "/plan");
     if (!plan.converting || plan.drivePending) continue;
-    const raw = source.find(
-      (x) =>
-        createHash("sha256")
-          .update("/api/videos/" + x.driveFileId + "/stream")
-          .digest("hex")
-          .slice(0, 12) === m.id && /\.avi$/i.test(x.fileName),
-    );
-    if (!raw) throw Error("Arquivo AVI ausente na origem");
     const dir = await mkdtemp(join(tmpdir(), "cinecorp-"));
     let stage = "download";
     try {
       const input = join(dir, "in.avi"),
         output = join(dir, "out.mp4");
-      await download(raw.streamUrl, input);
+      await download("/api/play/" + m.id + "/original", input);
       stage = "transcodificação";
       const pt = convert(input, output);
       stage = "envio";

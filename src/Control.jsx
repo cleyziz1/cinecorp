@@ -215,11 +215,19 @@ export function Dashboard({ films, update }) {
     seen.current = next;
     if (updates.length) log((old) => [...updates, ...old].slice(0, 40));
   }, [films]);
-  async function check() {
+  async function check(sync = false) {
     if (busy.current) return;
     busy.current = true;
-    note("Consultando…");
+    note(sync ? "Lendo a pasta de filmes…" : "Consultando…");
     try {
+      if (sync) {
+        const { report, films: rows } = await request({ action: "syncDrive" });
+        if (!report) throw Error();
+        if (rows?.length) update(rows);
+        set((prev) => ({ ...prev, drive: report }));
+        note(report.error || "Catálogo conferido no Drive.");
+        return;
+      }
       const data = await request({ action: "admin" });
       if (!data.checked) throw Error();
       if (data.watching) notify(false);
@@ -228,6 +236,12 @@ export function Dashboard({ films, update }) {
       set(data);
       note("Consulta às " + new Date(data.checked).toLocaleTimeString("pt-BR"));
     } catch {
+      if (sync) {
+        note(
+          "A sincronização não foi confirmada. Confira o horário da última leitura.",
+        );
+        return;
+      }
       set(null);
       notify(false);
       previous.current = null;
@@ -296,7 +310,7 @@ export function Dashboard({ films, update }) {
         Contagem aproximada. Abas desconectadas, versões antigas e vídeos
         incorporados podem ficar de fora.
       </p>
-      <button onClick={check}>Consultar atividade</button>
+      <button onClick={() => check()}>Consultar atividade</button>
       <AdminReport films={films} stats={stats} />
       {changes.length > 0 && (
         <details>
@@ -319,6 +333,33 @@ export function Dashboard({ films, update }) {
         <small>Sem avisos nesta consulta.</small>
       )}
       <h3>Catálogo · {films.length} filmes</h3>
+      {stats?.drive ? (
+        <>
+          <small>
+            Google Drive · {stats.drive.scanned || 0} arquivos de vídeo ·{" "}
+            {stats.drive.total} títulos
+          </small>
+          <small>
+            Última leitura completa ·{" "}
+            {stats.drive.checked
+              ? new Date(stats.drive.checked).toLocaleString("pt-BR")
+              : "Ainda não concluída"}
+          </small>
+          {stats.drive.error && <small role="alert">{stats.drive.error}</small>}
+          <button onClick={() => check(true)}>Sincronizar Drive agora</button>
+          {stats.drive.changes?.map((s, i) => (
+            <small key={i}>{s}</small>
+          ))}
+          <details>
+            <summary>
+              Pendências e versões ({stats.drive.issues?.length || 0})
+            </summary>
+            {stats.drive.issues?.map((s, i) => (
+              <p key={i}>{s}</p>
+            ))}
+          </details>
+        </>
+      ) : null}
       <button
         onClick={async () => {
           try {

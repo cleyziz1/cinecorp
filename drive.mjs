@@ -95,9 +95,7 @@ export async function upload(request, env, catalog, id) {
     !["schedule", "workflow_dispatch"].includes(p.event_name)
   )
     return new Response(null, { status: 403 });
-  const film = (await catalog.list(env.MEDIA || globalThis)).find(
-    (m) => m.id === id && m.avi,
-  );
+  const film = (await catalog.list()).find((m) => m.id === id && m.avi);
   const { bytes, pt, addedAt } = await request.json();
   if (
     !film ||

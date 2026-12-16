@@ -1,0 +1,208 @@
+import seed from "./src/films.json" with { type: "json" };
+import baseline from "./baseline.json" with { type: "json" };
+import { cleanTitle } from "./identification.mjs";
+const originals = [...seed, ...baseline.extra];
+const norm = (s) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/&/g, " e ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+const valid = /^[\w-]{10,128}$/;
+const formats = /\.(mp4|m4v|mkv|avi|webm|mov)$/i;
+export async function fingerprint(file) {
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode("/api/videos/" + file + "/stream"),
+  );
+  return Array.from(new Uint8Array(bytes, 0, 6), (v) =>
+    v.toString(16).padStart(2, "0"),
+  ).join("");
+}
+function describe(f) {
+  const name = cleanTitle(f.name)
+    .replace(/\./g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const yr = name.match(/(?:^|[^\d])((?:19|20)\d\d)(?!\d)/);
+  const cut = name.search(
+    /(?:\b(?:19|20)\d{2}\b|\b(?:blu[ -]?ray|web[ -]?dl|brrip|remux|dublado|dual|legendado|x26[45]|[248]k|(?:480|720|1080|1440|2160)p)\b)/i,
+  );
+  const title = (
+    (cut > 0 ? name.slice(0, cut) : name).replace(/[\s.([_-]+$/g, "").trim() ||
+    "Filme em processamento"
+  ).slice(0, 120);
+  const height = Number(f.videoMediaMetadata?.height) || 0,
+    width = Number(f.videoMediaMetadata?.width) || 0;
+  const label =
+    Number(f.name.match(/(?:^|\D)(480|720|1080|1440|2160|4320)p/i)?.[1]) ||
+    (/\b4k\b/i.test(f.name) ? 2160 : 0);
+  const level =
+    width >= 3800 ? 2160 : width >= 1900 ? 1080 : width >= 1260 ? 720 : 0;
+  return {
+    title,
+    year: yr?.[1] || "",
+    quality: height || width ? Math.max(height, level) : label,
+    measured: !!(height || width),
+    width,
+    height,
+    minutes: Math.round(+f.videoMediaMetadata?.durationMillis / 60000) || null,
+  };
+}
+const related = (a, b) =>
+  a.year &&
+  a.year === b.year &&
+  norm(a.title) === norm(b.title) &&
+  (!a.minutes ||
+    !b.minutes ||
+    Math.abs(a.minutes - b.minutes) <= Math.max(6, b.minutes * 0.07));
+const compare = (a, b) =>
+  Number(b.measured) - Number(a.measured) ||
+  b.quality - a.quality ||
+  Number(!!b.compat) - Number(!!a.compat) ||
+  Number(a.avi) - Number(b.avi) ||
+  Number(b.mp4) - Number(a.mp4) ||
+  b.created - a.created ||
+  a.file.localeCompare(b.file);
+export async function reconcile(
+  files,
+  previous = {},
+  assets = new Map(),
+  now = Date.now(),
+) {
+  const groups = new Map(),
+    issues = [],
+    changes = [];
+  const identities = { ...previous.identities };
+  const prior = new Map((previous.rows || []).map((x) => [x.movie.id, x]));
+  const archive = { ...previous.archive };
+  for (const [id, row] of prior)
+    if (!originals.some((m) => m.id === id)) archive[id] = row.movie;
+  const base = new Map(
+    [...Object.values(archive), ...originals].map((m) => [m.id, m]),
+  );
+  for (const [id, row] of prior) if (!base.has(id)) base.set(id, row.movie);
+  const candidates = [];
+  for (const f of files) {
+    if (!valid.test(f.id) || !formats.test(f.name) || f.trashed) continue;
+    const info = describe(f);
+    if (!(Number(f.size) > 0)) {
+      issues.push(info.title + " · envio incompleto");
+      continue;
+    }
+    const fp = await fingerprint(f.id);
+    const fixed =
+      identities[fp] || baseline.ids[fp] || (base.has(fp) ? fp : null);
+    candidates.push({
+      ...info,
+      fp,
+      fixed,
+      file: f.id,
+      avi: /\.avi$/i.test(f.name),
+      mp4: /\.m(p4|4v)$/i.test(f.name),
+      created: Date.parse(f.createdTime) || 0,
+      revision: f.md5Checksum || f.modifiedTime || f.size,
+      bytes: Number(f.size),
+      ...assets.get(f.id),
+    });
+  }
+  candidates.sort(
+    (a, b) =>
+      Number(!!b.fixed) - Number(!!a.fixed) ||
+      a.created - b.created ||
+      a.fp.localeCompare(b.fp),
+  );
+  for (const item of candidates) {
+    let id = item.fixed;
+    if (!id || !base.has(id)) {
+      const matches = [...base.values()].filter((m) => related(item, m));
+      if (matches.length === 1) id = matches[0].id;
+      else {
+        id ||= item.fp;
+        if (
+          matches.length > 1 ||
+          !item.year ||
+          [...base.values()].some((m) => norm(m.title) === norm(item.title))
+        )
+          issues.push(item.title + " · conferir identificação");
+        base.set(id, {
+          id,
+          title: item.title,
+          year: item.year,
+          genres: [],
+          overview: "Sinopse em processamento.",
+          poster: null,
+          backdrop: null,
+          minutes: item.minutes,
+          rating: null,
+        });
+      }
+    }
+    identities[item.fp] = id;
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(item);
+  }
+  const rows = [];
+  for (const [id, options] of groups) {
+    const top = options.sort(compare)[0],
+      old = prior.get(id);
+    const { avi: omit, ...meta } = base.get(id);
+    const changed =
+      old && (old.file !== top.file || old.revision !== top.revision);
+    const addedAt = changed
+      ? now
+      : old?.movie.addedAt || baseline.dates[id] || top.created || now;
+    const movie = {
+      ...meta,
+      addedAt,
+      qualityHeight: top.quality,
+      dimensions:
+        top.width && top.height ? top.width + " × " + top.height : null,
+      minutes: meta.minutes || top.minutes,
+      ...(top.avi ? { avi: true } : {}),
+    };
+    delete archive[id];
+    if (!movie.year || movie.title === "Filme em processamento")
+      issues.push(movie.title + " · conferir identificação");
+    if (changed) changes.push(movie.title + " · versão atualizada");
+    if (options.length > 1)
+      issues.push(
+        movie.title +
+          " · " +
+          options.length +
+          " versões, selecionada " +
+          (top.quality ? top.quality + "p" : "por compatibilidade"),
+      );
+    rows.push({
+      movie,
+      file: top.file,
+      revision: top.revision,
+      bytes: top.bytes,
+      compat: top.compat,
+      audio: top.audio,
+      story: top.story,
+      format: top.mp4
+        ? "video/mp4"
+        : top.avi
+          ? "video/x-msvideo"
+          : /\.webm$/i.test(files.find((f) => f.id === top.file).name)
+            ? "video/webm"
+            : "video/x-matroska",
+    });
+  }
+  rows.sort(
+    (a, b) =>
+      b.movie.addedAt - a.movie.addedAt || a.movie.id.localeCompare(b.movie.id),
+  );
+  return {
+    rows,
+    identities,
+    archive,
+    issues: [...new Set(issues)],
+    changes,
+    scanned: candidates.length,
+    checked: now,
+  };
+}

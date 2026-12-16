@@ -13,6 +13,7 @@
       "Sally Field"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=PfUDLzyC1cM",
     "source": "https://en.wikipedia.org/wiki/The_Amazing_Spider-Man_2",
     "saga": "O Espetacular Homem-Aranha",
     "order": 2
@@ -33,6 +34,7 @@
       "John Malkovich"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=JeGdtrLQoiY",
     "source": "https://en.wikipedia.org/wiki/Bird_Box_(film)"
   },
   "10ebd0afa24b": {
@@ -49,6 +51,7 @@
       "Kenneth Branagh"
     ],
     "country": "Estados Unidos, Reino Unido",
+    "trailer": "https://www.youtube.com/watch?v=F3OxA9Cz17A",
     "source": "https://en.wikipedia.org/wiki/Oppenheimer_(film)"
   },
   "14980b749f57": {
@@ -79,6 +82,7 @@
       "Shakira"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=ljBuf7PI0zM",
     "source": "https://en.wikipedia.org/wiki/Zootopia",
     "saga": "Zootopia",
     "order": 1
@@ -94,6 +98,7 @@
       "Laz Alonso"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=7GNg6rAg4hg",
     "source": "https://en.wikipedia.org/wiki/Fast_%26_Furious_(2009_film)",
     "saga": "Velozes e Furiosos",
     "order": 4
@@ -111,6 +116,7 @@
       "Sally Field"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=6nzNdpJ3qMo",
     "source": "https://en.wikipedia.org/wiki/The_Amazing_Spider-Man_(2012_film)",
     "saga": "O Espetacular Homem-Aranha",
     "order": 1
@@ -134,6 +140,7 @@
       "Julie Walters"
     ],
     "country": "Reino Unido, Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=cK2WNlj6kR0",
     "source": "https://en.wikipedia.org/wiki/Harry_Potter_and_the_Prisoner_of_Azkaban_(film)",
     "saga": "Harry Potter",
     "order": 3
@@ -148,6 +155,7 @@
       "Javier Bardem"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=ZiDphkXCZsQ",
     "source": "https://en.wikipedia.org/wiki/F1_(film)"
   },
   "408d71611b54": {
@@ -159,6 +167,7 @@
       "Tom Francis"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=rFMyHeRy3i4",
     "source": "https://en.wikipedia.org/wiki/The_Mosquito_Bowl"
   },
   "52a1ba5cea09": {
@@ -182,9 +191,26 @@
       "Michael Mando",
       "Pablo Schreiber"
     ],
+    "trailer": "https://www.youtube.com/watch?v=90HAqMk7qv0",
     "source": "https://www.dc.com/movies/batman-knightfall-part-1-knightfall-2026",
     "saga": "Batman: A Queda do Morcego",
     "order": 1
+  },
+  "589d83a21656": {
+    "director": "Zeke Norton",
+    "cast": [
+      "Kelly Sheridan",
+      "Ashleigh Ball",
+      "Lauren Lavoie",
+      "Allison Warnyca",
+      "Ellie King",
+      "Christopher Gaze",
+      "Adrian Petriw",
+      "Peter Kelamis"
+    ],
+    "country": "Estados Unidos, Canadá",
+    "trailer": "https://www.youtube.com/watch?v=MMSxXvrxvV0",
+    "source": "https://en.wikipedia.org/wiki/Barbie:_The_Princess_%26_the_Popstar"
   },
   "5c6c7beba2bc": {
     "director": "Henry Selick",
@@ -196,6 +222,7 @@
       "Ian McShane"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=P8lfdvXkhu0",
     "source": "https://en.wikipedia.org/wiki/Coraline_(film)"
   },
   "5faae7f0cffd": {
@@ -213,6 +240,7 @@
       "Stanley Tucci"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=JerVrbLldXw",
     "source": "https://en.wikipedia.org/wiki/Captain_America:_The_First_Avenger",
     "saga": "Capitão América",
     "order": 1
@@ -230,6 +258,7 @@
       "Mark Ruffalo"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=ZHMY6nvZAqs",
     "source": "https://en.wikipedia.org/wiki/Spider-Man:_Brand_New_Day",
     "saga": "Homem-Aranha do MCU",
     "order": 4
@@ -245,6 +274,7 @@
       "Nolan North"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=TGjF_Gal67w",
     "source": "https://en.wikipedia.org/wiki/Batman:_Death_in_the_Family"
   },
   "71a93dbf7703": {
@@ -257,6 +287,7 @@
       "Geoffrey Rush"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=lJhvtAt_1Nk",
     "source": "https://en.wikipedia.org/wiki/Finding_Nemo"
   },
   "7b2858f237e0": {
@@ -271,6 +302,7 @@
       "Michael Keaton"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=XszNWHhpaTc",
     "source": "https://en.wikipedia.org/wiki/Cars_(film)",
     "saga": "Carros",
     "order": 1
@@ -286,6 +318,7 @@
       "Eddie Izzard"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=idQjr_xONE4",
     "source": "https://en.wikipedia.org/wiki/Cars_2",
     "saga": "Carros",
     "order": 2
@@ -303,6 +336,7 @@
       "Charlize Theron"
     ],
     "country": "Estados Unidos, Reino Unido",
+    "trailer": "https://www.youtube.com/watch?v=Y-Dcn-qnnjs",
     "source": "https://en.wikipedia.org/wiki/The_Odyssey_(2026_film)"
   },
   "85ae76f36415": {
@@ -314,6 +348,7 @@
       "Lionel Boyce"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=uI1KofmBtYI",
     "source": "https://en.wikipedia.org/wiki/Project_Hail_Mary_(film)"
   },
   "87d6cf9beedc": {
@@ -341,6 +376,7 @@
       "Donna Murphy"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=3jBFwltrxJw",
     "source": "https://en.wikipedia.org/wiki/Spider-Man_2",
     "saga": "Homem-Aranha de Sam Raimi",
     "order": 2
@@ -352,6 +388,7 @@
       "Bow Wow"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=p8HQ2JLlc4E",
     "source": "https://en.wikipedia.org/wiki/The_Fast_and_the_Furious:_Tokyo_Drift",
     "saga": "Velozes e Furiosos",
     "order": 3
@@ -372,6 +409,7 @@
       "Jake Gyllenhaal"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=bTZucJi2Z3A",
     "source": "https://en.wikipedia.org/wiki/Spider-Man:_Far_From_Home",
     "saga": "Homem-Aranha do MCU",
     "order": 2
@@ -388,6 +426,7 @@
       "Michael Fassbender"
     ],
     "country": "Coreia do Sul",
+    "trailer": "https://www.youtube.com/watch?v=XviRPeub6A8",
     "source": "https://en.wikipedia.org/wiki/Hope_(2026_film)"
   },
   "913c26e8640c": {
@@ -414,6 +453,7 @@
       "Taraji P. Henson"
     ],
     "country": "China, Hong Kong, Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=CTzw0QV8R3g",
     "source": "https://en.wikipedia.org/wiki/The_Karate_Kid_(2010_film)"
   },
   "99adefdce9fe": {
@@ -439,6 +479,7 @@
       "Daniel Brühl"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=3p1d_6_ocEE",
     "source": "https://en.wikipedia.org/wiki/Captain_America:_Civil_War",
     "saga": "Capitão América",
     "order": 3
@@ -459,6 +500,7 @@
       "Alan Arkin"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=oLCeh_pqjes",
     "source": "https://en.wikipedia.org/wiki/Minions:_The_Rise_of_Gru",
     "saga": "Minions",
     "order": 2
@@ -476,6 +518,18 @@
     "country": "Estados Unidos",
     "source": "https://en.wikipedia.org/wiki/Stitch!_The_Movie"
   },
+  "9f3458f2c302": {
+    "director": "Owen Hurley",
+    "cast": [
+      "Kelly Sheridan",
+      "Katie Crown",
+      "Ali Liebert",
+      "Brett Dier",
+      "Tabitha St. Germain"
+    ],
+    "trailer": "https://www.youtube.com/watch?v=O10GBqtXp4Y",
+    "source": "https://www.justwatch.com/br/filme/barbie-as-sapatilhas-magicas"
+  },
   "a2846b4431eb": {
     "director": "Patrick Hughes",
     "cast": [
@@ -488,6 +542,7 @@
       "Daniel Webber"
     ],
     "country": "Austrália, Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=mBenb7O8Hnc",
     "source": "https://en.wikipedia.org/wiki/War_Machine_(2026_film)"
   },
   "ab11824e7c72": {
@@ -503,6 +558,7 @@
       "Bobby Moynihan",
       "Phil LaMarr"
     ],
+    "trailer": "https://www.youtube.com/watch?v=tL_WTeAA-JA",
     "source": "https://awn.com/news/illumination-and-universal-reveal-minions-monsters-cast",
     "saga": "Minions",
     "order": 3
@@ -530,6 +586,7 @@
       "Guy Pearce"
     ],
     "country": "Estados Unidos, Reino Unido",
+    "trailer": "https://www.youtube.com/watch?v=3DPLRrrWAVk",
     "source": "https://en.wikipedia.org/wiki/The_Dog_Stars_(film)"
   },
   "b42747e9b4ce": {
@@ -546,6 +603,7 @@
       "Kerry Washington"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=BuvJZGLclAU",
     "source": "https://en.wikipedia.org/wiki/Cars_3",
     "saga": "Carros",
     "order": 3
@@ -588,6 +646,7 @@
       "Idris Elba"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=lEzmc22PDRg",
     "source": "https://en.wikipedia.org/wiki/Zootopia_2",
     "saga": "Zootopia",
     "order": 2
@@ -606,6 +665,21 @@
     "saga": "Hot Wheels AcceleRacers",
     "order": 2
   },
+  "bfb2c7d1b5e7": {
+    "director": "Ben Sharpsteen e Hamilton Luske",
+    "cast": [
+      "Dickie Jones",
+      "Cliff Edwards",
+      "Christian Rub",
+      "Walter Catlett",
+      "Charles Judels",
+      "Evelyn Venable",
+      "Frankie Darro",
+      "Mel Blanc"
+    ],
+    "country": "Estados Unidos",
+    "source": "https://en.wikipedia.org/wiki/Pinocchio_(1940_film)"
+  },
   "c180e27ad599": {
     "director": "Shawn Levy",
     "cast": [
@@ -616,11 +690,13 @@
       "Kevin Durand"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=gKpHCZ4A2GY",
     "source": "https://en.wikipedia.org/wiki/Real_Steel"
   },
   "c9b5f7cd81d9": {
     "director": "David D. Hand",
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=YgNx5J0SROE",
     "source": "https://en.wikipedia.org/wiki/Bambi"
   },
   "cc7b6e6a59d6": {
@@ -643,6 +719,7 @@
     ],
     "country": "Estados Unidos",
     "certificate": "14",
+    "trailer": "https://www.youtube.com/watch?v=rfDjqg_cwFs",
     "source": "https://www.adorocinema.com/filmes/filme-1000000085/"
   },
   "ce0273aa32c7": {
@@ -661,10 +738,12 @@
       "Jason Momoa"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=kcjEOsxg1FY",
     "source": "https://en.wikipedia.org/wiki/Street_Fighter_(2026_film)"
   },
   "de800557a27a": {
     "director": "Gang Zhang",
+    "trailer": "https://www.youtube.com/watch?v=kae_1CwyqTo",
     "source": "https://www.boxofficemojo.com/title/tt37185884/credits/"
   },
   "dea910b21fae": {
@@ -682,6 +761,7 @@
       "Jason Statham"
     ],
     "country": "China, Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=hujU0dw6Erk",
     "source": "https://en.wikipedia.org/wiki/Furious_7",
     "saga": "Velozes e Furiosos",
     "order": 7
@@ -699,6 +779,7 @@
       "Ted Levine"
     ],
     "country": "Estados Unidos, Alemanha",
+    "trailer": "https://www.youtube.com/watch?v=ZsJz2TJAPjw",
     "source": "https://en.wikipedia.org/wiki/The_Fast_and_the_Furious_(2001_film)",
     "saga": "Velozes e Furiosos",
     "order": 1
@@ -711,6 +792,7 @@
       "Peter MacNicol"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=Z8Jh__XdTYM",
     "source": "https://en.wikipedia.org/wiki/The_Day_the_Earth_Blew_Up:_A_Looney_Tunes_Movie"
   },
   "e40549da88c9": {
@@ -725,6 +807,7 @@
       "Jon Hamm"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=ZMwravIqS1U",
     "source": "https://en.wikipedia.org/wiki/Transformers_One"
   },
   "e817287d6fa1": {
@@ -741,9 +824,24 @@
       "Brie Larson"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=8uaQnl9Bbdw",
     "source": "https://en.wikipedia.org/wiki/The_Super_Mario_Galaxy_Movie",
     "saga": "Super Mario Bros.",
     "order": 2
+  },
+  "eb614be8d74b": {
+    "director": "Karen J. Lloyd",
+    "cast": [
+      "Kelly Sheridan",
+      "Brittany McDonald",
+      "Chanelle Peloso",
+      "Ashleigh Ball",
+      "Tabitha St. Germain",
+      "Andrea Libman"
+    ],
+    "country": "Canadá, Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=jVMZW5ePcsM",
+    "source": "https://en.wikipedia.org/wiki/Barbie_and_the_Secret_Door"
   },
   "ecbc6192fcf5": {
     "director": "David Bowers e Sam Fell",
@@ -767,7 +865,21 @@
       "Helena Bonham Carter"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=BdJKm16Co6M",
     "source": "https://en.wikipedia.org/wiki/Fight_Club"
+  },
+  "f860acc3d2b6": {
+    "director": "Conrad Helten",
+    "cast": [
+      "Chiara Zanni",
+      "Tabitha St. Germain",
+      "Kathleen Barr",
+      "Erin Mathews",
+      "Nicole Oliver",
+      "Alessandro Juliani",
+      "Kelly Sheridan"
+    ],
+    "source": "https://themoviedb.org/movie/18198"
   },
   "fbc0d28ba398": {
     "director": "John Musker e Ron Clements",
@@ -785,6 +897,7 @@
       "John Goodman"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=ICFE0xiDii0",
     "source": "https://en.wikipedia.org/wiki/The_Princess_and_the_Frog"
   },
   "ff447549a65a": {
@@ -801,6 +914,7 @@
       "J. K. Simmons"
     ],
     "country": "Estados Unidos",
+    "trailer": "https://www.youtube.com/watch?v=e5wUilOeOmg",
     "source": "https://en.wikipedia.org/wiki/Spider-Man_3",
     "saga": "Homem-Aranha de Sam Raimi",
     "order": 3

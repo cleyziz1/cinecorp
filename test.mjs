@@ -129,6 +129,64 @@ const creds = {
 };
 let cookie;
 const movie = films[7].id;
+test("Acesso administrativo negado, recuperação de uso único e revogação", async (t) => {
+  const a = await createApp(":memory:", {
+    fetch: async () => {
+      throw Error("offline");
+    },
+  });
+  t.after(() => a.close());
+  const send = (route, payload, cookie = "") =>
+    a.inject({
+      method: "POST",
+      url: "/api/" + route,
+      headers: { host: "localhost", origin: "http://localhost", cookie },
+      payload,
+    });
+  const first = await send("register", creds);
+  const sid = first.headers["set-cookie"].split(";")[0];
+  assert.equal((await send("save", { action: "admin" }, sid)).statusCode, 403);
+  assert.equal(
+    (await send("login", { ...creds, action: "issue" })).statusCode,
+    403,
+  );
+  const { code } = (
+    await send("login", { ...creds, action: "issue" }, sid)
+  ).json();
+  assert.match(code, /^[a-f0-9]{64}$/);
+  const reset = {
+    email: creds.email,
+    password: crypto.randomUUID(),
+    action: "recover",
+    code,
+  };
+  assert.equal((await send("login", reset)).statusCode, 200);
+  assert.equal((await send("login", reset)).statusCode, 401);
+  assert.equal((await send("login", creds)).statusCode, 401);
+  assert.equal(
+    (await send("save", { movie, saved: true }, sid)).statusCode,
+    401,
+  );
+  const login = await send("login", { ...creds, password: reset.password });
+  assert.equal(login.statusCode, 200);
+  const newSid = login.headers["set-cookie"].split(";")[0];
+  assert.equal(
+    (
+      await send(
+        "login",
+        {
+          ...creds,
+          password: reset.password,
+          next: creds.password,
+          action: "change",
+        },
+        newSid,
+      )
+    ).statusCode,
+    200,
+  );
+  assert.equal((await send("login", creds)).statusCode, 200);
+});
 test("origem e avatar inválidos", async () => {
   assert.equal(
     (await post("register", creds, "", "https://example.org")).statusCode,

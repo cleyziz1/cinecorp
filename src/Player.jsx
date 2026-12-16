@@ -25,6 +25,7 @@ const clock = (t) =>
     .slice(t >= 3600 ? 11 : 14, 19);
 export default function Player({
   preferences,
+  identity,
   movie,
   room,
   start,
@@ -53,6 +54,42 @@ export default function Player({
     [count, people] = use(0),
     [controls, display] = use(true),
     [message, notice] = use("");
+  const [signal, flash] = use(""),
+    [picture, setPicture] = use({});
+  const cueTimer = useRef(),
+    retries = useRef(0),
+    resumeTimer = useRef(),
+    previous = useRef(0.8),
+    lastTime = useRef(start);
+  function hint(s) {
+    flash(s);
+    clearTimeout(cueTimer.current);
+    cueTimer.current = setTimeout(() => flash(""), 1500);
+  }
+  function retry() {
+    const v = ref.current;
+    if (!v) return;
+    clearTimeout(resumeTimer.current);
+    fail("");
+    load(true);
+    recovery.current = v.currentTime || lastTime.current || start || 0;
+    v.load();
+    if (!room || host.current) v.play().catch(() => display(true));
+  }
+  useEffect(() => {
+    const online = () => {
+      if (ref.current?.error?.code === 2 && retries.current < 3) {
+        retries.current++;
+        retry();
+      }
+    };
+    window.addEventListener("online", online);
+    return () => {
+      clearTimeout(resumeTimer.current);
+      clearTimeout(cueTimer.current);
+      window.removeEventListener("online", online);
+    };
+  }, []);
   const surface = useRef();
   const [session, updateSession] = use(null),
     [ended, finish] = use(false);
@@ -175,7 +212,9 @@ export default function Player({
     v.addEventListener("ended", save);
     const progress = setInterval(save, 10000);
     window.addEventListener("pagehide", save);
-    let interval;
+    let interval,
+      redial,
+      attempt = 0;
     if (room) {
       reconnect.current = () => {
         if (sock.current && sock.current.readyState < 2) return;
@@ -190,6 +229,13 @@ export default function Player({
             "/" +
             room,
         ));
+        ws.onopen = () => {
+          clearTimeout(redial);
+          if (identity)
+            ws.send(
+              JSON.stringify({ action: { kind: "profile", value: identity } }),
+            );
+        };
         ws.onmessage = (e) => {
           const data = JSON.parse(e.data);
           if (data.session) {
@@ -212,7 +258,9 @@ export default function Player({
               notice("Toque em reproduzir para acompanhar."),
             );
         };
-        ws.onclose = () => {
+        ws.onclose = (event) => {
+          if (event.code === 1006 && attempt < 3)
+            redial = setTimeout(() => reconnect.current(), 4000 * ++attempt);
           disconnected(true);
           notice("Sala desconectada. Reprodução individual.");
           host.current = true;
@@ -231,6 +279,7 @@ export default function Player({
       window.removeEventListener("pagehide", save);
       clearInterval(progress);
       clearInterval(interval);
+      clearTimeout(redial);
       if (sock.current) {
         sock.current.onmessage = sock.current.onclose = null;
         sock.current.close();
@@ -262,19 +311,63 @@ export default function Player({
         (e.target.nodeName === "BUTTON" && e.key === " ")
       )
         return;
-      switch (e.key) {
-        case "Escape":
+      const v = ref.current;
+      const key = e.key.toLowerCase();
+      if (/^[0-9]$/.test(key)) {
+        seek((duration * Number(key)) / 10);
+        return;
+      }
+      switch (key) {
+        case "m":
+          if (volume) previous.current = volume;
+          level((v.volume = volume ? 0 : previous.current));
+          hint(volume ? "Sem som" : "Som ativado");
+          break;
+        case "arrowup":
+        case "arrowdown":
+          e.preventDefault();
+          level(
+            (v.volume = Math.min(
+              1,
+              Math.max(0, volume + (key === "arrowup" ? 0.05 : -0.05)),
+            )),
+          );
+          hint("Volume " + Math.round(v.volume * 100) + "%");
+          break;
+        case "p":
+          if (document.pictureInPictureElement)
+            document.exitPictureInPicture().catch(() => {});
+          else
+            v.requestPictureInPicture?.().catch(() =>
+              hint("Janela indisponível"),
+            );
+          break;
+        case "?":
+          show(true);
+          break;
+        case "k":
+          toggle();
+          break;
+        case "escape":
           close();
           break;
         case " ":
           e.preventDefault();
           toggle();
           break;
-        case "ArrowRight":
-          seek(time + 10);
+        case "l":
+        case "arrowright":
+          if (host.current) {
+            seek(time + (e.shiftKey ? 30 : 10));
+            hint(e.shiftKey ? "+30 s" : "+10 s");
+          }
           break;
-        case "ArrowLeft":
-          seek(time - 10);
+        case "j":
+        case "arrowleft":
+          if (host.current) {
+            seek(time - (e.shiftKey ? 30 : 10));
+            hint(e.shiftKey ? "−30 s" : "−10 s");
+          }
           break;
         case "f":
           full();
@@ -285,15 +378,26 @@ export default function Player({
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   });
+  useEffect(() => {
+    if (!room || !count) return;
+    const t = setTimeout(() => send({ kind: "loading", value: loading }), 700);
+    return () => clearTimeout(t);
+  }, [loading, room, count]);
   const [previewing, preview] = use(false);
   const hidden = playing && !controls && !error && !previewing && !panel;
   return (
     <div
       className={"player " + (hidden ? "hidden" : "")}
+      style={picture}
       onFocus={reveal}
       onPointerMove={reveal}
       onPointerDown={reveal}
     >
+      {signal && (
+        <div className="signal" role="status">
+          {signal}
+        </div>
+      )}
       <video
         ref={ref}
         crossOrigin="anonymous"
@@ -308,7 +412,11 @@ export default function Player({
           const v = e.target;
           dimensions([v.videoWidth, v.videoHeight]);
           total(v.duration);
-          if (!room && recovery.current < v.duration - 8)
+          if (
+            (!room || host.current) &&
+            recovery.current > 0 &&
+            recovery.current < v.duration - 8
+          )
             v.currentTime = recovery.current;
           patch(movie.id, { height: v.videoHeight });
         }}
@@ -329,8 +437,18 @@ export default function Player({
           sync();
         }}
         onSeeked={sync}
-        onTimeUpdate={(e) => set(e.target.currentTime)}
-        onError={() => {
+        onTimeUpdate={(e) => {
+          if (e.target.currentTime) lastTime.current = e.target.currentTime;
+          set(e.target.currentTime);
+        }}
+        onError={(e) => {
+          if (e.target.error?.code === 2 && retries.current < 3) {
+            const n = ++retries.current;
+            hint("Recuperando conexão · " + n + "/3");
+            clearTimeout(resumeTimer.current);
+            resumeTimer.current = setTimeout(retry, 2000 * n);
+            return;
+          }
           load(false);
           fail(
             "Não foi possível reproduzir este vídeo. Confira a conexão ou tente outro título.",
@@ -350,6 +468,9 @@ export default function Player({
         {...{
           movie,
           video: ref,
+          picture,
+          setPicture,
+          language,
           panel,
           show,
           options,
@@ -402,11 +523,8 @@ export default function Player({
           <button
             className="primary"
             onClick={() => {
-              fail("");
-              load(true);
-              recovery.current = ref.current.currentTime || time || start;
-              ref.current.load();
-              ref.current.play().catch(() => {});
+              retries.current = 0;
+              retry();
             }}
           >
             Tentar de novo

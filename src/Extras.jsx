@@ -1,12 +1,26 @@
+import { portrait } from "./settings";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { captions, indexCaptions } from "./captions";
 const clock = (t) =>
   new Date(Math.max(0, t || 0) * 1000).toISOString().slice(11, 19);
+function buffered(v) {
+  if (v)
+    for (let i = 0; i < v.buffered.length; i++)
+      if (
+        v.buffered.start(i) <= v.currentTime &&
+        v.currentTime <= v.buffered.end(i)
+      )
+        return v.buffered.end(i) - v.currentTime;
+  return 0;
+}
 export function Extras({
   movie,
   panel,
   show,
   video,
+  picture,
+  setPicture,
+  language,
   options,
   extras,
   patch,
@@ -29,10 +43,38 @@ export function Extras({
     [delay, offset] = useState(0),
     [choice, choose] = useState(""),
     [count, tick] = useState(null);
+  const [captionOff, muteCaptions] = useState(false);
+  useEffect(() => {
+    function keys(e) {
+      if (
+        e.key.toLowerCase() === "c" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !["INPUT", "SELECT", "TEXTAREA"].includes(e.target.nodeName)
+      )
+        muteCaptions((x) => !x);
+    }
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, []);
   const [ready, check] = useState(false);
   useEffect(() => {
     if (!session) check(false);
   }, [!!session]);
+  const [stamp, clockNow] = useState(Date.now);
+  useEffect(() => {
+    const times =
+      session?.members
+        ?.map((m) => m.reactionUntil)
+        .filter((t) => t > Date.now()) || [];
+    if (!times.length) return;
+    const h = setTimeout(
+      () => clockNow(Date.now()),
+      Math.min(...times) - Date.now() + 20,
+    );
+    return () => clearTimeout(h);
+  }, [session, stamp]);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!session?.until) return;
@@ -118,6 +160,7 @@ export function Extras({
     try {
       const parsed = captions(await file.text());
       subtitle(parsed);
+      muteCaptions(false);
       offset(0);
       tell(
         parsed.length ? file.name : "Nenhuma legenda compatível encontrada.",
@@ -149,7 +192,24 @@ export function Extras({
   }
   return (
     <>
-      {cue && (
+      {room && session?.members && options.crew !== "off" && (
+        <aside
+          aria-label="Participantes"
+          tabIndex={0}
+          className={"crew " + (options.crew === "hover" ? "folded" : "")}
+        >
+          {session.members.map((m, i) => (
+            <span key={i}>
+              <i style={portrait(m.avatar)} />
+              {m.name}
+              {i === 0 ? " · Controle" : ""}
+              {m.loading ? " · Carregando" : m.ready ? " ✓" : ""}{" "}
+              {m.reactionUntil > Math.max(stamp, Date.now()) ? m.reaction : ""}
+            </span>
+          ))}
+        </aside>
+      )}
+      {!captionOff && cue && (
         <div
           className="subtitleLine"
           style={{
@@ -186,6 +246,92 @@ export function Extras({
         </button>
         {panel && (
           <div className="extraBody">
+            <details>
+              <summary>Imagem, áudio e diagnóstico</summary>
+              {Object.entries({
+                light: "Brilho",
+                contrast: "Contraste",
+                color: "Saturação",
+                zoom: "Zoom",
+              }).map(([k, label]) => (
+                <label key={k}>
+                  {label} · {Math.round(100 * (picture["--" + k] ?? 1))}%
+                  <input
+                    type="range"
+                    min={k === "zoom" ? 1 : 0.5}
+                    max="2"
+                    step=".05"
+                    value={picture["--" + k] ?? 1}
+                    onChange={(e) =>
+                      setPicture({
+                        ...picture,
+                        ["--" + k]: Number(e.target.value),
+                      })
+                    }
+                  />
+                </label>
+              ))}
+              <button onClick={() => setPicture({})}>Restaurar imagem</button>
+              <small>
+                {video.current?.videoWidth} × {video.current?.videoHeight} ·{" "}
+                {language} ·{" "}
+                {navigator.onLine ? "Navegador online" : "Sem conexão"}
+              </small>
+              <small>
+                Buffer · {Math.floor(buffered(video.current))} s à frente
+              </small>
+              {video.current?.audioTracks?.length > 1 && (
+                <label>
+                  Faixa de áudio
+                  <select
+                    defaultValue={Array.from(
+                      video.current.audioTracks,
+                    ).findIndex((t) => t.enabled)}
+                    onChange={(e) =>
+                      Array.from(video.current.audioTracks).forEach(
+                        (track, i) => (track.enabled = i === +e.target.value),
+                      )
+                    }
+                  >
+                    {Array.from(video.current.audioTracks).map((track, i) => (
+                      <option key={i} value={i}>
+                        {track.label || track.language || "Faixa " + (i + 1)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <button
+                onClick={() =>
+                  copy(
+                    [
+                      movie.title,
+                      language,
+                      video.current?.videoWidth +
+                        "×" +
+                        video.current?.videoHeight,
+                      clock(time),
+                      "erro " + (video.current?.error?.code || "não detectado"),
+                    ].join(" · "),
+                  )
+                }
+              >
+                Copiar diagnóstico
+              </button>
+            </details>
+            <details>
+              <summary>Atalhos do teclado</summary>
+              <small>
+                K ou espaço · reproduzir ou pausar
+                <br />
+                J/L ou setas · 10 s, com Shift · 30 s<br />
+                0–9 · posição percentual
+                <br />M · som, ↑ ↓ · volume
+                <br />C · legendas, F · tela cheia, P · janela
+                <br />
+                Esc · fechar opções ou sair
+              </small>
+            </details>
             {duration > 0 && Number.isFinite(duration) && (
               <small>
                 Faltam {clock(duration - time)} · Termina às{" "}
@@ -200,6 +346,38 @@ export function Extras({
             {room && session && (
               <>
                 <h3>Sessão · {session.ready} prontos</h3>
+                <label>
+                  Participantes
+                  <select
+                    value={options.crew || "visible"}
+                    onChange={(e) => patch("options", { crew: e.target.value })}
+                  >
+                    <option value="visible">Mostrar fora da tela cheia</option>
+                    <option value="hover">Só ao passar o mouse</option>
+                    <option value="off">Ocultar</option>
+                  </select>
+                </label>
+                <small>
+                  Em tela cheia, passe o mouse no canto superior esquerdo para
+                  revelar os participantes.
+                </small>
+                {host && (
+                  <button onClick={() => action("lock", !session.locked)}>
+                    {session.locked
+                      ? "Liberar entrada"
+                      : "Bloquear novas entradas"}
+                  </button>
+                )}
+                <div className="utility">
+                  {["😂", "❤️", "😱", "👏", "🔥"].map((emoji) => (
+                    <button
+                      key={emoji}
+                      onClick={() => action("reaction", emoji)}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
                 <select
                   aria-label="Filme para a sala"
                   value={choice}

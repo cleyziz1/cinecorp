@@ -1,0 +1,92 @@
+import React, { useState } from "react";
+import { collection } from "./library";
+const importData = import.meta.glob("../editorial/filmes.json", {
+  eager: true,
+  import: "default",
+});
+const data = Object.values(importData)[0] || {};
+export function enrich(items) {
+  return items.map((m) => ({ ...m, extra: data[m.id] || {} }));
+}
+export function orderBySaga(a, b) {
+  return a.extra?.order && b.extra?.order
+    ? a.extra.order - b.extra.order
+    : a.year - b.year;
+}
+export function Editorial({ film, films, open, entry, patch }) {
+  const [note, set] = useState("");
+  const {
+    director,
+    cast = [],
+    country,
+    certificate,
+    trailer,
+  } = film.extra || {};
+  const same = films.filter(
+    (m) =>
+      m.id !== film.id &&
+      ((director && director === m.extra.director) ||
+        cast.some((c) => m.extra.cast?.includes(c))),
+  );
+  const saga =
+    collection(film) &&
+    films.filter((m) => collection(m) === collection(film)).sort(orderBySaga);
+  return (
+    <section className="utility">
+      {director && <small>Direção · {director}</small>}
+      {cast.length > 0 && <small>Elenco · {cast.join(", ")}</small>}
+      {country && <small>{country}</small>}
+      {certificate && <small>Classificação · {certificate}</small>}
+      {/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(trailer) && (
+        <a href={trailer} target="_blank" rel="noopener noreferrer">
+          Trailer oficial ↗
+        </a>
+      )}
+      <button
+        onClick={async () => {
+          const link = location.origin + "/?filme=" + film.id;
+          try {
+            await navigator.clipboard.writeText(link);
+            set("Link copiado");
+          } catch {
+            set(link);
+          }
+        }}
+      >
+        Copiar link
+      </button>
+      <button onClick={() => patch(film.id, { dismiss: !entry.dismiss })}>
+        {entry.dismiss ? "Voltar a recomendar" : "Não recomendar"}
+      </button>
+      {entry.resume && (
+        <button onClick={() => patch(film.id, { hide: !entry.hide })}>
+          {entry.hide ? "Mostrar em Continuar" : "Ocultar de Continuar"}
+        </button>
+      )}
+      {note && <small>{note}</small>}
+      {[
+        ["Maratona", saga],
+        ["Mesmo elenco ou direção", same],
+      ].map(
+        ([title, list]) =>
+          list?.length > 1 && (
+            <details key={title}>
+              <summary>
+                {title} · {list.length} filmes ·{" "}
+                {list.reduce((n, m) => n + (+m.minutes || 0), 0)} min
+              </summary>
+              {list.map((m) => (
+                <button
+                  key={m.id}
+                  disabled={m.id === film.id}
+                  onClick={() => open("info", m)}
+                >
+                  {m.title} · {m.year}
+                </button>
+              ))}
+            </details>
+          ),
+      )}
+    </section>
+  );
+}

@@ -19,6 +19,7 @@ const sagas = [
   "Harry Potter",
 ];
 export function collection(movie) {
+  if (movie.extra?.saga) return movie.extra.saga;
   const title = " " + clean(movie.title.replace(/&/g, " e ")) + " ";
   return sagas.find((s) => title.includes(" " + clean(s) + " ")) || "";
 }
@@ -45,7 +46,16 @@ export function matches(movie, q) {
   const index =
     title +
     " " +
-    clean([movie.year, ...movie.genres, movie.overview].join(" "));
+    clean(
+      [
+        movie.year,
+        ...movie.genres,
+        movie.overview,
+        movie.extra?.director,
+        ...(movie.extra?.cast || []),
+        collection(movie),
+      ].join(" "),
+    );
   return clean(q)
     .split(" ")
     .every(
@@ -59,7 +69,13 @@ export function recommend(films, seeds, status) {
     for (const g of m.genres) weights.set(g, (weights.get(g) || 0) + 1);
   const score = (m) => m.genres.reduce((n, g) => n + (weights.get(g) || 0), 0);
   return films
-    .filter((m) => !seeds.includes(m) && status(m).vote !== -1 && score(m) > 0)
+    .filter(
+      (m) =>
+        !seeds.includes(m) &&
+        !status(m).dismiss &&
+        status(m).vote !== -1 &&
+        score(m) > 0,
+    )
     .sort((a, b) => score(b) - score(a) || rating(a, b));
 }
 export function state(remote = {}, local = {}) {

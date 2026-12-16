@@ -16,6 +16,18 @@ export function filmSession(peers, read, write) {
       if (peer === peers[0] && s.until > Date.now()) until = s.until;
     }
     return {
+      members: peers.map((p, i) => {
+        const s = read(p) || {};
+        return {
+          name: s.name || "Visitante " + (i + 1),
+          avatar: s.avatar ?? i % 9,
+          ready: !!s.ready,
+          loading: !!s.loading,
+          reaction: s.reactionUntil > Date.now() ? s.reaction : "",
+          reactionUntil: s.reactionUntil || 0,
+        };
+      }),
+      locked: peers.length > 0 && !!read(peers[0])?.locked,
       votes: [...votes].sort((a, b) => b[1] - a[1]),
       queue,
       scores,
@@ -30,6 +42,33 @@ export function filmSession(peers, read, write) {
     const s = { ...read(peer) };
     if (s.sent && now - s.sent < 250) return false;
     if (
+      kind === "profile" &&
+      typeof value?.name === "string" &&
+      value.name.trim().length > 0 &&
+      value.name.length <= 32 &&
+      Number.isInteger(value.avatar) &&
+      value.avatar >= 0 &&
+      value.avatar < 9
+    ) {
+      s.name = value.name
+        .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
+        .trim();
+      s.avatar = value.avatar;
+    } else if (
+      kind === "lock" &&
+      peer === peers[0] &&
+      typeof value === "boolean"
+    )
+      s.locked = value;
+    else if (kind === "loading" && typeof value === "boolean")
+      s.loading = value;
+    else if (
+      kind === "reaction" &&
+      ["😂", "❤️", "😱", "👏", "🔥"].includes(value)
+    ) {
+      s.reaction = value;
+      s.reactionUntil = now + 3500;
+    } else if (
       ["vote", "suggestion"].includes(kind) &&
       typeof value === "string" &&
       /^[a-f0-9]{12}$/.test(value)

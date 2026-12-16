@@ -1,0 +1,108 @@
+.studio {
+  padding: clamp(24px, 4vw, 56px);
+  display: grid;
+  gap: 18px;
+  color: #fafafa;
+  background: #161419;
+}
+.studio button,
+.studio input,
+.studio select,
+.utility button,
+.utility select,
+.utility input {
+  background: #29272d;
+  color: #fafafa;
+  padding: 10px 14px;
+  border: 1px solid #ffffff25;
+  border-radius: 10px;
+  max-width: 100%;
+  font: inherit;
+}
+.studio button:hover,
+.utility button:hover {
+  background: #46424b;
+}
+.studio small,
+.utility small {
+  display: block;
+  color: #ccc;
+  line-height: 1.6;
+}
+.utility {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.utility details {
+  width: 100%;
+}
+.utility summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+.utility button:focus-visible,
+.studio button:focus-visible {
+  outline: 2px solid #ffd59c;
+}
+.player video,
+.player .resolution {
+  filter: brightness(var(--light, 1)) contrast(var(--contrast, 1))
+    saturate(var(--color, 1));
+  transform: scale(var(--zoom, 1));
+}
+.player .signal {
+  position: absolute;
+  top: 21%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  background: #111d;
+  padding: 10px 20px;
+  border-radius: 18px;
+  pointer-events: none;
+}
+.player .crew {
+  position: absolute;
+  left: 3%;
+  top: 14%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  z-index: 7;
+  max-height: 55vh;
+  overflow: auto;
+  padding: 6px;
+}
+.crew span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #101014db;
+  border-radius: 23px;
+  padding: 5px 13px 5px 6px;
+  font-size: 14px;
+}
+.crew i {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.player:fullscreen .crew:not(:hover):not(:focus-within) span,
+.player .crew.folded:not(:hover):not(:focus-within) span {
+  opacity: 0;
+  pointer-events: none;
+}
+.player .crew:focus-visible {
+  outline: 2px solid white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .crew span {
+    transition: opacity 0.16s ease;
+  }
+}

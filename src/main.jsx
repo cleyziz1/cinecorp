@@ -1,3 +1,6 @@
+import { Editorial, enrich, orderBySaga } from "./Editorial";
+import { Security, Dashboard, usePresence } from "./Control";
+import "./studio.css";
 import { useCarousel } from "./useCarousel";
 import Preview from "./Preview";
 import React, {
@@ -138,7 +141,8 @@ function Row({ name, Icon, items, card, more }) {
   ) : null;
 }
 function App() {
-  const [films, setFilms] = use(seed);
+  const [films, storeFilms] = use(() => enrich(seed));
+  const setFilms = (rows) => storeFilms(enrich(rows));
   const byId = new Map(films.map((m) => [m.id, m]));
   const available = (ids) => ids.map((id) => byId.get(id)).filter(Boolean);
   const picks = available(selection);
@@ -163,6 +167,8 @@ function App() {
     [busy, wait] = use(false),
     [room, setRoom] = use(""),
     [pending, saveAfter] = use(null);
+  const [monitor, enableMonitor] = use(false);
+  usePresence(monitor, modal === "play", location.hash ? room : "");
   const film = byId.get(selected.id) || selected;
   const [shelf, patch, warning] = useShelf(user);
   const [filters, refine] = use({});
@@ -174,15 +180,11 @@ function App() {
   const startDot = Math.floor(index / 7) * 7;
   const hero = featured[index],
     slide = highlights.indexOf(hero.id),
-    library = user?.library || [],
-    status = (m) =>
-      state(
-        library.find((x) => x.movie === m.id),
-        shelf[m.id],
-      );
+    library = new Map((user?.library || []).map((x) => [x.movie, x])),
+    status = (m) => state(library.get(m.id), shelf[m.id]);
   const keep = films.filter((m) => status(m).saved);
   const browseFilms = (mode) => browse(films, status, { mode }, "", "");
-  const progress = browseFilms("resume");
+  const progress = browseFilms("resume").filter((m) => !status(m).hide);
   const historyItems = browseFilms("history");
   const thisYear = new Date().getFullYear();
   const annual = historyItems.filter(
@@ -216,11 +218,11 @@ function App() {
         (m) =>
           collection(film) &&
           collection(film) === collection(m) &&
-          Number(m.year) > Number(film.year) &&
+          orderBySaga(m, film) > 0 &&
           !status(m).started &&
           status(m).vote !== -1,
       )
-      .sort((a, b) => a.year - b.year)[0] ||
+      .sort(orderBySaga)[0] ||
     recommend(films, [film], status).find((m) => !status(m).started);
   function mark(m, done) {
     const data = {
@@ -255,6 +257,7 @@ function App() {
     );
     const result = await response.json();
     if (!response.ok) throw Error(result.error || "Tente novamente.");
+    if (route === "me") enableMonitor(!!result.monitor);
     if (requestEpoch === epoch.current) setUser(result.user);
     return result.user;
   }
@@ -288,9 +291,25 @@ function App() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
+  useEffect(() => {
+    function keys(e) {
+      if (!modal && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        go("Busca");
+      }
+    }
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, [modal, page]);
   const joined = useRef(false);
   useEffect(() => {
     if (joined.current) return;
+    const linked = byId.get(new URLSearchParams(location.search).get("filme"));
+    if (linked && !location.hash) {
+      joined.current = true;
+      open("info", linked);
+      return;
+    }
     const [id, key] = location.hash.slice(1).split("/");
     const movie = films.find((x) => x.id === id);
     if (movie && /^[a-f0-9-]{36}$/.test(key)) {
@@ -303,6 +322,7 @@ function App() {
   function open(type, m = film) {
     resetPosition(false);
     select(m);
+    if (type === "info") history.replaceState(null, "", "/?filme=" + m.id);
     if (type === "info") document.querySelector("dialog")?.scrollTo(0, 0);
     show(type);
     fail("");
@@ -314,6 +334,8 @@ function App() {
     show("");
     fail("");
     saveAfter(null);
+    if (new URLSearchParams(location.search).has("filme"))
+      history.replaceState(null, "", "/");
     if (location.hash && page !== "Lives") history.replaceState(null, "", "/");
   }
   function go(p) {
@@ -584,9 +606,50 @@ function App() {
               card={card}
               more={() => go("Minha lista")}
             />
-            <Row name="Para você" Icon={Star} items={picksForMe} card={card} />
             <Row
-              name="Em alta"
+              name={
+                historyItems[0]
+                  ? "Porque você assistiu a " + historyItems[0].title
+                  : "Para você"
+              }
+              Icon={Star}
+              items={
+                historyItems[0]
+                  ? recommend(films, [historyItems[0]], status)
+                      .filter((m) => !status(m).started)
+                      .slice(0, 8)
+                  : picksForMe
+              }
+              card={card}
+            />
+            {historyItems[0] && (
+              <Row
+                name="Para você"
+                Icon={Star}
+                items={picksForMe.filter(
+                  (m) =>
+                    !historyItems[0].genres.some((g) => m.genres.includes(g)),
+                )}
+                card={card}
+              />
+            )}
+            <Row
+              name="Em até 90 minutos"
+              Icon={History}
+              items={films
+                .filter(
+                  (m) =>
+                    m.minutes &&
+                    m.minutes <= 90 &&
+                    !status(m).started &&
+                    !status(m).dismiss &&
+                    status(m).vote !== -1,
+                )
+                .slice(0, 10)}
+              card={card}
+            />
+            <Row
+              name="Seleção CineCorp"
               Icon={Flame}
               items={picks}
               card={card}
@@ -646,10 +709,17 @@ function App() {
               controla a sessão.
             </p>
           )}
+          <datalist id="suggestions">
+            {query &&
+              visible
+                .slice(0, 7)
+                .map((m) => <option key={m.id} value={m.title} />)}
+          </datalist>
           <div className="filters">
             <label>
               <Search />
               <input
+                list="suggestions"
                 autoFocus={page === "Busca"}
                 placeholder="Buscar título, ano ou gênero"
                 value={query}
@@ -732,6 +802,10 @@ function App() {
         </main>
       )}
       <footer>
+        {user?.admin && (
+          <button onClick={() => open("admin")}>Administração</button>
+        )}
+        <button onClick={() => window.scrollTo(0, 0)}>Voltar ao topo ↑</button>
         {warning} CineCorp · {films.length} filmes ·{" "}
         <a href="/drive.html" style={{ color: "inherit" }}>
           Google Drive
@@ -741,7 +815,12 @@ function App() {
         <Player
           key={film.id + ":" + (user?.id ?? "guest")}
           movie={film}
-          extras={shelf[film.id] || {}}
+          identity={user ? { name: user.name, avatar: user.avatar } : null}
+          extras={{
+            intro: film.extra?.intro,
+            credits: film.extra?.credits,
+            ...shelf[film.id],
+          }}
           options={shelf.options || {}}
           patch={patch}
           films={films}
@@ -770,7 +849,18 @@ function App() {
       ) : (
         modal && (
           <Modal close={close}>
-            {modal === "info" ? (
+            {["security", "recover"].includes(modal) ? (
+              <Security
+                recover={modal === "recover"}
+                finish={() => {
+                  epoch.current++;
+                  setUser(null);
+                  open("login");
+                }}
+              />
+            ) : modal === "admin" ? (
+              user?.admin && <Dashboard films={films} update={setFilms} />
+            ) : modal === "info" ? (
               <>
                 {(film.backdrop || film.poster) && (
                   <img
@@ -791,6 +881,14 @@ function App() {
                   <Meta m={film} />
                   <p>{film.overview}</p>
                   {actions(film, true)}
+                  <Editorial
+                    key={film.id}
+                    film={film}
+                    films={films}
+                    entry={status(film)}
+                    open={open}
+                    patch={patch}
+                  />
                   <Details
                     film={film}
                     entry={status(film)}
@@ -1031,6 +1129,16 @@ function App() {
                     {modal === "register"
                       ? "Já tenho uma conta"
                       : "Criar conta"}
+                  </button>
+                )}
+                {modal === "profile" && (
+                  <button type="button" onClick={() => open("security")}>
+                    Segurança e sessões
+                  </button>
+                )}
+                {modal === "login" && (
+                  <button type="button" onClick={() => open("recover")}>
+                    Usar código de recuperação
                   </button>
                 )}
               </form>

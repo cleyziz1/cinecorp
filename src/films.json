@@ -317,13 +317,13 @@
   {
     "id": "bfb2c7d1b5e7",
     "title": "Pinóquio",
-    "year": "2024",
-    "genres": [],
+    "year": "1940",
+    "genres": ["Animação", "Família", "Fantasia"],
     "overview": "Um boneco de madeira ganha vida e embarca em uma jornada para descobrir o que significa ser um menino de verdade.",
-    "rating": null,
+    "rating": "7.4",
     "minutes": 88,
     "poster": "/art/bfb2c7d1b5e7poster.jpg",
-    "backdrop": null
+    "backdrop": "/art/bfb2c7d1b5e7-1940-backdrop.jpg"
   },
   {
     "id": "913c26e8640c",
@@ -510,12 +510,12 @@
   {
     "id": "860dd8e1ff6c",
     "title": "Lilo & Stitch",
-    "year": "2025",
-    "genres": ["Família", "Ficção científica", "Comédia"],
+    "year": "2002",
+    "genres": ["Animação", "Família", "Comédia"],
     "overview": "Stitch, um alienígena, chega ao planeta Terra após fugir de sua prisão e tenta se passar por um cachorro para se camuflar. As coisas mudam quando Lilo, uma travessa menina, o adota de um abrigo de animais. Juntos, eles aprendem os valores da amizade e família.",
-    "rating": "7.2",
-    "poster": "/art/860dd8e1ff6cposter.jpg",
-    "backdrop": "/art/860dd8e1ff6cbackdrop.jpg",
+    "rating": "7.4",
+    "poster": "/art/860dd8e1ff6c-2002-poster.jpg",
+    "backdrop": "/art/860dd8e1ff6c-2002-backdrop.jpg",
     "minutes": 85
   },
   {

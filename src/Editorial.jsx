@@ -1,8 +1,18 @@
 import React, { useState } from "react";
 import { collection } from "./library";
+import seed from "./films.json";
 import data from "../editorial/filmes.json";
 export function enrich(items) {
-  return items.map((m) => ({ ...m, extra: data[m.id] || {} }));
+  return items.map((m) => {
+    const fixed =
+      ["860dd8e1ff6c", "bfb2c7d1b5e7"].includes(m.id) &&
+      seed.find((f) => f.id === m.id);
+    if (fixed && fixed.minutes === m.minutes) {
+      const { year, genres, rating, poster, backdrop } = fixed;
+      m = { ...m, year, genres, rating, poster, backdrop };
+    }
+    return { ...m, extra: data[m.id] || {} };
+  });
 }
 export function orderBySaga(a, b) {
   return a.extra?.order && b.extra?.order

@@ -42,6 +42,7 @@
       "codex/corp-fichas": false,
       "codex/corp-drive": false,
       "codex/corp-pt": false,
+      "codex/corp-capas": false,
       "claude/corp-capas": false,
       "claude/corp-trailers": false
     }

@@ -85,15 +85,6 @@ export function Filters({ value, set, films, reset }) {
         [150, "Até 2h30"],
       ],
     ],
-    [
-      "resolution",
-      "Resolução conhecida",
-      [
-        [720, "HD ou maior"],
-        [1080, "Full HD ou maior"],
-        [2160, "4K"],
-      ],
-    ],
     ["stars", "Nota mínima", [6, 7, 8, 9].map((n) => [n, n + " ou mais"])],
     [
       "saga",

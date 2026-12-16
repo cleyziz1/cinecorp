@@ -42,7 +42,15 @@ export function filmSession(peers, read, write, promote) {
       return false;
     const { kind, value } = action;
     const s = { ...read(peer) };
-    if (s.sent && now - s.sent < 250) return false;
+    if (kind === "loading") {
+      if (
+        typeof value !== "boolean" ||
+        s.loading === value ||
+        (s.lastLoad && now - s.lastLoad < 500)
+      )
+        return false;
+      s.lastLoad = now;
+    } else if (s.sent && now - s.sent < 250) return false;
     if (
       peer === peers[0] &&
       ["transfer", "remove"].includes(kind) &&
@@ -135,7 +143,7 @@ export function filmSession(peers, read, write, promote) {
     write(peer, {
       ...s,
       memberId: s.memberId || crypto.randomUUID(),
-      sent: now,
+      sent: kind === "loading" ? s.sent : now,
     });
     const session = snapshot();
     // Clientes antigos só distinguem avisos de presença e o relógio.

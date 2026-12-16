@@ -4,7 +4,12 @@ import { audit } from "./activity";
 export function usePresence(enabled, watch, room) {
   const state = useRef(),
     socket = useRef();
-  state.current = JSON.stringify({ watch, room: watch ? room : "" });
+  const issue = useRef();
+  state.current = JSON.stringify({
+    watch,
+    room: watch ? room : "",
+    issue: issue.current,
+  });
   useEffect(() => {
     if (!enabled) return;
     let stop = false,
@@ -31,6 +36,18 @@ export function usePresence(enabled, watch, room) {
   useEffect(() => {
     if (socket.current?.readyState === 1) socket.current.send(state.current);
   }, [watch, room]);
+  return enabled
+    ? (movie, type) => {
+        if (socket.current?.readyState !== 1) return false;
+        issue.current = { movie, type };
+        state.current = JSON.stringify({
+          ...JSON.parse(state.current),
+          issue: issue.current,
+        });
+        socket.current.send(state.current);
+        return true;
+      }
+    : null;
 }
 export async function request(data, route = "save") {
   const res = await fetch("/api/" + route, {
@@ -183,6 +200,18 @@ export function Dashboard({ films, update }) {
         incorporados podem ficar de fora.
       </p>
       <button onClick={check}>Consultar atividade</button>
+      <h3>Avisos das abas conectadas</h3>
+      {stats?.reports?.length ? (
+        stats.reports.map((r, i) => (
+          <small key={i}>
+            {films.find((m) => m.id === r.movie)?.title ||
+              "Título indisponível"}{" "}
+            · {r.type}
+          </small>
+        ))
+      ) : (
+        <small>Sem avisos nesta consulta.</small>
+      )}
       <h3>Catálogo · {films.length} filmes</h3>
       <button
         onClick={async () => {

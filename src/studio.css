@@ -1,3 +1,136 @@
+.catalog > .utility {
+  margin-inline: var(--pad);
+  gap: 10px;
+  margin-top: 16px;
+}
+.catalog > .utility > details {
+  width: auto;
+  min-width: 0;
+}
+.catalog > .utility > details[open] {
+  flex-basis: 100%;
+  border: 1px solid #ffffff20;
+  background: #16161b;
+  padding: 12px 16px;
+  border-radius: 14px;
+}
+.catalog > .utility summary,
+.pad .utility summary,
+.studio summary {
+  list-style: none;
+  font-weight: 650;
+  color: #e8e5e5;
+}
+.catalog > .utility summary:before,
+.pad .utility summary:before,
+.studio summary:before {
+  content: "+";
+  color: #ff7048;
+  margin-right: 9px;
+}
+.catalog > .utility details[open] > summary:before,
+.pad .utility details[open] > summary:before,
+.studio details[open] > summary:before {
+  content: "−";
+}
+.catalog > .utility > details:not([open]) > summary {
+  border-radius: 22px;
+  padding: 7px 14px;
+  background: #19191e;
+  border: 1px solid #ffffff21;
+}
+.catalog > .utility summary:hover,
+.pad .utility summary:hover,
+.studio summary:hover {
+  color: #ff916c;
+}
+.utility details[open] :is(button, select) {
+  margin: 6px 5px 5px 0;
+  height: auto;
+}
+.studio input[type="checkbox"],
+.utility input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.studio label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.studio h2 {
+  font-size: 28px;
+}
+.studio select {
+  width: 100%;
+}
+.player .crew span {
+  max-width: 280px;
+  overflow-wrap: anywhere;
+}
+.player .crew i {
+  flex-shrink: 0;
+}
+.chartRank {
+  position: absolute;
+  bottom: 2%;
+  left: 6%;
+  font:
+    800 clamp(50px, 6vw, 94px)/1 "Barlow Condensed",
+    sans-serif;
+  color: #0f0c17;
+  -webkit-text-stroke: 2px #fff;
+  filter: drop-shadow(0 3px 7px #000b);
+  pointer-events: none;
+}
+.card:hover .chartRank {
+  opacity: 0;
+}
+.quickMeta {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  padding: 30px 10px 13px;
+  background: linear-gradient(transparent, #08070ce6 54%);
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+}
+.card.previewing .hover svg {
+  align-self: center;
+  justify-self: center;
+}
+.card:focus-visible .hover {
+  opacity: 1;
+}
+.player {
+  overflow: hidden;
+}
+.utility button[aria-pressed="true"],
+.studio button[aria-pressed="true"] {
+  background: #582433;
+  border-color: #ff889a;
+}
+.catalog .utility details {
+  flex-basis: auto;
+}
+.studio details > summary {
+  cursor: pointer;
+}
+.extraBody summary {
+  list-style: inside;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card > div,
+  .card video,
+  .hover,
+  .hero .back {
+    transition: none !important;
+  }
+}
 .studio {
   padding: clamp(24px, 4vw, 56px);
   display: grid;
@@ -50,6 +183,7 @@
 }
 .player video,
 .player .resolution {
+  object-fit: var(--fit, contain);
   filter: brightness(var(--light, 1)) contrast(var(--contrast, 1))
     saturate(var(--color, 1));
   transform: scale(var(--zoom, 1));

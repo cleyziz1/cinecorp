@@ -4,6 +4,7 @@ export function activity(rows) {
     online: rows.length,
     watching: playing.length,
     rooms: new Set(playing.map((x) => x.room).filter(Boolean)).size,
+    reports: rows.filter((x) => x.issue).map((x) => x.issue),
     blocked: true,
     checked: Date.now(),
   };
@@ -11,14 +12,22 @@ export function activity(rows) {
 export function observe(raw) {
   if (typeof raw !== "string" || raw.length > 128) return null;
   try {
-    const { watch, room } = JSON.parse(raw);
+    const { watch, room, issue } = JSON.parse(raw);
     if (
       typeof watch !== "boolean" ||
       typeof room !== "string" ||
       (room && !/^[a-f0-9-]{36}$/.test(room))
     )
       return null;
-    return { watch, room: watch ? room : "" };
+    const result = { watch, room: watch ? room : "" };
+    if (
+      issue &&
+      ["audio", "video", "trava", "legenda"].includes(issue.type) &&
+      typeof issue.movie === "string" &&
+      /^[a-f0-9]{12}$/.test(issue.movie)
+    )
+      result.issue = { movie: issue.movie, type: issue.type };
+    return result;
   } catch {
     return null;
   }

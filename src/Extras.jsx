@@ -1,3 +1,4 @@
+import { useSound } from "./Sound";
 import { portrait } from "./settings";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { captions, indexCaptions } from "./captions";
@@ -21,6 +22,7 @@ export function Extras({
   picture,
   setPicture,
   language,
+  reportIssue,
   options,
   extras,
   patch,
@@ -37,6 +39,7 @@ export function Extras({
   rate,
   ended,
 }) {
+  const sound = useSound(video);
   const [timer, sleep] = useState(0),
     [notice, tell] = useState(""),
     [subs, subtitle] = useState([]),
@@ -141,6 +144,21 @@ export function Extras({
   }, [count, ended, room, options.auto, next?.id]);
   const captionAt = useMemo(() => indexCaptions(subs), [subs]);
   const cue = captionAt(time - Math.max(-60, Math.min(60, Number(delay) || 0)));
+  const skipped = useRef(false);
+  useEffect(() => {
+    if (
+      !skipped.current &&
+      !room &&
+      options.skip &&
+      extras.intro > time &&
+      time > 0 &&
+      time < 3 &&
+      extras.intro < duration
+    ) {
+      skipped.current = true;
+      seek(extras.intro);
+    }
+  }, [time, duration, extras.intro, options.skip, room]);
   const canSkip = !room && extras.intro > time && extras.intro < duration;
   const credits =
     !room && extras.credits > 0 && time >= extras.credits && time < duration;
@@ -232,6 +250,21 @@ export function Extras({
         <div className="upNext">
           <small>Próximo filme {count !== null && "em " + count + " s"}</small>
           <strong>{next.title}</strong>
+          <div className="utility">
+            <button onClick={() => patch(movie.id, { vote: 1 })}>
+              {extras.vote === 1 ? "✓ Gostei" : "Gostei"}
+            </button>
+            <button
+              onClick={() => patch(movie.id, { favorite: !extras.favorite })}
+            >
+              {extras.favorite ? "★ Favorito" : "Favoritar"}
+            </button>
+            <button
+              onClick={() => copy(location.origin + "/?filme=" + movie.id)}
+            >
+              Compartilhar
+            </button>
+          </div>
           <button className="primary" onClick={advance}>
             Assistir agora
           </button>
@@ -272,6 +305,19 @@ export function Extras({
                 </label>
               ))}
               <button onClick={() => setPicture({})}>Restaurar imagem</button>
+              {sound}
+              <label>
+                Proporção
+                <select
+                  value={picture["--fit"] || "contain"}
+                  onChange={(e) =>
+                    setPicture({ ...picture, "--fit": e.target.value })
+                  }
+                >
+                  <option value="contain">Original</option>
+                  <option value="cover">Preencher a tela</option>
+                </select>
+              </label>
               <small>
                 {video.current?.videoWidth} × {video.current?.videoHeight} ·{" "}
                 {language} ·{" "}
@@ -522,6 +568,44 @@ export function Extras({
               </>
             )}
             <h3>Reprodução</h3>
+            {reportIssue && (
+              <details>
+                <summary>Reportar problema</summary>
+                <small>
+                  O título e o último motivo escolhido ficam disponíveis para a
+                  administração enquanto esta aba estiver conectada.
+                </small>
+                {Object.entries({
+                  audio: "Áudio",
+                  video: "Imagem",
+                  trava: "Travamento",
+                  legenda: "Legenda",
+                }).map(([k, label]) => (
+                  <button
+                    key={k}
+                    onClick={() =>
+                      tell(
+                        reportIssue(movie.id, k)
+                          ? "Aviso enviado."
+                          : "Monitor indisponível.",
+                      )
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </details>
+            )}
+            {!room && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!options.skip}
+                  onChange={(e) => patch("options", { skip: e.target.checked })}
+                />{" "}
+                Pular aberturas marcadas
+              </label>
+            )}
             {document.pictureInPictureEnabled && (
               <button onClick={pip}>Janela flutuante</button>
             )}

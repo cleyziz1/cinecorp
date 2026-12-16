@@ -8,6 +8,7 @@ import Preview from "./Preview";
 import React, {
   useState as use,
   useRef,
+  useMemo,
   useEffect,
   lazy,
   Suspense,
@@ -108,6 +109,22 @@ function Modal({ close, children }) {
     </dialog>
   );
 }
+function Rows({ children, custom }) {
+  const names = custom?.rows || [];
+  const rank = (row) => {
+    const key = row.props.group || row.props.name;
+    return names.includes(key) ? names.indexOf(key) : names.length;
+  };
+  return (
+    <div className="rows">
+      {React.Children.toArray(children)
+        .filter(
+          (row) => !custom?.hidden?.includes(row.props.group || row.props.name),
+        )
+        .sort((a, b) => rank(a) - rank(b))}
+    </div>
+  );
+}
 function Row({ name, Icon, items, card, more }) {
   const rail = useRef();
   const slide = (d) =>
@@ -137,7 +154,9 @@ function Row({ name, Icon, items, card, more }) {
         </div>
       </div>
       <div className="rail" ref={rail}>
-        {items.map(card)}
+        {items.map((m, i) =>
+          card(m, name === "Top 10 por nota" ? i + 1 : null),
+        )}
       </div>
     </section>
   ) : null;
@@ -145,7 +164,7 @@ function Row({ name, Icon, items, card, more }) {
 function App() {
   const [films, storeFilms] = use(() => enrich(seed));
   const setFilms = (rows) => storeFilms(enrich(rows));
-  const byId = new Map(films.map((m) => [m.id, m]));
+  const byId = useMemo(() => new Map(films.map((m) => [m.id, m])), [films]);
   const available = (ids) => ids.map((id) => byId.get(id)).filter(Boolean);
   const picks = available(selection);
   const genres = [...new Set(films.flatMap((m) => m.genres))].sort();
@@ -172,7 +191,11 @@ function App() {
     [room, setRoom] = use(""),
     [pending, saveAfter] = use(null);
   const [monitor, enableMonitor] = use(false);
-  usePresence(monitor, modal === "play", location.hash ? room : "");
+  const reportIssue = usePresence(
+    monitor,
+    modal === "play",
+    location.hash ? room : "",
+  );
   const film = byId.get(selected.id) || selected;
   const [shelf, patch, warning] = useShelf(user);
   const [shared] = use(() =>
@@ -187,8 +210,25 @@ function App() {
   const [filters, refine] = use({});
   const [restart, resetPosition] = use(false);
   const epoch = useRef(0);
+  const pins = useMemo(
+    () => [
+      ...new Set([
+        ...films
+          .filter(
+            (m) =>
+              shelf.custom?.genres?.some((g) => m.genres.includes(g)) &&
+              !shelf[m.id]?.dismiss &&
+              shelf[m.id]?.vote !== -1,
+          )
+          .slice(0, 5)
+          .map((m) => m.id),
+        ...highlights,
+      ]),
+    ],
+    [films, shelf.custom?.genres],
+  );
   const { heroRef, order, index, paused, toggle, goTo, setFocused } =
-    useCarousel(films, highlights, page === "Início" && !modal);
+    useCarousel(films, pins, page === "Início" && !modal);
   const featured = available(order);
   const startDot = Math.floor(index / 7) * 7;
   const hero = featured[index],
@@ -277,9 +317,12 @@ function App() {
   useEffect(() => {
     api("me").catch(() => fail("Servidor indisponível."));
     let cancelled = false,
-      busy = false;
+      busy = false,
+      last = 0,
+      signature = "";
     async function refresh() {
-      if (document.hidden || busy) return;
+      if (document.hidden || busy || Date.now() - last < 30000) return;
+      last = Date.now();
       busy = true;
       try {
         const response = await fetch("/api/catalog", {
@@ -288,7 +331,13 @@ function App() {
         });
         if (!response.ok) return;
         const rows = await response.json();
-        if (!cancelled && Array.isArray(rows) && rows.length) setFilms(rows);
+        if (!cancelled && Array.isArray(rows) && rows.length) {
+          const key = JSON.stringify(rows);
+          if (key !== signature) {
+            signature = key;
+            setFilms(rows);
+          }
+        }
       } catch {
         /* Mantém o último catálogo carregado. */
       } finally {
@@ -351,14 +400,18 @@ function App() {
       history.replaceState(null, "", "/");
     if (location.hash && page !== "Lives") history.replaceState(null, "", "/");
   }
+  const scroll = useRef(new Map());
   function go(p) {
+    scroll.current.set(page, window.scrollY);
     close();
     if (page === "Lives" && p !== page) history.replaceState(null, "", "/");
     search("");
     filter("");
     refine({});
     setPage(p);
-    window.scrollTo(0, 0);
+    requestAnimationFrame(() =>
+      window.scrollTo(0, p === page ? 0 : scroll.current.get(p) || 0),
+    );
   }
   function save(m) {
     if (!user) {
@@ -396,13 +449,20 @@ function App() {
       wait(false);
     }
   }
-  function card(m) {
+  function card(m, rank) {
     const s = status(m);
     return (
       <Preview key={m.id} movie={m} open={open} disabled={!!modal}>
+        {rank && <span className="chartRank">{rank}</span>}
         {!!s.saved && <Bookmark className="flag" fill="currentColor" />}
         <span className="hover">
           <Play fill="white" />
+          <span className="quickMeta">
+            {m.minutes ? m.minutes + " min · " : ""}
+            {m.rating ? "★ " + m.rating : ""}
+            <br />
+            {m.genres.slice(0, 2).join(" · ")}
+          </span>
         </span>
         {s.done && <span className="seenMovie">✓ Assistido</span>}
         {s.resume && <progress value={s.position} max={s.duration} />}
@@ -612,7 +672,7 @@ function App() {
               </div>
             )}
           </main>
-          <div className="rows">
+          <Rows custom={shelf.custom}>
             <Row
               name="Continuar assistindo"
               Icon={History}
@@ -627,6 +687,7 @@ function App() {
               more={() => go("Minha lista")}
             />
             <Row
+              group="Recomendações"
               name={
                 historyItems[0]
                   ? "Porque você assistiu a " + historyItems[0].title
@@ -732,7 +793,7 @@ function App() {
                 }}
               />
             ))}
-          </div>
+          </Rows>
         </>
       ) : (
         <main className="catalog">
@@ -878,6 +939,7 @@ function App() {
               open("play", m);
             }
           }}
+          reportIssue={reportIssue}
           identity={user ? { name: user.name, avatar: user.avatar } : null}
           extras={{
             intro: film.extra?.intro,

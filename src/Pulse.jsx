@@ -48,6 +48,64 @@ export function useViewing(ref, room, patch, privateMode) {
     };
   }, [privateMode]);
 }
+function RowPrefs({ shelf, patch }) {
+  const defaults = [
+    "Continuar assistindo",
+    "Minha lista",
+    "Recomendações",
+    "Para você",
+    "Em até 90 minutos",
+    "Seus gêneros favoritos",
+    "Seleção CineCorp",
+    "Adicionados recentemente",
+    "Top 10 por nota",
+    "Histórico",
+    "Ação",
+    "Animação",
+    "Aventura",
+    "Drama",
+  ];
+  const names = [...new Set([...(shelf.custom?.rows || []), ...defaults])],
+    hidden = shelf.custom?.hidden || [];
+  return (
+    <details>
+      <summary>Organizar página inicial</summary>
+      {names.map((name, i) => (
+        <div className="utility" key={name}>
+          <label>
+            <input
+              type="checkbox"
+              checked={!hidden.includes(name)}
+              onChange={(e) =>
+                patch("custom", {
+                  hidden: e.target.checked
+                    ? hidden.filter((n) => n !== name)
+                    : [...hidden, name],
+                })
+              }
+            />
+            {name}
+          </label>
+          <button
+            disabled={!i}
+            aria-label={"Subir " + name}
+            onClick={() => {
+              const rows = [...names];
+              rows.splice(i, 1);
+              rows.splice(i - 1, 0, name);
+              patch("custom", { rows });
+            }}
+          >
+            ↑
+          </button>
+        </div>
+      ))}
+      <button onClick={() => patch("custom", { rows: [], hidden: [] })}>
+        Restaurar ordem e visibilidade
+      </button>
+    </details>
+  );
+}
 export function Pulse({ shelf, films, patch, open, genres }) {
   const days = Object.entries(shelf.metrics || {}),
     month = new Date().toLocaleDateString("sv-SE").slice(0, 7);
@@ -105,6 +163,7 @@ export function Pulse({ shelf, films, patch, open, genres }) {
         />{" "}
         Assistir sem salvar posição, histórico ou tempo
       </label>
+      <RowPrefs shelf={shelf} patch={patch} />
       <h3>Gêneros favoritos</h3>
       <div className="utility">
         {genres.map((g) => (

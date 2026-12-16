@@ -322,7 +322,20 @@ export function Explore({
   return (
     <div className="utility">
       <details>
-        <summary>Mais filtros e buscas salvas</summary>
+        <summary>
+          Mais filtros e buscas salvas
+          {filters.resolution || filters.second || filters.audio ? " •" : ""}
+        </summary>
+        <select
+          aria-label="Resolução conhecida"
+          value={filters.resolution || ""}
+          onChange={(e) => set({ ...filters, resolution: e.target.value })}
+        >
+          <option value="">Resolução conhecida</option>
+          <option value="720">HD ou maior</option>
+          <option value="1080">Full HD ou maior</option>
+          <option value="2160">4K</option>
+        </select>
         <select
           aria-label="Segundo gênero"
           value={filters.second || ""}

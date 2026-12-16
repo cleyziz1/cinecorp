@@ -27,6 +27,7 @@ const clock = (t) =>
 export default function Player({
   preferences,
   identity,
+  reportIssue,
   switchFilm,
   movie,
   room,
@@ -411,7 +412,12 @@ export default function Player({
   });
   useEffect(() => {
     if (!room || !count) return;
-    const t = setTimeout(() => send({ kind: "loading", value: loading }), 700);
+    const t = setTimeout(() => {
+      if (sock.current?.readyState === 1)
+        sock.current.send(
+          JSON.stringify({ action: { kind: "loading", value: loading } }),
+        );
+    }, 700);
     return () => clearTimeout(t);
   }, [loading, room, count]);
   const [previewing, preview] = use(false);
@@ -502,6 +508,7 @@ export default function Player({
           picture,
           setPicture,
           language,
+          reportIssue,
           panel,
           show,
           options,

@@ -98,6 +98,9 @@ export function browse(items, status, filters, query, genre) {
       mins = m.minutes || Math.round(s.duration / 60);
     return (
       (!genre || m.genres.includes(genre)) &&
+      (!filters.resolution || +s.height >= +filters.resolution) &&
+      (!filters.second || m.genres.includes(filters.second)) &&
+      (!filters.audio || s.audio?.includes(filters.audio)) &&
       matches(m, query) &&
       (!year || Number(m.year) >= +year) &&
       (!until || (+m.year > 0 && Number(m.year) <= +until)) &&
@@ -111,6 +114,8 @@ export function browse(items, status, filters, query, genre) {
           fresh: !s.started,
           resume: s.resume,
           liked: s.vote === 1,
+          favorite: s.favorite,
+          again: s.again,
         }[mode])
     );
   });

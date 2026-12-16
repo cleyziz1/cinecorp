@@ -1,5 +1,5 @@
 // Sinais efêmeros de filmes, sem acesso ao relógio ou ao banco de contas.
-export function filmSession(peers, read, write) {
+export function filmSession(peers, read, write, promote) {
   const snapshot = () => {
     const votes = new Map(),
       scores = [],
@@ -19,6 +19,7 @@ export function filmSession(peers, read, write) {
       members: peers.map((p, i) => {
         const s = read(p) || {};
         return {
+          id: s.memberId,
           name: s.name || "Visitante " + (i + 1),
           avatar: s.avatar ?? i % 9,
           ready: !!s.ready,
@@ -27,6 +28,7 @@ export function filmSession(peers, read, write) {
           reactionUntil: s.reactionUntil || 0,
         };
       }),
+      shared: !!(peers.length && read(peers[0])?.shared),
       locked: peers.length > 0 && !!read(peers[0])?.locked,
       votes: [...votes].sort((a, b) => b[1] - a[1]),
       queue,
@@ -42,6 +44,47 @@ export function filmSession(peers, read, write) {
     const s = { ...read(peer) };
     if (s.sent && now - s.sent < 250) return false;
     if (
+      peer === peers[0] &&
+      ["transfer", "remove"].includes(kind) &&
+      typeof value === "string"
+    ) {
+      const target = peers.slice(1).find((x) => read(x)?.memberId === value);
+      if (!target) return false;
+      if (kind === "remove") {
+        target.close(4001, "Saída da sala");
+        return true;
+      }
+      if (!promote) return false;
+      write(target, {
+        ...read(target),
+        locked: !!s.locked,
+        shared: !!s.shared,
+        until: s.until || 0,
+      });
+      write(peer, { ...s, locked: false, shared: false, until: 0, sent: now });
+      promote(target);
+      return true;
+    }
+    if (
+      peer === peers[0] &&
+      kind === "next" &&
+      typeof value === "string" &&
+      snapshot().queue.includes(value)
+    ) {
+      write(peer, { ...s, sent: now });
+      for (const p of peers)
+        p.send(
+          JSON.stringify({
+            host: p === peers[0],
+            count: peers.length,
+            next: value,
+          }),
+        );
+      return true;
+    }
+    if (peer === peers[0] && kind === "shared" && typeof value === "boolean")
+      s.shared = value;
+    else if (
       kind === "profile" &&
       typeof value?.name === "string" &&
       value.name.trim().length > 0 &&
@@ -89,7 +132,11 @@ export function filmSession(peers, read, write) {
     )
       s.until = now + value * 60000;
     else return false;
-    write(peer, { ...s, sent: now });
+    write(peer, {
+      ...s,
+      memberId: s.memberId || crypto.randomUUID(),
+      sent: now,
+    });
     const session = snapshot();
     // Clientes antigos só distinguem avisos de presença e o relógio.
     for (const p of peers)

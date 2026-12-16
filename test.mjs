@@ -1,3 +1,5 @@
+import { pack, unpack, restore } from "./src/backup.js";
+import { activity, observe, audit } from "./src/activity.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "./server.mjs";
@@ -186,6 +188,123 @@ test("Acesso administrativo negado, recuperação de uso único e revogação", 
     200,
   );
   assert.equal((await send("login", creds)).statusCode, 200);
+});
+test("Painel tem contagem agregada e nunca autoriza publicação com amostra vazia", () => {
+  const room = crypto.randomUUID();
+  assert.equal(observe("x"), null);
+  assert.equal(observe(JSON.stringify({ watch: true, room: "abc" })), null);
+  const p = observe(JSON.stringify({ watch: true, room, name: "Ignorado" }));
+  assert.deepEqual(p, { watch: true, room });
+  const report = activity([p, p, { watch: false }]);
+  assert.equal(report.online, 3);
+  assert.equal(report.watching, 2);
+  assert.equal(report.rooms, 1);
+  assert(activity([]).blocked);
+  assert(audit([{ id: "1", title: "Teste" }])[0].missing.includes("minutes"));
+});
+test("Coleções portáveis preservam progresso sem exportar dados privados", () => {
+  const row = { vote: 1, bookmark: 14, position: 27, stamp: 13 };
+  const shelf = {
+    [movie]: row,
+    options: { crew: "hover", private: true },
+    custom: { lists: [{ name: "Casa", ids: [movie] }] },
+    friends: { names: ["Privado"] },
+  };
+  const data = pack(shelf);
+  assert.equal(data.options.private, undefined);
+  assert(!JSON.stringify(data).includes("Privado"));
+  assert.equal(data.films[movie].position, undefined);
+  assert.equal(restore(shelf, data)[movie].position, 27);
+  assert.throws(() =>
+    unpack({ ...data, lists: [{ name: "Inválida", ids: ["link"] }] }),
+  );
+  assert.throws(() => unpack({ ...data, admin: true }));
+});
+test("Cópia manual exige sessão e identificador da mesma conta", async (t) => {
+  const a = await createApp(":memory:", {
+    fetch: async () => {
+      throw Error("offline");
+    },
+  });
+  t.after(() => a.close());
+  const send = (route, payload, cookie = "") =>
+    a.inject({
+      method: "POST",
+      url: "/api/" + route,
+      headers: { host: "localhost", origin: "http://localhost", cookie },
+      payload,
+    });
+  const first = await send("register", creds);
+  const accountId = first.json().user.id;
+  const sid = first.headers["set-cookie"].split(";")[0];
+  const data = {
+    action: "backup",
+    accountId,
+    backup: pack({ [movie]: { vote: 1 } }),
+  };
+  assert.equal((await send("save", data)).statusCode, 401);
+  assert.equal(
+    (await send("save", { ...data, accountId: 999 }, sid)).statusCode,
+    409,
+  );
+  assert.equal(
+    (await send("save", { ...data, backup: {} }, sid)).statusCode,
+    400,
+  );
+  assert.equal((await send("save", data, sid)).statusCode, 200);
+  assert.deepEqual(
+    (await send("save", { action: "restore", accountId }, sid)).json().backup,
+    data.backup,
+  );
+  const second = await send("register", {
+    ...creds,
+    email: "guest@example.test",
+  });
+  assert.equal(
+    (
+      await send(
+        "save",
+        { action: "restore", accountId: second.json().user.id },
+        second.headers["set-cookie"].split(";")[0],
+      )
+    ).json().backup,
+    null,
+  );
+});
+test("Controle, reações e troca de filme validam participantes e fila", () => {
+  const peers = [0, 1].map((i) => ({
+    state: { memberId: String(i) },
+    send(raw) {
+      this.last = JSON.parse(raw);
+    },
+    close(code) {
+      this.code = code;
+    },
+  }));
+  const [a, b] = peers;
+  let leader;
+  const room = filmSession(
+    peers,
+    (p) => p.state,
+    (p, s) => (p.state = s),
+    (p) => (leader = p),
+  );
+  const send = (p, kind, value, t) => room.update(p, { kind, value }, t);
+  for (const kind of ["transfer", "remove", "next", "shared", "lock"])
+    assert.equal(send(b, kind, "1", 1), false);
+  assert(!send(b, "profile", { name: "X", avatar: 10 }, 500));
+  assert(send(b, "profile", { name: "Lua", avatar: 2 }, 1000));
+  assert.equal(room.snapshot().members[1].name, "Lua");
+  assert(!send(b, "reaction", "texto", 1500));
+  assert(send(b, "reaction", "👏", 1800));
+  assert(!send(a, "next", movie, 2000));
+  assert(send(b, "suggestion", movie, 2300));
+  assert(send(a, "next", movie, 3000));
+  assert.equal(b.last.next, movie);
+  assert(send(a, "lock", true, 4000));
+  assert(send(a, "transfer", "1", 5000));
+  assert.equal(leader, b);
+  assert(b.state.locked);
 });
 test("origem e avatar inválidos", async () => {
   assert.equal(

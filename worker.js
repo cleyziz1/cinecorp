@@ -1,3 +1,4 @@
+import { unpack } from "./src/backup.js";
 import { activity, observe } from "./src/activity.js";
 import {
   animeRoute,
@@ -175,6 +176,19 @@ export class Account extends DurableObject {
     if (op === "me") return result();
     if (data.accountId != null && data.accountId !== libraryId)
       return bad("Conta alterada. Atualize a página.", 409);
+    if (["backup", "restore"].includes(data.action)) {
+      if (data.accountId !== libraryId) return bad("Confirme a conta.", 409);
+      if (data.action === "restore")
+        return json({ backup: db.get("backup") || null });
+      try {
+        const backup = unpack(data.backup);
+        if (JSON.stringify(backup).length > 6800) throw Error();
+        db.put("backup", backup);
+        return json({ ok: true });
+      } catch {
+        return bad("Cópia inválida ou muito grande.");
+      }
+    }
     const { avatar, movie: key, saved, position, duration } = data;
     if (avatar !== undefined) {
       const profile = updateProfile(user, data);
@@ -236,6 +250,13 @@ export class Room extends DurableObject {
       peers,
       (p) => p.deserializeAttachment()?.film,
       (p, film) => p.serializeAttachment({ order: this.order(p), film }),
+      (target) => {
+        target.serializeAttachment({
+          ...target.deserializeAttachment(),
+          order: this.order(peers[0]) - 1,
+        });
+        this.announce();
+      },
     );
   }
   announce() {
@@ -288,7 +309,10 @@ export class Room extends DurableObject {
     if (peers.length >= 12) return bad("Sala cheia", 409);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment(peers.length ? this.order(peers.at(-1)) + 1 : 1);
+    server.serializeAttachment({
+      order: peers.length ? this.order(peers.at(-1)) + 1 : 1,
+      film: { memberId: crypto.randomUUID() },
+    });
     this.announce();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -324,7 +348,11 @@ export class Room extends DurableObject {
         this.social(peers).update(ws, message.action);
         return;
       }
-      if (ws !== peers[0]) return;
+      if (
+        !peers.includes(ws) ||
+        (ws !== peers[0] && !peers[0]?.deserializeAttachment()?.film?.shared)
+      )
+        return;
       const { time, paused } = message;
       if (
         Number.isFinite(time) &&
@@ -332,7 +360,9 @@ export class Room extends DurableObject {
         time < 86400 &&
         typeof paused === "boolean"
       )
-        peers.slice(1).forEach((p) => p.send(JSON.stringify({ time, paused })));
+        peers
+          .filter((p) => p !== ws)
+          .forEach((p) => p.send(JSON.stringify({ time, paused })));
     } catch {}
   }
 }

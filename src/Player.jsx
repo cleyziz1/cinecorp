@@ -1,3 +1,4 @@
+import { useViewing } from "./Pulse";
 import { Extras } from "./Extras";
 import Timeline from "./Timeline";
 import { aiMovies, detailPlan } from "./detailPlan";
@@ -26,6 +27,7 @@ const clock = (t) =>
 export default function Player({
   preferences,
   identity,
+  switchFilm,
   movie,
   room,
   start,
@@ -43,6 +45,7 @@ export default function Player({
     reconnect = useRef(),
     host = useRef(!room),
     timer = useRef();
+  useViewing(ref, room, patch, options.private);
   const [playing, play] = use(false),
     [offline, disconnected] = use(false),
     [panel, show] = use(false),
@@ -137,6 +140,7 @@ export default function Player({
   const [language, report] = use("Verificando áudio…");
   useEffect(() => {
     if (
+      !options.private &&
       language &&
       language !== "Verificando áudio…" &&
       !language.includes("processamento") &&
@@ -176,14 +180,27 @@ export default function Player({
         JSON.stringify({ time: v.currentTime, paused: v.paused }),
       );
   }
+  const canControl = host.current || !!session?.shared;
+  function delegate(time, paused) {
+    if (!host.current && session?.shared && sock.current?.readyState === 1)
+      sock.current.send(JSON.stringify({ time, paused }));
+  }
   function toggle() {
     const v = ref.current;
-    if (v.paused) v.play().catch(() => display(true));
-    else if (host.current) v.pause();
+    if (v.paused)
+      v.play()
+        .then(() => delegate(v.currentTime, false))
+        .catch(() => display(true));
+    else if (canControl) {
+      v.pause();
+      delegate(v.currentTime, true);
+    }
   }
   function seek(t) {
-    if (host.current && duration)
+    if (canControl && duration) {
       ref.current.currentTime = Math.max(0, Math.min(duration, t));
+      delegate(ref.current.currentTime, ref.current.paused);
+    }
   }
   function full() {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -212,6 +229,7 @@ export default function Player({
     v.addEventListener("ended", save);
     const progress = setInterval(save, 10000);
     window.addEventListener("pagehide", save);
+    let transition;
     let interval,
       redial,
       attempt = 0;
@@ -238,6 +256,14 @@ export default function Player({
         };
         ws.onmessage = (e) => {
           const data = JSON.parse(e.data);
+          if (data.next) {
+            clearTimeout(transition);
+            transition = setTimeout(
+              () => switchFilm(data.next),
+              data.host ? 0 : 1100,
+            );
+            return;
+          }
           if (data.session) {
             updateSession(data.session);
             if (data.activity || !("host" in data)) return;
@@ -261,8 +287,12 @@ export default function Player({
         ws.onclose = (event) => {
           if (event.code === 1006 && attempt < 3)
             redial = setTimeout(() => reconnect.current(), 4000 * ++attempt);
-          disconnected(true);
-          notice("Sala desconectada. Reprodução individual.");
+          disconnected(event.code !== 4001);
+          notice(
+            event.code === 4001
+              ? "Você saiu da sala. Reprodução individual."
+              : "Sala desconectada. Reprodução individual.",
+          );
           host.current = true;
           updateSession(null);
           people(0);
@@ -279,6 +309,7 @@ export default function Player({
       window.removeEventListener("pagehide", save);
       clearInterval(progress);
       clearInterval(interval);
+      clearTimeout(transition);
       clearTimeout(redial);
       if (sock.current) {
         sock.current.onmessage = sock.current.onclose = null;
@@ -357,14 +388,14 @@ export default function Player({
           break;
         case "l":
         case "arrowright":
-          if (host.current) {
+          if (canControl) {
             seek(time + (e.shiftKey ? 30 : 10));
             hint(e.shiftKey ? "+30 s" : "+10 s");
           }
           break;
         case "j":
         case "arrowleft":
-          if (host.current) {
+          if (canControl) {
             seek(time - (e.shiftKey ? 30 : 10));
             hint(e.shiftKey ? "−30 s" : "−10 s");
           }
@@ -418,7 +449,7 @@ export default function Player({
             recovery.current < v.duration - 8
           )
             v.currentTime = recovery.current;
-          patch(movie.id, { height: v.videoHeight });
+          if (!options.private) patch(movie.id, { height: v.videoHeight });
         }}
         onDurationChange={(e) => {
           if (Number.isFinite(e.target.duration)) total(e.target.duration);
@@ -592,7 +623,7 @@ export default function Player({
           src={endpoint + "/api/play/" + movie.id + "/storyboard.jpg"}
           time={time}
           duration={duration}
-          disabled={!host.current}
+          disabled={!canControl}
           seek={seek}
           clock={clock}
           preview={preview}
@@ -601,19 +632,19 @@ export default function Player({
           <button
             aria-label={playing ? "Pausar" : "Tocar"}
             onClick={toggle}
-            disabled={!host.current && playing}
+            disabled={!canControl && playing}
           >
             {playing ? <Pause /> : <Play />}
           </button>
           <button
             aria-label="Voltar 10 segundos"
-            disabled={!host.current}
+            disabled={!canControl}
             onClick={() => seek(time - 10)}
           >
             <RotateCcw />
           </button>
           <button
-            disabled={!host.current}
+            disabled={!canControl}
             aria-label="Avançar 10 segundos"
             onClick={() => seek(time + 10)}
           >

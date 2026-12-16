@@ -1,3 +1,4 @@
+import { unpack } from "./src/backup.js";
 import { activity, observe } from "./src/activity.js";
 import {
   animeRoute,
@@ -38,6 +39,7 @@ export async function createApp(path = "cine.sqlite", source = globalThis) {
   const app = Fastify({ bodyLimit: 8192 });
   const db = new DatabaseSync(path);
   db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name TEXT,salt TEXT,password BLOB,avatar INTEGER);
+CREATE TABLE IF NOT EXISTS backups(uid INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS recovery(uid INTEGER PRIMARY KEY,digest TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS preferences(uid INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
@@ -236,6 +238,24 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     const uid = r.user.id;
     if (r.body?.accountId != null && r.body.accountId !== uid)
       return bad(res, "Conta alterada. Atualize a página.", 409);
+    if (["backup", "restore"].includes(r.body?.action)) {
+      if (r.body.accountId !== uid) return bad(res, "Confirme a conta.", 409);
+      if (r.body.action === "restore")
+        return {
+          backup: JSON.parse(
+            sql("SELECT data FROM backups WHERE uid=?").get(uid)?.data ||
+              "null",
+          ),
+        };
+      try {
+        const backup = JSON.stringify(unpack(r.body.backup));
+        if (backup.length > 6800) throw Error();
+        sql("INSERT OR REPLACE INTO backups VALUES(?,?)").run(uid, backup);
+        return { ok: true };
+      } catch {
+        return bad(res, "Cópia inválida ou muito grande.");
+      }
+    }
     if (avatar !== undefined) {
       const profile = updateProfile(account(r.user), r.body);
       if (!profile) return bad(res, "Confira o apelido e as preferências.");
@@ -349,6 +369,7 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     if (peers.values().next().value?.filmState?.locked) return ws.close(1008);
     if (peers.size >= 12) return ws.close();
     rooms.set(id, peers);
+    ws.filmState = { memberId: crypto.randomUUID() };
     peers.add(ws);
     const social = () =>
       filmSession(
@@ -356,6 +377,13 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
         (p) => p.filmState,
         (p, s) => {
           p.filmState = s;
+        },
+        (target) => {
+          const list = [...peers];
+          peers.clear();
+          peers.add(target);
+          list.forEach((p) => peers.add(p));
+          announce();
         },
       );
     const announce = () =>
@@ -374,7 +402,12 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       try {
         const message = JSON.parse(raw);
         if (message.action) return social().update(ws, message.action);
-        if (peers.values().next().value !== ws) return;
+        if (
+          !peers.has(ws) ||
+          (peers.values().next().value !== ws &&
+            !peers.values().next().value?.filmState?.shared)
+        )
+          return;
         const { time, paused } = message;
         if (
           Number.isFinite(time) &&

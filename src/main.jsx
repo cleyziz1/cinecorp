@@ -1,3 +1,5 @@
+import { Pulse } from "./Pulse";
+import { LibraryTools, ListChoice, Explore } from "./LibraryTools";
 import { Editorial, enrich, orderBySaga } from "./Editorial";
 import { Security, Dashboard, usePresence } from "./Control";
 import "./studio.css";
@@ -154,7 +156,9 @@ function App() {
         ? "Animes"
         : location.hash.startsWith("#live/")
           ? "Lives"
-          : "Início",
+          : new URLSearchParams(location.search).has("lista")
+            ? "Minha lista"
+            : "Início",
     ),
     [modal, show] = use(""),
     [selected, select] = use(seed[7]),
@@ -171,6 +175,15 @@ function App() {
   usePresence(monitor, modal === "play", location.hash ? room : "");
   const film = byId.get(selected.id) || selected;
   const [shelf, patch, warning] = useShelf(user);
+  const [shared] = use(() =>
+    [
+      ...new Set(
+        (new URLSearchParams(location.search).get("lista") || "")
+          .split(",")
+          .filter((id) => /^[a-f0-9]{12}$/.test(id)),
+      ),
+    ].slice(0, 200),
+  );
   const [filters, refine] = use({});
   const [restart, resetPosition] = use(false);
   const epoch = useRef(0);
@@ -464,6 +477,13 @@ function App() {
           ))}
         </nav>
         <div className="tools">
+          <button
+            title="Novidades, preferências e tempo assistido"
+            aria-label="Seu CineCorp"
+            onClick={() => open("pulse")}
+          >
+            <History size={21} />
+          </button>
           <button aria-label="Pesquisar" onClick={() => go("Busca")}>
             <Search />
           </button>
@@ -649,6 +669,20 @@ function App() {
               card={card}
             />
             <Row
+              name="Seus gêneros favoritos"
+              Icon={Star}
+              items={films
+                .filter(
+                  (m) =>
+                    shelf.custom?.genres?.some((g) => m.genres.includes(g)) &&
+                    !status(m).started &&
+                    !status(m).dismiss &&
+                    status(m).vote !== -1,
+                )
+                .slice(0, 12)}
+              card={card}
+            />
+            <Row
               name="Seleção CineCorp"
               Icon={Flame}
               items={picks}
@@ -703,6 +737,28 @@ function App() {
       ) : (
         <main className="catalog">
           <h2>{page}</h2>
+          {page === "Minha lista" && (
+            <LibraryTools
+              key={user?.id || "guest"}
+              {...{ user, shelf, byId, patch, open }}
+              shared={shared.filter((id) => byId.has(id))}
+            />
+          )}
+          <Explore
+            {...{
+              genres,
+              filters,
+              set: refine,
+              genre,
+              filter,
+              query,
+              search,
+              shelf,
+              patch,
+              films: visible,
+              open,
+            }}
+          />
           {page === "Assistir junto" && (
             <p>
               Escolha um filme e compartilhe o convite. Quem entrar primeiro
@@ -815,6 +871,13 @@ function App() {
         <Player
           key={film.id + ":" + (user?.id ?? "guest")}
           movie={film}
+          switchFilm={(id) => {
+            const m = byId.get(id);
+            if (m && m.id !== film.id) {
+              history.replaceState(null, "", "/#" + id + "/" + room);
+              open("play", m);
+            }
+          }}
           identity={user ? { name: user.name, avatar: user.avatar } : null}
           extras={{
             intro: film.extra?.intro,
@@ -830,8 +893,13 @@ function App() {
           }}
           room={location.hash ? room : ""}
           preferences={user?.preferences || defaults}
-          start={!restart && status(film).resume ? status(film).position : 0}
+          start={
+            !shelf.options?.private && !restart && status(film).resume
+              ? status(film).position
+              : 0
+          }
           onSave={(data) => {
+            if (shelf.options?.private) return;
             const changes = {
               stamp: Date.now(),
               done: data.position === 0 || data.position >= data.duration - 8,
@@ -849,7 +917,9 @@ function App() {
       ) : (
         modal && (
           <Modal close={close}>
-            {["security", "recover"].includes(modal) ? (
+            {modal === "pulse" ? (
+              <Pulse {...{ shelf, films, patch, open, genres }} />
+            ) : ["security", "recover"].includes(modal) ? (
               <Security
                 recover={modal === "recover"}
                 finish={() => {
@@ -881,6 +951,13 @@ function App() {
                   <Meta m={film} />
                   <p>{film.overview}</p>
                   {actions(film, true)}
+                  <ListChoice
+                    key={"choice" + film.id}
+                    film={film}
+                    entry={status(film)}
+                    patch={patch}
+                    lists={shelf.custom?.lists || []}
+                  />
                   <Editorial
                     key={film.id}
                     film={film}

@@ -346,6 +346,49 @@ export function Extras({
             {room && session && (
               <>
                 <h3>Sessão · {session.ready} prontos</h3>
+                {host && (
+                  <details>
+                    <summary>Gerenciar sala</summary>
+                    <button onClick={() => action("shared", !session.shared)}>
+                      {session.shared
+                        ? "Só anfitrião controla"
+                        : "Permitir controle por todos"}
+                    </button>
+                    {session.members?.slice(1).map((m) => (
+                      <div key={m.id} className="utility">
+                        <small>{m.name}</small>
+                        <button onClick={() => action("transfer", m.id)}>
+                          Transferir controle
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (confirm("Remover " + m.name + " da sessão?"))
+                              action("remove", m.id);
+                          }}
+                        >
+                          Remover
+                        </button>
+                      </div>
+                    ))}
+                  </details>
+                )}
+                {session.shared && <small>Todos podem pausar e avançar.</small>}
+                {host &&
+                  session.queue
+                    .filter(
+                      (id) => id !== movie.id && films.some((m) => m.id === id),
+                    )
+                    .map((id) => (
+                      <button
+                        key={id}
+                        onClick={() => {
+                          if (confirm("Trocar o filme para todos?"))
+                            action("next", id);
+                        }}
+                      >
+                        Assistir juntos agora · {title(id)}
+                      </button>
+                    ))}
                 <label>
                   Participantes
                   <select

@@ -36,6 +36,7 @@
   "git": {
     "deploymentEnabled": {
       "codex/corp-auto": false,
+      "codex/corp-auto-fix": false,
       "claude/corp-auto-qa": false,
       "codex/corp-livre": false,
       "codex/corp-evolucao": false,

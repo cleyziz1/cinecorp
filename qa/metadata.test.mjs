@@ -46,6 +46,7 @@ function fixture() {
   const calls = [];
   const fetch = async (url, init) => {
     assert.equal(url.host, "api.themoviedb.org");
+    assert.equal(init.redirect, "manual");
     assert.equal(init.headers.Authorization, "Bearer fake");
     assert.ok(!String(url).includes("private_file"));
     calls.push(url);
@@ -155,4 +156,16 @@ test("Sem chave, usa Cinemeta sem credencial", async () => {
     });
   });
   assert.equal((await p.search("O Filme"))[0].id, "tt1234567");
+});
+
+test("Não envia token a redirecionamentos da fonte", async () => {
+  const { db } = fixture();
+  let calls = 0;
+  const p = provider(db, env, async (url, init) => {
+    calls++;
+    assert.equal(init.redirect, "manual");
+    return Response.redirect("https://example.org/");
+  });
+  await assert.rejects(p.search("Filme"), /provider/);
+  assert.equal(calls, 1);
 });

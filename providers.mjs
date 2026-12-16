@@ -38,7 +38,7 @@ export function provider(db, env, request = fetch) {
     db.put("daily", { ...b, count: b.count + 1 });
     const r = await request(url, {
       headers: token ? { Authorization: "Bearer " + token } : {},
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(3900),
     });
     if (!r.ok) {

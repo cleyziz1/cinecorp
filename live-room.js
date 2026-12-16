@@ -3,31 +3,65 @@ import { liveSource } from "./src/live.js";
 const valid = (key) =>
   typeof key === "string" && key.length <= 40 && !!liveSource(key);
 const send = (socket, data) => {
-  if (socket.readyState === 1) socket.send(JSON.stringify(data));
+  if (socket.readyState !== 1) return;
+  try {
+    socket.send(JSON.stringify(data));
+  } catch {
+    /* Uma aba em fechamento não interrompe a entrega às outras. */
+  }
 };
 
-// A sala existe enquanto o socket do anfitrião existir. No Worker, o anexo
-// fica associado à conexão mesmo após a hibernação do Durable Object.
-export function liveRoom(sockets, read, write) {
+// Reserva temporária do objeto da sala, sem gravar a fila no banco.
+export function liveGrace(expire) {
+  let pending, timer;
+  function clear() {
+    clearTimeout(timer);
+    pending = null;
+  }
+  return {
+    get() {
+      return pending?.until > Date.now() ? pending : null;
+    },
+    hold(state) {
+      clear();
+      pending = { ...state, until: Date.now() + 45000 };
+      timer = setTimeout(() => {
+        clear();
+        expire();
+      }, 45000);
+      timer.unref?.();
+    },
+    clear,
+  };
+}
+export function liveRoom(sockets, read, write, grace) {
   const peers = [...sockets].filter((p) => p.readyState === 1);
-  const host = peers.find((p) => read(p)?.role === "host");
-  const state = host && read(host);
-  const count = () => peers.filter((p) => read(p)?.role !== "lobby").length;
+  const owner = () => peers.find((p) => read(p)?.role === "host");
+  const host = owner();
+  const state = host ? read(host) : grace?.get();
+  const count = () => peers.filter((p) => read(p)?.role === "guest").length + 1;
   function announce() {
-    const owner = peers.find((p) => read(p)?.role === "host");
-    const current = owner && read(owner);
-    const size = owner ? count() : 0;
+    const active = owner();
+    const current = active ? read(active) : grace?.get();
+    const size = current ? count() : 0;
     for (const p of peers) {
-      if (!owner && read(p)?.role === "guest") write(p, { role: "lobby" });
+      if (!current && read(p)?.role === "guest") write(p, { role: "lobby" });
       const role = read(p)?.role || "lobby";
       send(p, {
         type: "room",
         role,
         count: size,
         key: current?.key || "",
+        session: current?.session,
+        recovering: !!current && !active,
+        ticket: role === "host" ? current.ticket : undefined,
         queue: role === "guest" ? current.queue : undefined,
       });
     }
+  }
+  function disconnect(p, old = read(p)) {
+    if (old?.role === "host" && !host && old.ticket) grace?.hold(old);
+    announce();
   }
   function message(p, raw) {
     if (typeof raw !== "string" || raw.length > 1024) return p.close(1008);
@@ -40,13 +74,41 @@ export function liveRoom(sockets, read, write) {
     if (!m || !peers.includes(p)) return;
     const role = read(p)?.role;
     const deny = (error) => send(p, { type: "error", error });
+    if (m.type === "ping") return send(p, { type: "pong" });
+    if (m.type === "resume" && role === "lobby") {
+      if (
+        !state?.ticket ||
+        state.ticket !== m.ticket ||
+        state.session !== m.session
+      )
+        return deny("Esta sessão já terminou.");
+      if (host) {
+        write(host, { role: "lobby" });
+        host.close(4000, "replaced");
+      }
+      grace?.clear();
+      write(p, {
+        role: "host",
+        session: state.session,
+        ticket: state.ticket,
+        key: state.key,
+        queue: state.queue,
+      });
+      announce();
+      send(p, { type: "sample" });
+      return;
+    }
     if (m.type === "leave" && role !== "lobby") {
       write(p, { role: "lobby" });
       announce();
       return;
     }
     if (m.type === "join" && role === "lobby") {
-      if (!host || state.key !== m.key)
+      if (
+        !host ||
+        state.key !== m.key ||
+        (m.session && m.session !== state.session)
+      )
         return deny("O conteúdo mudou. Confira a sala e tente novamente.");
       if (count() >= 12) return deny("A sala está cheia.");
       write(p, { role: "guest" });
@@ -81,7 +143,7 @@ export function liveRoom(sockets, read, write) {
       return;
     }
     if (m.type !== "open" && m.type !== "update") return;
-    if (m.type === "open" ? host || role !== "lobby" : p !== host)
+    if (m.type === "open" ? state || role !== "lobby" : p !== host)
       return deny("Apenas o anfitrião pode controlar esta sala.");
     if (
       !valid(m.key) ||
@@ -91,8 +153,14 @@ export function liveRoom(sockets, read, write) {
       new Set([m.key, ...m.queue]).size !== m.queue.length + 1
     )
       return deny("Fila inválida.");
-    write(p, { role: "host", key: m.key, queue: m.queue });
+    write(p, {
+      role: "host",
+      key: m.key,
+      queue: m.queue,
+      session: state?.session || crypto.randomUUID(),
+      ticket: state?.ticket || crypto.randomUUID(),
+    });
     announce();
   }
-  return { announce, message };
+  return { announce, message, disconnect };
 }

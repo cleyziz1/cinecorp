@@ -733,7 +733,7 @@ test("Recusa páginas não suportadas e canais inválidos também no fragmento",
     assert.equal(liveSource(key), null);
 });
 
-import { liveRoom } from "./live-room.js";
+import { liveRoom, liveGrace } from "./live-room.js";
 test("Sala pública: controle exclusivo, entrada explícita, limite e fim da transmissão", () => {
   const sockets = Array.from({ length: 13 }, () => ({
     readyState: 1,
@@ -1438,4 +1438,79 @@ test("Prévia usa a grade do filme sem aceitar URLs externas ou mídia inválida
     (await server.inject("/api/play/abcdef123456/storyboard.jpg")).statusCode,
     404,
   );
+});
+
+test("Sala pública reserva o controle apenas para o anfitrião e não expõe sua credencial", () => {
+  const peer = () => ({
+    readyState: 1,
+    data: { role: "lobby" },
+    send(raw) {
+      this.last = JSON.parse(raw);
+    },
+  });
+  const [host, guest, visitor, back] = Array.from({ length: 4 }, peer);
+  const peers = [host, guest, visitor, back];
+  const grace = liveGrace(() => room().announce());
+  const room = () =>
+    liveRoom(
+      peers,
+      (p) => p.data,
+      (p, d) => (p.data = d),
+      grace,
+    );
+  const send = (p, m) => room().message(p, JSON.stringify(m));
+  const open = { type: "open", key: "kick/gaules", queue: ["M7lc1UVf-VE"] };
+  send(host, open);
+  send(guest, { type: "join", key: open.key });
+  const { ticket, session } = host.data;
+  assert.ok(ticket && session);
+  assert.equal(guest.last.ticket, undefined);
+  assert.equal(visitor.last.ticket, undefined);
+  host.readyState = 3;
+  room().disconnect(host);
+  assert.ok(visitor.last.recovering);
+  assert.equal(guest.data.role, "guest");
+  assert.equal(visitor.last.queue, undefined);
+  send(visitor, open);
+  assert.equal(visitor.last.type, "error");
+  send(visitor, { type: "resume", session, ticket: "outro" });
+  assert.equal(visitor.data.role, "lobby");
+  send(back, { type: "resume", session, ticket });
+  assert.equal(back.data.role, "host");
+  assert.deepEqual(back.data.queue, open.queue);
+  assert.equal(guest.last.count, 2);
+  assert.equal(guest.last.recovering, false);
+  send(back, { type: "leave" });
+  assert.equal(guest.data.role, "lobby");
+  send(visitor, open);
+  send(back, { type: "resume", ticket, session });
+  assert.equal(back.data.role, "lobby");
+  send(guest, { type: "join", key: open.key, session });
+  assert.equal(guest.data.role, "lobby");
+  grace.clear();
+});
+test("Falha de envio a uma aba não interrompe anúncios para as demais", () => {
+  const a = {
+      readyState: 1,
+      send() {
+        throw Error("fechando");
+      },
+    },
+    b = {
+      readyState: 1,
+      send(raw) {
+        this.last = JSON.parse(raw);
+      },
+    };
+  liveRoom(
+    [a, b],
+    (p) => ({
+      role: p === b ? "host" : "guest",
+      key: "kick/gaules",
+      queue: [],
+    }),
+    () => {},
+  ).announce();
+  assert.equal(b.last.role, "host");
+  assert.equal(b.last.count, 2);
 });

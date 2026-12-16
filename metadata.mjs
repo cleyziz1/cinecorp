@@ -111,6 +111,7 @@ export class Metadata {
           (!needs(m) && !x.issue && !all && (!x.sig || x.sig === sig)) ||
           (!all &&
             x.sig === sig &&
+            (x.issue !== "Fonte indisponível" || x.readerVersion === 2) &&
             x.source === this.api.source &&
             x.next > Date.now())
         )
@@ -120,6 +121,7 @@ export class Metadata {
           ...x,
           sig,
           source: this.api.source,
+          readerVersion: 2,
           next: Date.now() + 7 * day,
         };
         const save = (v) => {

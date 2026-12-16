@@ -1,0 +1,253 @@
+{
+  "ids": {
+    "4237f3b02ea8": "37da64ed27c7",
+    "b2a6eea6e17f": "5faae7f0cffd",
+    "8896ddb039a2": "85ae76f36415",
+    "8e9aff09c324": "93df574fc2e6",
+    "de0e4e258c49": "5c6c7beba2bc",
+    "083681f66e7b": "ce0273aa32c7",
+    "acf6e6d300d9": "408d71611b54",
+    "7b13abd0cb8e": "90729d06e5e0",
+    "a807cecb9e5a": "b3c31d7aed26",
+    "ba8359c23088": "2c8ec616ab6a",
+    "9458d7f7ad54": "88d227a0cf6d",
+    "7e86a83e8d59": "078b856db485",
+    "489e33a94624": "ff447549a65a",
+    "de0f7d04ccc2": "8e081e652581",
+    "4a1f4abc5c80": "62490ced4f37",
+    "0eee98ebde13": "14980b749f57",
+    "4b968e00309d": "31938e9745cb",
+    "0964fb2932d1": "71a93dbf7703",
+    "38d3ff71bb29": "860dd8e1ff6c",
+    "696955e2d80b": "fbc0d28ba398",
+    "b8bf475f0da9": "b5f3e7ba55ef",
+    "c6fe3e65f5c2": "dea910b21fae",
+    "b3e7dddd2312": "0ac1edb33a00",
+    "cfc2d8e70112": "ecbc6192fcf5",
+    "9b3ac0df673d": "99adefdce9fe",
+    "c548980390fc": "cd3459b80516",
+    "e042a677a96e": "b2223fe2e959",
+    "b75dd995dbdd": "bfaece6d0449",
+    "ef3d0a64e65b": "52a1ba5cea09",
+    "59ef5433f1d6": "87d6cf9beedc"
+  },
+  "dates": {
+    "eb614be8d74b": 1797289209656,
+    "9f3458f2c302": 1797289209396,
+    "589d83a21656": 1797286509314,
+    "f860acc3d2b6": 1797286509173,
+    "25e16c9136d6": 1797185709487,
+    "7b2858f237e0": 1797185709249,
+    "10ebd0afa24b": 1797185708923,
+    "cc7b6e6a59d6": 1797185708776,
+    "9c51fad9ab0b": 1797185708616,
+    "37da64ed27c7": 1797168823328,
+    "5faae7f0cffd": 1796686896713,
+    "85ae76f36415": 1796686648388,
+    "93df574fc2e6": 1796661764075,
+    "5c6c7beba2bc": 1796658582591,
+    "ce0273aa32c7": 1796657006432,
+    "408d71611b54": 1796653608294,
+    "90729d06e5e0": 1796653219951,
+    "b3c31d7aed26": 1796648838143,
+    "890e9e15e068": 1795876206864,
+    "df65c7f7e813": 1795873256573,
+    "bbba48444d1e": 1795698906408,
+    "193185f80ebd": 1795696205487,
+    "ab11824e7c72": 1795695305308,
+    "9e3bf2b94310": 1795690806029,
+    "de800557a27a": 1795690553098,
+    "b6b3566ded3b": 1795688504396,
+    "e817287d6fa1": 1795687961046,
+    "a2846b4431eb": 1795687716973,
+    "e40549da88c9": 1795652218302,
+    "eee68b6ae6fc": 1795644005632,
+    "7bedec7501b5": 1795625032500,
+    "7f3122e7a8d7": 1795618006592,
+    "bfb2c7d1b5e7": 1795609575408,
+    "913c26e8640c": 1795309497167,
+    "e21cd09926cd": 1795309496913,
+    "c180e27ad599": 1795309496910,
+    "b42747e9b4ce": 1795309496715,
+    "63bc92a19d34": 1795309496513,
+    "53d6bd41cb23": 1795309496505,
+    "c9b5f7cd81d9": 1795309496472,
+    "2c8ec616ab6a": 1794753330664,
+    "88d227a0cf6d": 1794752911429,
+    "078b856db485": 1794752670445,
+    "ff447549a65a": 1794752010452,
+    "8e081e652581": 1794750570093,
+    "62490ced4f37": 1794176579000,
+    "14980b749f57": 1794176577505,
+    "31938e9745cb": 1794174767433,
+    "71a93dbf7703": 1794173573099,
+    "860dd8e1ff6c": 1794173572650,
+    "fbc0d28ba398": 1794173572491,
+    "b5f3e7ba55ef": 1794173572169,
+    "dea910b21fae": 1794172838591,
+    "0ac1edb33a00": 1794172838434,
+    "ecbc6192fcf5": 1794171659286,
+    "99adefdce9fe": 1794171659115,
+    "cd3459b80516": 1794170087996,
+    "b2223fe2e959": 1794169458458,
+    "bfaece6d0449": 1794169458321,
+    "52a1ba5cea09": 1794169458183,
+    "87d6cf9beedc": 1794169458037
+  },
+  "extra": [
+    {
+      "avi": true,
+      "id": "eb614be8d74b",
+      "title": "Barbie e o Portal Secreto",
+      "originalTitle": "Barbie and the Secret Door",
+      "originalLanguage": "en",
+      "year": "2014",
+      "genres": [
+        "Animação",
+        "Família"
+      ],
+      "overview": "Em seu novo filme, Barbie estrela como a Alexa, uma linda princesa que descobre um Portal Secreto que leva a uma terra encantada cheia de surpresas e seres mágicos! Ao cruzar o Portal, Alexa conhece a sereia Romy e a fada Nori e elas lhe contam que uma princesa mimada chamada Malúcia está capturando toda a magia do reino só para ela. Para sua surpresa, nesse mundo Alexa ganha poderes mágicos, e suas novas amigas têm certeza de que somente ela pode recuperar a magia do reino. Descubra o que acontece quando a princesa Alexa deixa seus medos de lado e defende suas amigas de Malúcia, e percebe que o poder da amizade é muito mais precioso que qualquer magia.",
+      "rating": "7.2",
+      "minutes": 81,
+      "poster": "https://image.tmdb.org/t/p/w500/oAw5nwR12RFBIcbO6VQD5yN3umM.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w1280/d8YV61996Zq00UqSVBV9K8KJgN4.jpg",
+      "addedAt": 1797289209656
+    },
+    {
+      "avi": true,
+      "id": "9f3458f2c302",
+      "title": "Barbie e as Sapatilhas Mágicas",
+      "year": "2013",
+      "genres": [
+        "Animação",
+        "Família"
+      ],
+      "overview": "Ao experimentar um par de sapatilhas cor-de-rosa, Kristyn e sua amiga Hailey entram no mundo dos balés clássicos. Para voltar para casa, Kristyn precisa enfrentar a Rainha da Neve e encontrar seu próprio jeito de dançar.",
+      "rating": "5.8",
+      "minutes": 75,
+      "poster": "https://images.metahub.space/poster/small/tt2630134/img",
+      "backdrop": "https://images.metahub.space/background/medium/tt2630134/img",
+      "addedAt": 1797289209396
+    },
+    {
+      "id": "589d83a21656",
+      "title": "Barbie: A Princesa e a Pop Star",
+      "year": "2012",
+      "genres": [
+        "Animação",
+        "Família",
+        "Música"
+      ],
+      "overview": "Tori sonha em cantar nos palcos e Keira quer conhecer a vida no palácio. Uma troca de identidades leva as duas a descobrir um segredo que ameaça o reino de Meribella.",
+      "rating": "6.0",
+      "minutes": 86,
+      "poster": "https://images.metahub.space/poster/small/tt2396690/img",
+      "backdrop": "https://images.metahub.space/background/medium/tt2396690/img",
+      "addedAt": 1797286509314
+    },
+    {
+      "id": "f860acc3d2b6",
+      "title": "Barbie Butterfly: A Nova Aventura em Fairytopia",
+      "originalTitle": "Barbie Mariposa",
+      "originalLanguage": "en",
+      "year": "2008",
+      "genres": [
+        "Animação",
+        "Fantasia",
+        "Família"
+      ],
+      "overview": "A doce Borboleta deve encontrar forças para derrotar a mlavada Fada Henna e salvar a Borboleta-rainha.",
+      "rating": "6.8",
+      "minutes": 75,
+      "poster": "https://image.tmdb.org/t/p/w500/trsrW7gDWxYSOUnW9pdSYPNXvVf.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w1280/zSl3iNXpHqwo6CK8NUsWj3VVbH4.jpg",
+      "addedAt": 1797286509173
+    },
+    {
+      "id": "bd7430de65ea",
+      "title": "Moana: Um Mar de Aventuras",
+      "year": "2016",
+      "minutes": 107,
+      "rating": "7.6",
+      "genres": [
+        "Animação",
+        "Aventura",
+        "Família"
+      ],
+      "overview": "Moana atravessa o oceano à procura do semideus Maui para devolver o coração de Te Fiti e salvar sua ilha.",
+      "poster": "https://images.metahub.space/poster/small/tt3521164/img",
+      "backdrop": "https://images.metahub.space/background/medium/tt3521164/img"
+    },
+    {
+      "id": "80ef98030b10",
+      "title": "Homem-Aranha: Sem Volta para Casa",
+      "year": "2021",
+      "minutes": 148,
+      "rating": "8.1",
+      "genres": [
+        "Ação",
+        "Aventura",
+        "Ficção científica"
+      ],
+      "overview": "Peter pede a ajuda do Doutor Estranho após ter sua identidade revelada. O feitiço abre caminho para visitantes de outros universos.",
+      "poster": "https://images.metahub.space/poster/small/tt10872600/img",
+      "backdrop": "https://images.metahub.space/background/medium/tt10872600/img"
+    },
+    {
+      "id": "887175ac3937",
+      "title": "O Exterminador do Futuro 2: O Julgamento Final",
+      "year": "1991",
+      "minutes": 156,
+      "rating": "8.6",
+      "genres": [
+        "Ação",
+        "Ficção científica"
+      ],
+      "overview": "Um exterminador reprogramado protege o jovem John Connor de um novo modelo enviado do futuro.",
+      "poster": "https://images.metahub.space/poster/small/tt0103064/img",
+      "backdrop": "https://images.metahub.space/background/medium/tt0103064/img"
+    },
+    {
+      "id": "57e88e3b2afe",
+      "title": "Velozes & Furiosos 2",
+      "year": "2003",
+      "minutes": 108,
+      "rating": "6.0",
+      "genres": [
+        "Ação",
+        "Crime"
+      ],
+      "overview": "Brian se reúne com Roman em Miami para se infiltrar na operação de um criminoso.",
+      "poster": "https://images.metahub.space/poster/small/tt0322259/img",
+      "backdrop": "https://images.metahub.space/background/medium/tt0322259/img"
+    },
+    {
+      "id": "47ce06f181a5",
+      "title": "Velozes & Furiosos 5",
+      "year": "2011",
+      "minutes": 130,
+      "rating": "7.3",
+      "genres": [
+        "Ação",
+        "Crime"
+      ],
+      "overview": "Dom e Brian reúnem a equipe para um assalto no Rio de Janeiro enquanto um agente federal os persegue.",
+      "poster": "https://images.metahub.space/poster/small/tt1596343/img",
+      "backdrop": "https://images.metahub.space/background/medium/tt1596343/img"
+    },
+    {
+      "id": "60393953a21f",
+      "title": "Velozes & Furiosos 6",
+      "year": "2013",
+      "minutes": 130,
+      "rating": "7.0",
+      "genres": [
+        "Ação",
+        "Crime"
+      ],
+      "overview": "Hobbs procura Dom para impedir um grupo de mercenários e traz uma pista sobre o paradeiro de Letty.",
+      "poster": "https://images.metahub.space/poster/small/tt1905041/img",
+      "backdrop": "https://images.metahub.space/background/medium/tt1905041/img"
+    }
+  ]
+}

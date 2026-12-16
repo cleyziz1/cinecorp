@@ -175,7 +175,12 @@ function Row({ name, Icon, items, card, more }) {
 function App() {
   const [films, storeFilms] = use(() => enrich(seed));
   const setFilms = (rows) => storeFilms(enrich(rows));
-  const byId = useMemo(() => new Map(films.map((m) => [m.id, m])), [films]);
+  const byId = useMemo(() => {
+    const map = new Map(films.map((m) => [m.id, m]));
+    if (!map.has("a0e9135e88a5") && map.has("c180e27ad599"))
+      map.set("a0e9135e88a5", map.get("c180e27ad599"));
+    return map;
+  }, [films]);
   const available = (ids) => ids.map((id) => byId.get(id)).filter(Boolean);
   const picks = available(selection);
   const genres = [...new Set(films.flatMap((m) => m.genres))].sort();
@@ -486,6 +491,7 @@ function App() {
         <span className="hover">
           <Play fill="white" />
           <span className="quickMeta">
+            {m.qualityHeight > 0 ? m.qualityHeight + "p · " : ""}
             {m.minutes ? m.minutes + " min · " : ""}
             {m.rating ? "★ " + m.rating : ""}
             <br />

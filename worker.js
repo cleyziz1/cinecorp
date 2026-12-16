@@ -6,12 +6,15 @@ import {
   announceAnime,
   relayAnime,
 } from "./anime-room.js";
-import { converted, upload } from "./drive.mjs";
+import { upload } from "./drive.mjs";
 import { filmSession } from "./film-session.js";
 import { liveRoom } from "./live-room.js";
 import { DurableObject } from "cloudflare:workers";
-import { createCatalog, serveCatalog } from "./catalog-runtime.mjs";
-const catalog = createCatalog();
+import { Directory, index, stream } from "./reader.mjs";
+const known = async (ctx, key) =>
+  typeof key === "string" &&
+  /^[a-f0-9]{12}$/.test(key) &&
+  !!(await index(ctx, key));
 const bytes = (s) => new TextEncoder().encode(s);
 const hex = (b) =>
   Array.from(new Uint8Array(b), (n) => n.toString(16).padStart(2, "0")).join(
@@ -43,10 +46,27 @@ async function derive(password, salt) {
 }
 export class Account extends DurableObject {
   async fetch(r) {
-    const { op, data, id, session } = await r.json();
+    const { op, data, id, session, validMovie } = await r.json();
     const db = this.ctx.storage.kv;
     let user = db.get("profile");
     const libraryId = await hash("cinecorp-library:" + this.ctx.id.toString());
+    const library = () => {
+      const lib = db.get("library") || {};
+      // Durante a migração o mesmo filme ficou publicado com dois IDs.
+      const replacement = lib.a0e9135e88a5,
+        original = lib.c180e27ad599;
+      if (replacement) {
+        lib.c180e27ad599 = {
+          ...(original && original.stamp >= replacement.stamp
+            ? original
+            : replacement),
+          movie: "c180e27ad599",
+          saved: Math.max(original?.saved || 0, replacement.saved || 0),
+        };
+        delete lib.a0e9135e88a5;
+      }
+      return lib;
+    };
     const result = (headers) =>
       json(
         {
@@ -56,9 +76,7 @@ export class Account extends DurableObject {
             ...(this.env.CINECORP_ADMIN_ID === libraryId
               ? { admin: true }
               : {}),
-            library: Object.values(db.get("library") || {}).sort(
-              (a, b) => b.stamp - a.stamp,
-            ),
+            library: Object.values(library()).sort((a, b) => b.stamp - a.stamp),
           },
         },
         200,
@@ -195,9 +213,8 @@ export class Account extends DurableObject {
       if (!profile) return bad("Confira o apelido e as preferências.");
       db.put("profile", profile);
     } else {
-      if (!(await catalog.lookup(this.env.MEDIA || globalThis, key)))
-        return bad("Filme inválido.");
-      const lib = db.get("library") || {};
+      if (!validMovie) return bad("Filme inválido.");
+      const lib = library();
       const entry = lib[key] || {
         movie: key,
         saved: 0,
@@ -266,7 +283,25 @@ export class Room extends DurableObject {
       p.send(JSON.stringify({ host: i === 0, count: peers.length, session })),
     );
   }
-  fetch(request) {
+  async alarm() {
+    const dir = (this.directory ??= new Directory(this.ctx.storage, this.env));
+    try {
+      await dir.refresh();
+    } finally {
+      await this.ctx.storage.setAlarm(Date.now() + 900000);
+    }
+  }
+  async fetch(request) {
+    if (request.url.startsWith("https://library.internal/")) {
+      const dir = (this.directory ??= new Directory(
+        this.ctx.storage,
+        this.env,
+      ));
+      if (!(await this.ctx.storage.getAlarm()))
+        await this.ctx.storage.setAlarm(Date.now() + 900000);
+      return dir.respond(new URL(request.url).pathname.slice(1));
+    }
+
     if (request.url === "https://internal/summary")
       return json(
         traffic(this.ctx.storage.kv).summary(
@@ -387,18 +422,32 @@ export default {
     const [, api, op, key, room] = pathname.split("/");
     if (api !== "api") return bad("Não encontrado", 404);
     if (op === "avi" && r.method === "POST" && /^[a-f0-9]{12}$/.test(key))
-      return upload(r, env, catalog, key).catch(() =>
+      return upload(r, env, { list: () => index(ctx, "list") }, key).catch(() =>
         bad("Erro de conversão", 502),
       );
     if ((op === "play" || op === "catalog") && r.method === "GET") {
-      const response = await serveCatalog(
-        catalog,
-        env.MEDIA || globalThis,
+      const match = /^\/api\/play\/([a-f0-9]{12})(?:\/([\w.-]+))?$/.exec(
         pathname,
-        r.headers.get("range"),
-        r.signal,
-        (m, asset, range) => converted(env, m, asset, range),
       );
+      let response;
+      try {
+        if (pathname === "/api/catalog") {
+          const films = await index(ctx, "list");
+          response = films.length
+            ? json(films)
+            : bad("Catálogo temporariamente indisponível.", 503);
+        } else if (match)
+          response = await stream(
+            env,
+            await index(ctx, match[1]),
+            match[2],
+            r.headers.get("range"),
+            r.signal,
+          );
+        else response = bad("Não encontrado", 404);
+      } catch {
+        response = bad("Mídia indisponível", 502);
+      }
       if (r.headers.has("Origin")) {
         response.headers.set(
           "Access-Control-Allow-Origin",
@@ -441,7 +490,7 @@ export default {
       return ctx.exports.Room.getByName("public-live-v1").fetch(r);
     if (
       op === "room" &&
-      (await catalog.lookup(env.MEDIA || globalThis, key)) &&
+      (await known(ctx, key)) &&
       /^[a-f0-9-]{36}$/.test(room) &&
       r.headers.get("Upgrade") === "websocket" &&
       allowedOrigin(origin, r.headers.get("Origin"))
@@ -493,7 +542,7 @@ export default {
         return bad("Confira seu e-mail e senha.");
       id = await hash(email.toLowerCase());
     }
-    if (op === "save" && data.action === "admin") {
+    if (op === "save" && ["admin", "syncDrive"].includes(data.action)) {
       if (!id || !env.CINECORP_ADMIN_ID) return bad("Acesso restrito", 403);
       const res = await ctx.exports.Account.getByName(id).fetch(
         "https://account.internal/",
@@ -503,9 +552,14 @@ export default {
         },
       );
       if (!(await res.json()).user?.admin) return bad("Acesso restrito", 403);
-      return ctx.exports.Room.getByName("monitor-v1").fetch(
-        "https://internal/summary",
-      );
+      if (data.action === "syncDrive") return json(await index(ctx, "sync"));
+      const activity = await (
+        await ctx.exports.Room.getByName("monitor-v1").fetch(
+          "https://internal/summary",
+        )
+      ).json();
+      const { report } = await index(ctx, "status");
+      return json({ ...activity, drive: report });
     }
     if (op === "me" && env.CINECORP_ADMIN_ID) {
       const info = id
@@ -533,6 +587,7 @@ export default {
           op,
           data,
           id,
+          validMovie: op === "save" && (await known(ctx, data.movie)),
           session: token ? await hash(token) : null,
         }),
       },

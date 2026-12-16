@@ -1,3 +1,115 @@
+import { reconcile } from "./inventory.mjs";
+import { children, Directory, stream } from "./reader.mjs";
+const mediaItem = (id, name, height = 720) => ({
+  id,
+  name,
+  videoMediaMetadata: { height },
+  size: "80000",
+});
+test("Drive escolhe a resolução medida e mantém o ID e a ficha de Gigantes", async () => {
+  const low = mediaItem("aaaabbbbcccc", "Gigantes de Aço (2011) 2160p.mp4");
+  const high = mediaItem(
+    "aaaabbbbdddd",
+    "Gigantes.de.Aco.2011.BluRay.mkv",
+    1080,
+  );
+  const first = await reconcile([low]);
+  const next = await reconcile([low, high], first);
+  assert.equal(next.rows.length, 1);
+  assert.equal(next.rows[0].file, high.id);
+  assert.equal(next.rows[0].movie.id, "c180e27ad599");
+  assert.equal(next.rows[0].movie.poster, first.rows[0].movie.poster);
+  assert.equal(next.changes.length, 1);
+  assert.equal((await reconcile([low], next)).rows[0].file, low.id);
+});
+test("Restaurar ou renomear preserva a identidade mesmo após desaparecer da pasta", async () => {
+  const f = mediaItem("aaaabbbb1111", "Filme Azul 2022.mp4");
+  const initial = await reconcile([f]);
+  const trash = await reconcile([{ ...f, trashed: true }], initial);
+  assert.equal(trash.rows.length, 0);
+  const back = await reconcile([{ ...f, name: "renomeado.mkv" }], trash);
+  assert.equal(back.rows[0].movie.id, initial.rows[0].movie.id);
+  assert.equal(back.rows[0].movie.title, "Filme Azul");
+  const plus = await reconcile(
+    [mediaItem("aaaabbbb2222", "Filme Azul 2022 1080p.mp4", 1080)],
+    trash,
+  );
+  assert.equal(plus.rows[0].movie.id, initial.rows[0].movie.id);
+});
+test("Não funde remakes, títulos incertos ou edições de duração incompatível", async () => {
+  const rows = [
+    "Exemplo 1990.mp4",
+    "Exemplo 2025.mp4",
+    "Exemplo.mkv",
+    "Exemplo.avi",
+    "Exemplo 2025.mkv",
+  ].map((name, i) => ({
+    ...mediaItem("arquivo_link" + i, name),
+    videoMediaMetadata: { durationMillis: i === 4 ? 8000000 : 5000000 },
+  }));
+  assert.equal((await reconcile(rows)).rows.length, 5);
+});
+test("Paginação completa, resposta incompleta e pasta inválida", async () => {
+  let count = 0;
+  const pages = await children({}, "abcdefghijkl", async (_, url) => {
+    count++;
+    if (count === 2) assert.ok(url.includes("pageToken=mais"));
+    return Response.json({
+      files: [{ name: "teste" }],
+      nextPageToken: count === 1 ? "mais" : null,
+    });
+  });
+  assert.equal(pages.length, 2);
+  await assert.rejects(children({}, "../"));
+  await assert.rejects(
+    children({}, "abcdefghijkl", async () =>
+      Response.json({ files: [], incompleteSearch: true }),
+    ),
+  );
+});
+test("Índice persistido não expõe arquivos nem desaparece com falha de autorização", async () => {
+  const storage = { kv: memoryStore(), transactionSync: (f) => f() };
+  const dir = new Directory(storage, {}, () =>
+    reconcile([mediaItem("private_file_123", "Filme 2015.mkv")]),
+  );
+  const [a, b] = await Promise.all([dir.respond("list"), dir.respond("list")]);
+  assert.deepEqual(await a.clone().json(), await b.json());
+  assert.ok(!(await a.text()).includes("private_file_123"));
+  storage.kv.put("attempt", 0);
+  const offline = new Directory(storage, {}, async () => {
+    throw Error("oauth");
+  });
+  const { report, films } = await (await offline.respond("sync")).json();
+  assert.match(report.error, /Reconecte/);
+  assert.equal(films.length, 1);
+});
+test("Leitor permite apenas recursos vinculados ao filme e respeita Range", async () => {
+  const item = { movie: {}, file: "fileoriginal123", format: "video/mp4" };
+  assert.equal((await stream({}, item, "../x")).status, 404);
+  assert.equal((await stream({}, item, "original")).status, 404);
+  assert.equal(
+    (await stream({}, item, undefined, "bytes=3-4,6-9")).status,
+    416,
+  );
+  const response = await stream(
+    {},
+    item,
+    undefined,
+    "bytes=0-2",
+    undefined,
+    async (_, url, init) => {
+      assert.equal(init.headers.range, "bytes=0-2");
+      assert.ok(url.endsWith("fileoriginal123?alt=media"));
+      return new Response("abc", {
+        status: 206,
+        headers: { "content-range": "bytes 0-2/9", "x-secret": "never" },
+      });
+    },
+  );
+  assert.equal(response.headers.get("x-secret"), null);
+  assert.equal(response.headers.get("content-range"), "bytes 0-2/9");
+  assert.equal(await response.text(), "abc");
+});
 import { traffic, memoryStore } from "./traffic.js";
 import { planCache } from "./src/playbackPlan.js";
 import { pack, unpack, restore } from "./src/backup.js";

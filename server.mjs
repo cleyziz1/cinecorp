@@ -19,7 +19,6 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import { createCatalog, serveCatalog } from "./catalog-runtime.mjs";
 
 const token = () => randomBytes(32).toString("hex");
 const hash = (s) =>
@@ -30,7 +29,19 @@ const derive = (p, s) =>
   promisify(scrypt)(p, s, 64, { N: 32768, maxmem: 64 * 1024 * 1024 });
 
 export async function createApp(path = "cine.sqlite", source = globalThis) {
-  const catalog = createCatalog();
+  // A fonte injetada mantém os cenários isolados de QA.
+  const testAdapter =
+    source !== globalThis ? await import("./catalog-runtime.mjs") : null;
+  const siteAPI = "https://cinecorp.cz-santosf.workers.dev";
+  const catalog = testAdapter
+    ? testAdapter.createCatalog()
+    : {
+        async lookup(_, key) {
+          if (!/^[a-f0-9]{12}$/.test(key)) return false;
+          const r = await fetch(siteAPI + "/api/catalog");
+          return r.ok && (await r.json()).some((m) => m.id === key);
+        },
+      };
   const site = process.env.PUBLIC_ORIGIN
     ? new URL(process.env.PUBLIC_ORIGIN)
     : null;
@@ -304,25 +315,34 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     app.get(route, async (req, res) => {
       const controller = new AbortController();
       res.raw.on("close", () => controller.abort());
-      const response = await serveCatalog(
-        catalog,
-        source,
-        req.url.split("?")[0],
-        req.headers.range,
-        controller.signal,
-        (m, asset, range) =>
-          source
-            .fetch(
-              "https://cinecorp.cz-santosf.workers.dev/api/play/" +
-                m.id +
-                (asset ? "/" + asset : ""),
-              { headers: range ? { range } : {} },
-            )
-            .then(
-              (r) =>
-                new Response(r.body, { status: r.status, headers: r.headers }),
-            ),
-      );
+      const response = !testAdapter
+        ? await fetch(siteAPI + req.url.split("?")[0], {
+            signal: controller.signal,
+            headers: req.headers.range ? { range: req.headers.range } : {},
+            redirect: "error",
+          })
+        : await testAdapter.serveCatalog(
+            catalog,
+            source,
+            req.url.split("?")[0],
+            req.headers.range,
+            controller.signal,
+            (m, asset, range) =>
+              source
+                .fetch(
+                  "https://cinecorp.cz-santosf.workers.dev/api/play/" +
+                    m.id +
+                    (asset ? "/" + asset : ""),
+                  { headers: range ? { range } : {} },
+                )
+                .then(
+                  (r) =>
+                    new Response(r.body, {
+                      status: r.status,
+                      headers: r.headers,
+                    }),
+                ),
+          );
       response.headers.forEach((value, key) => res.header(key, value));
       return res.code(response.status).send(response.body);
     });

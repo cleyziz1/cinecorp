@@ -974,6 +974,23 @@ function App() {
         </main>
       )}
       <footer>
+        <details>
+          <summary>Créditos do catálogo</summary>
+          <a
+            href="https://www.themoviedb.org/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <img width="90" src="/tmdb.svg" alt="TMDB" />
+          </a>
+          <p>
+            This product uses the TMDB API but is not endorsed or certified by
+            TMDB.
+          </p>
+          <small>
+            Dados complementares de Cinemeta e fichas revisadas pelo CineCorp.
+          </small>
+        </details>
         {user?.admin && (
           <button onClick={() => open("admin")}>Administração</button>
         )}

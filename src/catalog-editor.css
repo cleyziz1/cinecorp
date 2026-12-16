@@ -1,0 +1,55 @@
+.catalogEdit fieldset,
+.catalogEdit form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border: 0;
+  padding: 8px 0;
+}
+.catalogEdit label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.catalogEdit input:not([type="radio"]),
+.catalogEdit select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  background: #15151a;
+  color: white;
+  border: 1px solid #656570;
+  border-radius: 8px;
+}
+.catalogEdit a {
+  color: #ffb291;
+}
+.catalogEdit .artChoices {
+  display: flex;
+  gap: 10px;
+  overflow: auto;
+  padding: 6px 0;
+}
+.catalogEdit .artChoices label {
+  flex: none;
+  position: relative;
+  cursor: pointer;
+}
+.catalogEdit .artChoices input {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  accent-color: #ff915c;
+}
+.catalogEdit .artChoices img {
+  height: 126px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+}
+.catalogEdit .artChoices input:checked + img {
+  border-color: #ff915c;
+}
+.catalogEdit button {
+  white-space: normal;
+}

@@ -1,3 +1,4 @@
+import { CatalogEditor } from "./CatalogEditor";
 import React, { useState, useEffect, useRef } from "react";
 import { mediaOrigin } from "./settings";
 import { AdminReport } from "./AdminReport";
@@ -89,7 +90,7 @@ export async function request(data, route = "save") {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(data?.action === "metadata" ? 30000 : 12000),
   });
   const body = await res.json();
   if (!res.ok) throw Error(body.error || "Falha na solicitação.");
@@ -311,6 +312,20 @@ export function Dashboard({ films, update }) {
         incorporados podem ficar de fora.
       </p>
       <button onClick={() => check()}>Consultar atividade</button>
+      {stats?.drive?.metadata && (
+        <CatalogEditor
+          films={films}
+          info={stats.drive.metadata}
+          request={request}
+          onChange={(result) => {
+            update(result.films);
+            set((prev) => ({
+              ...prev,
+              drive: { ...prev?.drive, metadata: result.metadata },
+            }));
+          }}
+        />
+      )}
       <AdminReport films={films} stats={stats} />
       {changes.length > 0 && (
         <details>

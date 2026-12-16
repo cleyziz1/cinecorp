@@ -1,6 +1,6 @@
 import { reconcile } from "./inventory.mjs";
 import { converted } from "./drive.mjs";
-import { complete } from "./identification.mjs";
+import { Metadata } from "./metadata.mjs";
 const api = "https://www.googleapis.com/drive/v3/files";
 const safe = /^[\w-]{10,128}$/;
 let cached;
@@ -130,17 +130,10 @@ export async function scan(env, previous = {}) {
   for (const r of next.rows) {
     if (!before.has(r.movie.id) && previous.checked)
       next.changes.push(r.movie.title + " · entrou ou voltou");
-    if (!r.movie.poster) next.issues.push(r.movie.title + " · capa pendente");
+
     if (r.movie.avi && !r.compat)
       next.issues.push(r.movie.title + " · conferir conversão MP4");
   }
-  const films = await complete(
-    next.rows.map((r) => r.movie),
-    (u, o) => fetch(u, { ...o, signal: AbortSignal.timeout(3200) }),
-  );
-  next.rows.forEach((r, i) => {
-    r.movie = films[i];
-  });
   return next;
 }
 const warnings = {
@@ -155,6 +148,7 @@ export class Directory {
     this.storage = storage;
     this.env = env;
     this.read = read;
+    this.meta = new Metadata(storage.kv, env);
   }
   load() {
     if (this.current) return this.current;
@@ -201,17 +195,30 @@ export class Directory {
     })();
     return this.busy;
   }
-  async respond(action) {
+  async respond(action, data) {
     const s =
       action === "sync" || action === "list" || !this.load().checked
         ? await this.refresh(action === "sync")
         : this.load();
     const { checked, scanned, issues, changes, rows } = s;
+    if (action === "metadata") {
+      try {
+        return Response.json(await this.meta.admin(rows, data));
+      } catch {
+        return Response.json({
+          error: "Busca indisponível. Confira a conexão e a cota.",
+        });
+      }
+    }
     const report = {
+      metadata:
+        action === "status" || action === "sync"
+          ? this.meta.report(rows)
+          : undefined,
       checked,
       scanned,
       total: rows.length,
-      issues,
+      issues: issues?.filter((i) => !i.endsWith(" · capa pendente")),
       changes,
       error: this.storage.kv.get("error"),
       attempt: this.storage.kv.get("attempt"),
@@ -219,15 +226,16 @@ export class Directory {
     if (action === "status" || action === "sync")
       return Response.json({
         report,
-        ...(action === "sync" ? { films: rows.map((r) => r.movie) } : {}),
+        ...(action === "sync" ? { films: this.meta.list(rows) } : {}),
       });
-    if (action === "list") return Response.json(rows.map((r) => r.movie));
+    if (action === "list") return Response.json(this.meta.list(rows));
     return Response.json(rows.find((r) => r.movie.id === action) || null);
   }
 }
-export async function index(ctx, action) {
+export async function index(ctx, action, data) {
   const r = await ctx.exports.Room.getByName("library-v1").fetch(
     "https://library.internal/" + action,
+    data ? { method: "POST", body: JSON.stringify(data) } : undefined,
   );
   if (!r.ok) throw Error("index");
   return r.json();

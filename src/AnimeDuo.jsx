@@ -171,13 +171,17 @@ export default function AnimeDuo({
       return;
     }
     const { id, stream } = room;
-    const ws = new WebSocket(
+    const url =
       mediaOrigin(location.origin).replace(/^http/, "ws") +
-        "/api/anime-room/" +
-        id +
-        "/" +
-        (guest ? "guest" : "host"),
-    );
+      "/api/anime-room/" +
+      id +
+      "/" +
+      (guest ? "guest" : "host");
+    const protocol = guest ? [] : ["cinecorp-" + crypto.randomUUID()];
+    let ws,
+      redial,
+      attempt = 0,
+      joined = false;
     let peer,
       paired = false,
       closed = false,
@@ -191,7 +195,8 @@ export default function AnimeDuo({
       closed = true;
       stopCapture(stream);
       peer?.close();
-      ws.close();
+      clearTimeout(redial);
+      ws.close(1000);
       setRoom(null);
       chooseShare(false);
       linkTo("");
@@ -266,10 +271,14 @@ export default function AnimeDuo({
     };
     notify("Conectando…");
     const timer = !blogger && !guest ? setInterval(sample, 1500) : null;
-    ws.onmessage = (e) => {
+    function receive(e) {
       if (closed) return;
       const m = JSON.parse(e.data);
       if (m.type === "count") {
+        joined = true;
+        attempt = 0;
+        initial = true;
+        last = null;
         paired = m.count === 2;
         if (!guest)
           linkTo(location.origin + "/#anime/" + id + "/" + current.current);
@@ -310,20 +319,38 @@ export default function AnimeDuo({
         }
         follow();
       }
-    };
-    ws.onclose = () =>
-      end(
-        guest
-          ? "Sala encerrada, cheia ou indisponível."
-          : "Sala desconectada. Tente novamente.",
-      );
+    }
+    function connect() {
+      if (closed) return;
+      ws = new WebSocket(url, protocol);
+      ws.onmessage = receive;
+      ws.onclose = ({ code }) => {
+        if (closed) return;
+        paired = false;
+        last = null;
+        peer?.close();
+        peer = null;
+        if (joined && ![1000, 1008, 4001].includes(code) && attempt < 5) {
+          notify("Reconectando à sala…");
+          redial = setTimeout(connect, (guest ? 1300 : 1000) * 2 ** attempt++);
+          return;
+        }
+        end(
+          guest
+            ? "Sala encerrada, cheia ou indisponível."
+            : "Sala desconectada. Tente novamente.",
+        );
+      };
+    }
+    connect();
     return () => {
       closed = true;
       clearInterval(timer);
       session.current = null;
       stopCapture(stream);
       peer?.close();
-      ws.close();
+      clearTimeout(redial);
+      ws.close(1000);
     };
   }, [room, group]);
   useEffect(() => {

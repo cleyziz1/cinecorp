@@ -6,7 +6,38 @@ export function canJoin(peers, role) {
     ? peers.length === 0
     : role === "guest" && peers.length === 1 && peers[0].role === "host";
 }
-export function announceAnime(peers) {
+// O convite não contém o identificador privado de retomada do anfitrião.
+export function animeAccess(peers, role, protocol, grace) {
+  const ticket = /^cinecorp-([a-f0-9-]{36})$/.exec(protocol || "")?.[1];
+  const held = grace.get();
+  if (held) {
+    if (
+      role !== "host" ||
+      held.ticket !== ticket ||
+      peers.some((p) => p.role === "host")
+    )
+      return null;
+    grace.clear();
+  } else if (!canJoin(peers, role)) return null;
+  return { anime: role, ticket: role === "host" ? ticket : undefined };
+}
+export function animeLost(peers, state, code, grace) {
+  if (
+    state.anime === "host" &&
+    state.ticket &&
+    code !== 1000 &&
+    code !== 1008 &&
+    !peers.some((p) => p.role === "host")
+  )
+    grace.hold({ ticket: state.ticket });
+  announceAnime(peers, grace.get());
+}
+export function announceAnime(peers, waiting) {
+  if (waiting) {
+    for (const p of peers)
+      p.ws.send(JSON.stringify({ type: "count", count: 1 }));
+    return;
+  }
   if (!peers.some((p) => p.role === "host")) {
     for (const p of peers) p.ws.close(1000, "ended");
     return;

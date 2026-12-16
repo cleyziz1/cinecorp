@@ -1162,6 +1162,8 @@ test("Animes restringe as páginas, ignora iframes na busca e rejeita redirecion
 import {
   animeRoute,
   canJoin,
+  animeAccess,
+  animeLost,
   announceAnime,
   relayAnime,
 } from "./anime-room.js";
@@ -1513,4 +1515,36 @@ test("Falha de envio a uma aba não interrompe anúncios para as demais", () => 
   ).announce();
   assert.equal(b.last.role, "host");
   assert.equal(b.last.count, 2);
+});
+
+test("Anime reserva o controle após queda e libera ao encerrar", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  let ended = 0;
+  const guests = [
+    {
+      role: "guest",
+      ws: {
+        send: (s) =>
+          assert.deepEqual(JSON.parse(s), { type: "count", count: 1 }),
+        close: () => ended++,
+      },
+    },
+  ];
+  const grace = liveGrace(() => announceAnime(guests));
+  const key = "cinecorp-" + crypto.randomUUID();
+  const host = animeAccess([], "host", key, grace);
+  animeLost(guests, host, 1006, grace);
+  assert.equal(
+    animeAccess(guests, "host", "cinecorp-" + crypto.randomUUID(), grace),
+    null,
+  );
+  assert.equal(animeAccess([], "host", null, grace), null);
+  assert.deepEqual(animeAccess(guests, "host", key, grace), host);
+  t.mock.timers.tick(45001);
+  assert.equal(ended, 0);
+  animeLost(guests, host, 1006, grace);
+  t.mock.timers.tick(45001);
+  assert.equal(ended, 1);
+  animeLost(guests, host, 1000, grace);
+  assert.equal(ended, 2);
 });

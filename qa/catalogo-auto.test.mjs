@@ -368,7 +368,9 @@ const choose = (editor, id) => editor.locator("select").selectOption(id);
 // Uma sessão de administração percorre o catálogo inteiro, em ordem.
 const S = backend();
 let admin;
-test("administradora: painel lista pendências, duplicados e cota", async (t) => {
+// Pendências esperadas: só quem não tem capa, ano, duração, sinopse em
+// português ou gêneros (A1 corrigido).
+test("administradora: painel lista só lacunas essenciais, duplicados e cota", async () => {
   admin = await page(browser);
   await mock(admin, S);
   const loaded = catalogLoaded(admin);
@@ -378,16 +380,28 @@ test("administradora: painel lista pendências, duplicados e cota", async (t) =>
   const editor = await openEditor(admin);
   const head = await editor.locator("> summary").innerText();
   const pending = +/(\d+) pendências/.exec(head)[1];
-  assert.equal(
-    pending,
-    S.rows.length,
-    "todas as fichas aparecem como pendentes",
+  const report = S.meta.report(S.rows);
+  assert.equal(pending, report.pending.length);
+  assert.deepEqual(
+    report.pending.map((p) => p.id).sort(),
+    [
+      ids.eneas,
+      ids.lilo,
+      ids.liloAmb,
+      ids.forjado,
+      ids.semFicha,
+      ids.instavel,
+    ].sort(),
+    "seed completo e Dory curada não entram",
   );
-  note(
-    t,
-    `Painel abre com ${pending} pendências em ${S.rows.length} filmes: originalTitle nunca vem do Drive nem do editorial e certificate só existe em 1 ficha, então needs() marca todo o acervo como incompleto.`,
-  );
+  const robos = report.pending.find((p) => p.id === ids.semFicha).reason;
+  assert.match(robos, /capa/);
+  assert.match(robos, /Sem sinopse em português/);
   assert.match(await editor.innerText(), /TMDB · 0 de 250 consultas hoje/);
+  assert.match(
+    await editor.innerText(),
+    /fichas com dados essenciais completos/,
+  );
   await editor.getByText(/Possíveis duplicados · 1/).click();
   const pair = await editor
     .locator("details", { hasText: "Possíveis duplicados" })
@@ -397,14 +411,13 @@ test("administradora: painel lista pendências, duplicados e cota", async (t) =>
   await shot(admin, "auto-01-painel");
 });
 
-test("busca em lote: Dory, Enéas e Lilo 2002 com pôster, fundo, créditos e trailer pt-BR", async (t) => {
+test("busca em lote: Dory, Enéas e Lilo 2002 com pôster, fundo, créditos e trailer pt-BR", async () => {
   const editor = admin.locator("details.catalogEdit");
   const msg = await run(editor, "Buscar dados pendentes");
   assert.match(msg, /Fila consultada/);
   const list = S.meta.list(S.rows);
   const get = (id) => list.find((m) => m.id === id);
   const dory = get(ids.dory);
-  // Curadoria vence: capa e fundo editoriais continuam; dados do TMDB completam.
   assert.equal(dory.title, "Procurando Dory");
   assert.equal(dory.poster, "/art/capas/92a053b1dd93.jpg");
   assert.equal(dory.backdrop, "/art/capas/92a053b1dd93-fundo.jpg");
@@ -413,13 +426,10 @@ test("busca em lote: Dory, Enéas e Lilo 2002 com pôster, fundo, créditos e tr
   assert.equal(
     dory.extra.trailer,
     "https://www.youtube.com/watch?v=doryDUBtrai",
-    "trailer dublado BR primeiro",
   );
   assert.equal(dory.year, "2016");
-  // Enéas: título do Drive não bate com o TMDB, fica pendente com motivo.
   assert.equal(S.meta.get(ids.eneas).issue, "Confirmar título e ano");
   assert.equal(get(ids.eneas).poster, "/art/capas/98fb967f4b79.jpg");
-  // Lilo: curadoria corrige o ano para 2002 e escolhe a animação, não o remake.
   const lilo = get(ids.lilo);
   assert.equal(lilo.year, "2002");
   assert.match(lilo.extra.director, /Chris Sanders/); // editorial vence o TMDB
@@ -427,6 +437,7 @@ test("busca em lote: Dory, Enéas e Lilo 2002 com pôster, fundo, créditos e tr
     lilo.extra.trailer,
     "https://www.youtube.com/watch?v=lilo2002ani",
   );
+  assert.equal(lilo.overview, "Uma menina havaiana adota um alienígena.");
   assert.ok(
     !S.calls.some((c) => c.includes("552524")),
     "remake 2025 nem foi detalhado",
@@ -435,19 +446,18 @@ test("busca em lote: Dory, Enéas e Lilo 2002 com pôster, fundo, créditos e tr
   const d = await info(admin, ids.dory);
   await d.getByText("Direção · Andrew Stanton").waitFor();
   await d.getByText("Classificação · L").waitFor();
+  const a = d.getByRole("link", { name: /Trailer oficial/ });
+  assert.equal(await a.getAttribute("href"), dory.extra.trailer);
   assert.equal(
-    await d.getByRole("link", { name: /Trailer oficial/ }).getAttribute("href"),
-    dory.extra.trailer,
+    (await a.innerText()).trim(),
+    "Trailer oficial ↗",
+    "trailer em português sem rótulo de idioma",
   );
   assert.equal(await d.locator("img.still").getAttribute("src"), dory.backdrop);
   await shot(admin, "auto-02-dory");
   const l = await info(admin, ids.lilo);
   await l.getByText(/Direção · Chris Sanders/).waitFor();
   assert.match(await l.locator(".meta").innerText(), /2002/);
-  note(
-    t,
-    "Lilo & Stitch 860dd8e1ff6c: só acerta 2002 porque curated.mjs fixa o ano quando o Drive informa 85 min.",
-  );
 });
 
 test("resultado ambíguo: Lilo sem ano e sem duração não é aprovado", async () => {
@@ -465,7 +475,7 @@ test("resultado ambíguo: Lilo sem ano e sem duração não é aprovado", async 
   );
 });
 
-test("PT-BR: sinopse ausente em português cai para inglês sem aviso", async (t) => {
+test("PT-BR: sem sinopse em português a ficha fica em processamento e o trailer indica o idioma", async () => {
   const editor = admin.locator("details.catalogEdit");
   await choose(editor, ids.forjado);
   await run(editor, "Reprocessar filme");
@@ -476,22 +486,23 @@ test("PT-BR: sinopse ausente em português cai para inglês sem aviso", async (t
     "capa editorial preservada",
   );
   assert.equal(f.extra.director, "William Kaufman");
+  assert.equal(f.overview, "Sinopse em processamento.");
+  const reason = S.meta
+    .report(S.rows)
+    .pending.find((p) => p.id === ids.forjado).reason;
+  assert.match(reason, /Sem sinopse em português/);
   const d = await info(admin, ids.forjado);
   const text = await d.innerText();
-  if (/A soldier returns home/.test(text))
-    note(
-      t,
-      'Forjado na Guerra: sem sinopse pt-BR no TMDB, a ficha pública mostra a sinopse em inglês (providers.mjs, fallback de translations) e o trailer em inglês aparece como "Trailer oficial".',
-    );
-  assert.match(text, /A soldier returns home/);
+  assert.doesNotMatch(text, /A soldier returns home/);
+  const a = d.getByRole("link", { name: /Trailer oficial · inglês/ });
   assert.equal(
-    await d.getByRole("link", { name: /Trailer oficial/ }).getAttribute("href"),
+    await a.getAttribute("href"),
     "https://www.youtube.com/watch?v=manofwarENx",
   );
 });
 
-test("correção manual: Enéas por pesquisa, prévia e bloqueio", async (t) => {
-  let editor = await openEditor(admin);
+test("correção manual: Enéas por pesquisa e prévia mantém a capa atual por padrão", async () => {
+  const editor = await openEditor(admin);
   await choose(editor, ids.eneas);
   await editor
     .locator("input[name=query]")
@@ -507,10 +518,15 @@ test("correção manual: Enéas por pesquisa, prévia e bloqueio", async (t) => 
     await editor.innerText(),
     /Muito Além dos 15 Segundos · 2026 · 71 min/,
   );
+  // Capa: atual + 2 do provedor. Fundo: atual (o pôster serve de fundo) + 1.
+  assert.equal(await editor.locator(".artChoices img").count(), 5);
   assert.equal(
-    await editor.locator(".artChoices img").count(),
-    3,
-    "2 capas + 1 fundo",
+    await editor.locator("input[name=poster]:checked").getAttribute("value"),
+    "",
+  );
+  assert.equal(
+    await editor.locator("input[name=backdrop]:checked").getAttribute("value"),
+    "",
   );
   await editor.locator("input[name=title]").fill("Meu Nome é Enéas");
   await shot(admin, "auto-03-eneas-previa");
@@ -519,35 +535,45 @@ test("correção manual: Enéas por pesquisa, prévia e bloqueio", async (t) => 
   const e = S.meta.list(S.rows).find((m) => m.id === ids.eneas);
   assert.equal(e.title, "Meu Nome é Enéas");
   assert.equal(e.extra.director, "Renato Dias");
+  assert.equal(
+    e.poster,
+    "/art/capas/98fb967f4b79.jpg",
+    "capa editorial mantida",
+  );
+  assert.equal(e.overview, "Documentário sobre Enéas Carneiro.");
   assert.ok(S.meta.get(ids.eneas).locked);
-  if (e.poster !== "/art/capas/98fb967f4b79.jpg")
-    note(
-      t,
-      `Enéas: salvar a prévia troca a capa editorial (/art/capas/98fb967f4b79.jpg) por ${e.poster}. O formulário não oferece "manter capa atual".`,
-    );
-  // Bloqueada: reprocessar some e o lote não mexe mais nela.
   assert.equal(
     await editor.getByRole("button", { name: "Reprocessar filme" }).count(),
     0,
   );
+  // Bloqueada: o servidor recusa pesquisa e prévia, e o lote não consulta.
+  for (const mode of ["search", "preview"])
+    assert.ok(
+      (
+        await S.meta.admin(S.rows, {
+          id: ids.eneas,
+          mode,
+          query: "Enéas",
+          choice: "900001",
+        })
+      ).error,
+    );
   const before = S.calls.length;
   await S.meta.process(S.rows, true);
   assert.ok(!S.calls.slice(before).some((c) => /query=Meu/.test(c)));
 });
 
-test("correção manual: link do YouTube validado e marcado como não oficial", async (t) => {
+test("correção manual: links do YouTube normalizados e marcados como não oficiais", async () => {
   const editor = admin.locator("details.catalogEdit");
   await choose(editor, ids.lilo);
-  await editor.locator("input[name=link]").fill("https://youtu.be/abcdefghijk");
-  let msg = await run(editor, "Salvar e bloquear ficha");
-  assert.match(msg, /Use o link completo do YouTube/);
-  note(
-    t,
-    "Link curto youtu.be e link com &t= são recusados; só https://www.youtube.com/watch?v=ID passa.",
-  );
   await editor
     .locator("input[name=link]")
-    .fill("https://www.youtube.com/watch?v=hpL2AVbPnxM");
+    .fill("https://example.com/watch?v=hpL2AVbPnxM");
+  let msg = await run(editor, "Salvar e bloquear ficha");
+  assert.match(msg, /Use um link válido do YouTube/);
+  await editor
+    .locator("input[name=link]")
+    .fill("https://youtu.be/hpL2AVbPnxM?t=42");
   msg = await run(editor, "Salvar e bloquear ficha");
   assert.match(msg, /Ficha salva e bloqueada/);
   const d = await info(admin, ids.lilo);
@@ -560,9 +586,26 @@ test("correção manual: link do YouTube validado e marcado como não oficial", 
     await d.getByRole("link", { name: /Trailer oficial/ }).count(),
     0,
   );
-  let editor2 = await openEditor(admin);
+  // Outras formas aceitas pelo normalizador.
+  for (const [link, ok] of [
+    ["https://m.youtube.com/watch?v=hpL2AVbPnxM&t=10s", true],
+    ["https://youtube.com/watch?v=hpL2AVbPnxM", true],
+    ["http://www.youtube.com/watch?v=hpL2AVbPnxM", false],
+    ["https://www.youtube.com/shorts/hpL2AVbPnxM", false],
+    ["https://www.youtube.com.evil.test/watch?v=hpL2AVbPnxM", false],
+  ]) {
+    await S.meta.admin(S.rows, { id: ids.lilo, mode: "unlock" });
+    const r = await S.meta.admin(S.rows, {
+      id: ids.lilo,
+      mode: "save",
+      title: "Lilo & Stitch",
+      link,
+    });
+    assert.equal(!r.error, ok, link);
+  }
+  const editor2 = await openEditor(admin);
   await choose(editor2, ids.lilo);
-  msg = await run(editor2, "Desbloquear ficha");
+  if (S.meta.get(ids.lilo).locked) await run(editor2, "Desbloquear ficha");
   assert.ok(!S.meta.get(ids.lilo).locked);
 });
 
@@ -576,13 +619,24 @@ test("falha de rede: fonte fora do ar, /api/save e /api/catalog caídos", async 
     /Fonte indisponível/,
   );
   S.failSave = true;
-  const msg = await run(editor, "Reprocessar filme");
+  let msg = await run(editor, "Reprocessar filme");
   S.failSave = false;
-  assert.ok(msg.length > 0);
-  if (/fetch|network/i.test(msg))
+  assert.equal(msg, "Sem conexão. Tente novamente.");
+  // Gateway devolvendo página HTML (502 da borda).
+  await admin.route("**/api/save", (r) =>
+    r.fulfill({
+      status: 502,
+      contentType: "text/html",
+      body: "<html><body>Bad gateway</body></html>",
+    }),
+  );
+  msg = await run(editor, "Reprocessar filme");
+  await admin.unroute("**/api/save");
+  await mock(admin, S);
+  if (!/conex|indispon/i.test(msg))
     note(
       t,
-      `Queda de rede no painel mostra a mensagem do navegador em inglês: "${msg}".`,
+      `Resposta 502 em HTML mostra o erro do parser em inglês: "${msg}" (Control.jsx request() faz res.json() antes de olhar o status).`,
     );
   S.failCatalog = true;
   const p = await page(browser);
@@ -590,8 +644,10 @@ test("falha de rede: fonte fora do ar, /api/save e /api/catalog caídos", async 
   await p.goto(base);
   await p.locator("header").waitFor();
   await p.waitForTimeout(800);
-  const cards = await p.locator("main img").count();
-  assert.ok(cards > 0, "sem /api/catalog a vitrine usa a cópia da instalação");
+  assert.ok(
+    (await p.locator("main img").count()) > 0,
+    "sem /api/catalog a vitrine usa a cópia da instalação",
+  );
   S.failCatalog = false;
   assert.deepEqual(p.errors, []);
   await p.context().close();
@@ -626,7 +682,6 @@ test(
       return [r.status, await r.json()];
     });
     assert.deepEqual(res, [403, { error: "Acesso restrito" }]);
-    // Robôs: o Drive não deu nada e a fonte não achou; segue listado e toca.
     const robos = S.meta.list(S.rows).find((m) => m.id === ids.semFicha);
     assert.equal(robos.poster, null);
     const d = await info(p, ids.semFicha);
@@ -643,7 +698,7 @@ test(
   },
 );
 
-test("remake no mesmo ID: Lilo de 108 min mistura TMDB 2025 com ficha editorial de 2002", async (t) => {
+test("remake no mesmo ID: Lilo de 108 min não mistura com a ficha editorial de 2002", async () => {
   const db = new Map();
   db.put = db.set;
   const meta = new Metadata(db, { TMDB_TOKEN: "qa-token" }, fakeTmdb([]));
@@ -658,11 +713,78 @@ test("remake no mesmo ID: Lilo de 108 min mistura TMDB 2025 com ficha editorial 
   const [m] = meta.list(rows);
   assert.equal(m.year, "2025");
   assert.equal(m.overview, "Remake em live-action.");
-  assert.match(m.extra.director, /Chris Sanders/);
-  note(
-    t,
-    "Se o arquivo 860dd8e1ff6c for a versão de 2025 (108 min), a ficha sai misturada: ano, sinopse e capa do remake com direção/elenco/fonte editoriais da animação de 2002. Nada sinaliza a divergência.",
+  assert.equal(m.extra.director, "Dean Fleischer Camp");
+  assert.ok(!m.extra.source, "fonte editorial de 2002 descartada");
+  assert.match(meta.report(rows).pending[0].reason, /Conferir versão/);
+});
+
+test("versão mais longa do mesmo arquivo: o filme perde capa e sinopse", async (t) => {
+  const { reconcile, fingerprint } = await import(
+    pathToFileURL(path.join(root, "inventory.mjs"))
   );
+  // Velozes e Furiosos 4 tem 107 min no catálogo. Simula a troca do arquivo
+  // por uma versão estendida (118 min) com o mesmo ID.
+  const film = seed.find((f) => f.id === "25e16c9136d6");
+  const file = "qaExtendedCut0001";
+  const files = [
+    {
+      id: file,
+      name: "Velozes e Furiosos 4 (2009).mp4",
+      size: "999999999",
+      videoMediaMetadata: { durationMillis: 118 * 60000 },
+    },
+  ];
+  const state = await reconcile(files, {
+    identities: { [await fingerprint(file)]: film.id },
+  });
+  const [row] = state.rows;
+  assert.equal(row.movie.id, film.id);
+  const db = new Map();
+  db.put = db.set;
+  const meta = new Metadata(db, { TMDB_TOKEN: "qa-token" }, fakeTmdb([]));
+  const [m] = meta.list(state.rows);
+  if (!m.poster)
+    note(
+      t,
+      `Arquivo de ${film.title} (25e16c9136d6) com 118 min no lugar de 107: inventory.mjs (differentCut) zera capa, fundo, sinopse, gêneros e nota, e enrich() descarta direção, elenco e trailer editoriais. Na vitrine o filme fica sem capa até uma revisão manual; a busca automática tende a recusar (duração fora da tolerância) e deixa "Conferir versão e duração".`,
+    );
+  assert.equal(m.poster, null);
+  assert.equal(m.overview, "Sinopse em processamento.");
+  assert.ok(!m.extra.director);
+});
+
+test("fonte fora do ar na primeira busca: complementos não voltam à fila", async (t) => {
+  const db = new Map();
+  db.put = db.set;
+  const rows = [
+    {
+      movie: { ...seed.find((f) => f.id === "eee68b6ae6fc") },
+      file: "drive-file-fight",
+      revision: "1",
+    },
+  ];
+  const down = new Metadata(db, { TMDB_TOKEN: "qa-token" }, async () => {
+    throw new TypeError("fetch failed");
+  });
+  await down.process(rows);
+  assert.equal(down.get(rows[0].movie.id).issue, "Fonte indisponível");
+  const log = [];
+  const up = new Metadata(db, { TMDB_TOKEN: "qa-token" }, fakeTmdb(log));
+  const realNow = Date.now;
+  Date.now = () => realNow() + 8 * 86400000; // uma semana depois
+  try {
+    await up.process(rows);
+  } finally {
+    Date.now = realNow;
+  }
+  const visible = up.report(rows).pending.length;
+  if (!log.length)
+    note(
+      t,
+      `Clube da Luta (eee68b6ae6fc): a primeira busca caiu ("Fonte indisponível") e, como os dados essenciais já existem, o filme nunca mais é consultado automaticamente; o painel mostra ${visible} pendências, então a falha também não aparece. Classificação, título original e créditos do TMDB ficam de fora até alguém clicar em Reprocessar.`,
+    );
+  assert.equal(log.length, 0);
+  assert.equal(visible, 0);
 });
 
 test("worker.js exige administrador para metadata", () => {
@@ -677,7 +799,7 @@ test("worker.js exige administrador para metadata", () => {
   );
 });
 
-test("Cinemeta (sem TMDB_TOKEN): dados em inglês e trailer não verificado", async (t) => {
+test("Cinemeta (sem TMDB_TOKEN): gêneros traduzidos, sinopse descartada e trailer não verificado", async () => {
   const db = new Map();
   db.put = db.set;
   const api = provider(db, {}, async (url) => {
@@ -700,7 +822,7 @@ test("Cinemeta (sem TMDB_TOKEN): dados em inglês e trailer não verificado", as
         name: "Finding Dory",
         releaseInfo: "2016",
         description: "Friendly but forgetful blue tang Dory begins a search.",
-        genres: ["Animation", "Adventure"],
+        genres: ["Animation", "Adventure", "Kids"],
         runtime: "97 min",
         imdbRating: "7.2",
         trailers: [{ source: "3JNLwlcPBPI", type: "Trailer" }],
@@ -708,12 +830,13 @@ test("Cinemeta (sem TMDB_TOKEN): dados em inglês e trailer não verificado", as
     });
   });
   const { movie } = await api.details("tt2277860");
-  assert.deepEqual(movie.genres, ["Animation", "Adventure"]);
-  assert.equal(movie.extra.unverified, true);
-  note(
-    t,
-    "Sem TMDB_TOKEN, gêneros e sinopse chegam em inglês (Cinemeta) e o título pt-BR do Drive não casa com o nome em inglês; filmes novos ficam pendentes ou com texto em inglês.",
+  assert.deepEqual(
+    movie.genres,
+    ["Animação", "Aventura"],
+    "gênero sem tradução é descartado",
   );
+  assert.equal(movie.overview, "");
+  assert.equal(movie.extra.unverified, true);
 });
 
 test("nenhuma chamada a produção", () => {

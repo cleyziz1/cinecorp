@@ -123,3 +123,46 @@ Sugestão: normalizar para a forma canônica antes de validar (extrair os 11 car
 ## Não coberto
 
 O runtime real do Worker (Durable Object `library-v1`, alarme de 15 min, `ctx.waitUntil`), respostas reais do TMDB e do Cinemeta, imagens reais e a sessão administrativa do Worker. Esses pontos foram conferidos só por leitura de `worker.js` e `reader.mjs`, ou emulados no mock.
+
+---
+
+# Segunda revisão · correções A1–A7
+
+PR #33, branch `codex/corp-revisao`, SHA **`ae4482c2994a3037e1566d86724eb394ad7a7bd6`** (um commit sobre a main 5af00d0). Revisão independente em 16/12/2026, sem produção. O `vercel.json` do PR desativa a prévia de `codex/corp-revisao`, e o commit não tem status da Vercel.
+
+## Comandos
+
+```sh
+git archive ae4482c | tar -x -C /tmp/qa-rev
+cd /tmp/qa-rev && npm ci && npm run build && npm test && npm run lint   # 67/67, lint ok
+cd <esta branch>
+QA_ROOT=/tmp/qa-rev QA_CHROME=/opt/pw-browsers/chromium \
+  node --test --test-reporter=spec qa/catalogo-auto.test.mjs            # 14/14
+```
+
+A suíte foi reescrita para o comportamento corrigido. As expectativas da primeira revisão (os defeitos) viraram asserções do comportamento novo. Foram acrescentados três testes para os riscos novos ou restantes (R1–R3).
+
+## Achados da primeira revisão
+
+| Achado | Situação | Como foi conferido |
+| --- | --- | --- |
+| A1 pendências infladas | **Corrigido** | O painel lista só as 6 fichas sem capa, ano, duração, sinopse em português ou gêneros, e o motivo diz o que falta ("capa · Sem sinopse em português"). Os 57 filmes do seed e a Dory curada não entram. A busca inicial ainda completa a classificação "L" da Dory. |
+| A2 remake no mesmo ID | **Corrigido** | Lilo com 108 min recebe só os dados de 2025 (Dean Fleischer Camp). A fonte editorial de 2002 é descartada e a ficha fica em "Conferir versão". Lilo com 85 min continua 2002, com os créditos editoriais. |
+| A3 PT-BR | **Corrigido** | Sem sinopse pt-BR, fica "Sinopse em processamento." com a pendência "Sem sinopse em português". Os gêneros do Cinemeta são traduzidos ("Animation" vira "Animação"), os sem tradução são descartados, e a sinopse em inglês não é usada. |
+| A4 idioma do trailer | **Corrigido** | Aparece "Trailer oficial · inglês" para o trailer americano e só "Trailer oficial" para o dublado BR. Os trailers editoriais não têm idioma registrado e continuam sem rótulo, mesmo os 17 originais em inglês. |
+| A5 arte editorial na prévia | **Corrigido** | A opção "Manter atual" vem marcada na capa e no fundo, e a capa de Enéas continua `/art/capas/98fb967f4b79.jpg` depois de salvar. O servidor também recusa pesquisa e prévia com a ficha bloqueada. |
+| A6 erro de rede | **Corrigido para queda de conexão** | `/api/save` abortado mostra "Sem conexão. Tente novamente." Ver R3. |
+| A7 links do YouTube | **Corrigido** | `youtu.be/ID?t=42`, `m.youtube.com/watch?v=ID&t=10s` e `youtube.com/watch?v=ID` viram `https://www.youtube.com/watch?v=ID`. São recusados: `http:`, `/shorts/`, um domínio parecido e example.com. |
+
+## Problemas restantes
+
+**R1 · média · versão mais longa apaga a ficha (novo, causado pela correção de A2).** Em `inventory.mjs`, `differentCut` zera capa, fundo, sinopse, gêneros e nota quando a duração medida no Drive difere da do catálogo em mais de 6 min ou 7%. Depois, `enrich()` descarta os créditos e o trailer editoriais. Teste: Velozes e Furiosos 4 (25e16c9136d6, 107 min) com um arquivo de 118 min no mesmo ID fica sem capa na vitrine. A busca automática tende a recusar essa versão (duração fora da tolerância), então a capa só volta com uma revisão manual. Como a duração medida agora vence a do catálogo (`top.minutes || meta.minutes`), qualquer filme atual cuja duração real fuja da tolerância também perde a ficha na primeira leitura do Drive depois da publicação. Não consegui medir os arquivos reais sem usar a produção.
+Sugestão: no `differentCut`, manter capa, fundo e sinopse e só marcar "Conferir versão". Os dados só devem ser zerados quando o ano também divergir. Antes de publicar, rodar o `reconcile` numa leitura do Drive em modo seco e listar os IDs que mudariam.
+
+**R2 · baixa · falha na primeira busca fica escondida.** Quando a primeira consulta de um filme com os dados essenciais completos cai ("Fonte indisponível"), ele não volta à fila. A condição de pular aceita `!missing(m).length` sem olhar `issue`. O painel também não mostra a falha, porque só lista lacunas essenciais. Teste: Clube da Luta, uma semana depois, 0 consultas e 0 pendências. A classificação e os créditos do TMDB ficam de fora até alguém clicar em Reprocessar.
+Sugestão: repetir depois de `next` quando `issue === "Fonte indisponível"`, mesmo sem lacunas essenciais.
+
+**R3 · baixa · resposta 502 em HTML.** Quando a borda devolve uma página HTML, `request()` em `Control.jsx` chama `res.json()` antes de olhar o status. O painel mostra o erro do parser: `Unexpected token '<', "<html><bod"... is not valid JSON`.
+Sugestão: em `request()`, tratar resposta não-JSON ou `!res.ok` sem corpo como "Serviço indisponível. Tente novamente."
+
+Sem bloqueio para os itens A1–A7. O R1 merece correção ou conferência antes da publicação, porque pode tirar capas da vitrine.

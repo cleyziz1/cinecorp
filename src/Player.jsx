@@ -303,6 +303,7 @@ export default function Player({
             if (data.activity || !("host" in data)) return;
           }
           if ("host" in data) {
+            attempt = 0;
             host.current = data.host;
             people(data.count);
             sync();
@@ -319,8 +320,12 @@ export default function Player({
             );
         };
         ws.onclose = (event) => {
-          if (event.code === 1006 && attempt < 3)
-            redial = setTimeout(() => reconnect.current(), 4000 * ++attempt);
+          if (sock.current !== ws) return;
+          if (![1000, 1008, 4001].includes(event.code) && attempt < 5)
+            redial = setTimeout(
+              () => reconnect.current(),
+              1000 * 2 ** attempt++,
+            );
           disconnected(event.code !== 4001);
           notice(
             event.code === 4001

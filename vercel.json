@@ -35,6 +35,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/corp-duplas": false,
       "codex/corp-lives": false,
       "codex/corp-estabilidade": false,
       "codex/corp-revisao": false,

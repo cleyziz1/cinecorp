@@ -2,7 +2,8 @@ import { unpack } from "./src/backup.js";
 import { traffic, memoryStore } from "./traffic.js";
 import {
   animeRoute,
-  canJoin,
+  animeAccess,
+  animeLost,
   announceAnime,
   relayAnime,
 } from "./anime-room.js";
@@ -375,19 +376,32 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     const match = animeRoute.exec(req.url);
     if (!req.headers.origin || !match) return ws.close(1008);
     const [, id, role] = match;
-    const peers = animeRooms.get(id) || [];
-    if (!canJoin(peers, role)) return ws.close(1008);
+    const room = animeRooms.get(id);
+    const peers = room?.peers ?? [];
+    const grace =
+      room?.grace ??
+      liveGrace(() => {
+        announceAnime(peers);
+        if (!peers.length) animeRooms.delete(id);
+      });
+    const state = animeAccess(
+      peers,
+      role,
+      req.headers["sec-websocket-protocol"],
+      grace,
+    );
+    if (!state) return ws.close(grace.get() && role === "guest" ? 1013 : 1008);
     const peer = { ws, role };
     peers.push(peer);
-    animeRooms.set(id, peers);
+    animeRooms.set(id, { peers, grace });
     announceAnime(peers);
     ws.on("message", (data, binary) =>
       relayAnime(peers, ws, binary ? null : data.toString()),
     );
-    ws.on("close", () => {
+    ws.on("close", (code) => {
       peers.splice(peers.indexOf(peer), 1);
-      if (!peers.length) animeRooms.delete(id);
-      else announceAnime(peers);
+      animeLost(peers, state, code, grace);
+      if (!peers.length && !grace.get()) animeRooms.delete(id);
     });
   });
   const rooms = new Map();

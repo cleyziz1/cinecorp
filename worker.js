@@ -2,7 +2,8 @@ import { unpack } from "./src/backup.js";
 import { traffic } from "./traffic.js";
 import {
   animeRoute,
-  canJoin,
+  animeAccess,
+  animeLost,
   announceAnime,
   relayAnime,
 } from "./anime-room.js";
@@ -239,6 +240,7 @@ export class Account extends DurableObject {
   }
 }
 export class Room extends DurableObject {
+  animeGrace = liveGrace(() => announceAnime(this.animePeers()));
   animePeers(exclude) {
     return this.ctx
       .getWebSockets("anime")
@@ -332,13 +334,24 @@ export class Room extends DurableObject {
     const match = animeRoute.exec(new URL(request.url).pathname);
     if (match) {
       const role = match[2];
-      if (!canJoin(this.animePeers(), role))
-        return bad("Sala indisponível", 409);
+      const state = animeAccess(
+        this.animePeers(),
+        role,
+        request.headers.get("Sec-WebSocket-Protocol"),
+        this.animeGrace,
+      );
+      if (!state) return bad("Sala indisponível", 409);
       const [client, server] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(server, ["anime"]);
-      server.serializeAttachment({ anime: role });
+      server.serializeAttachment(state);
       announceAnime(this.animePeers());
-      return new Response(null, { status: 101, webSocket: client });
+      return new Response(null, {
+        status: 101,
+        webSocket: client,
+        headers: state.ticket
+          ? { "Sec-WebSocket-Protocol": "cinecorp-" + state.ticket }
+          : {},
+      });
     }
     if (new URL(request.url).pathname === "/api/live-room") {
       if (this.ctx.getWebSockets("live").length >= 64)
@@ -366,14 +379,24 @@ export class Room extends DurableObject {
     if (code !== 1006) ws.close(1000);
     if (ws.deserializeAttachment()?.monitor) return;
     if (ws.deserializeAttachment()?.anime)
-      return announceAnime(this.animePeers(ws));
+      return animeLost(
+        this.animePeers(ws),
+        ws.deserializeAttachment(),
+        code,
+        this.animeGrace,
+      );
     if (ws.deserializeAttachment()?.role)
       return this.publicRoom(ws).disconnect(ws);
     this.announce();
   }
   webSocketError(ws) {
     if (ws.deserializeAttachment()?.anime)
-      return announceAnime(this.animePeers(ws));
+      return animeLost(
+        this.animePeers(ws),
+        ws.deserializeAttachment(),
+        1006,
+        this.animeGrace,
+      );
     if (ws.deserializeAttachment()?.role) this.publicRoom(ws).disconnect(ws);
   }
   webSocketMessage(ws, raw) {

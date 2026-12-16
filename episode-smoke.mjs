@@ -3,6 +3,7 @@ import { createApp } from "./server.mjs";
 import assert from "node:assert/strict";
 const app = await createApp(":memory:");
 const site =
+  (process.env.QA_DUO_EDGE === "1" && "http://127.0.0.1:5197") ||
   process.env.EPISODE_SITE ||
   (await app.listen({ host: "127.0.0.1", port: 0 }));
 const browser = await chromium.launch({ channel: "chrome" });
@@ -16,6 +17,21 @@ const page = async (url) => {
   p.on("websocket", (w) => {
     if (w.url().includes("/anime-room/")) sockets++;
   });
+  if (!process.env.EPISODE_SITE)
+    await p.addInitScript(() => {
+      window.WebSocket = class extends WebSocket {
+        constructor(...args) {
+          super(...args);
+          if (this.url.includes("/anime-room/")) {
+            window.duo = this;
+            this.addEventListener("message", ({ data }) => {
+              if (JSON.parse(data).count === 2)
+                window.pairs = (window.pairs || 0) + 1;
+            });
+          }
+        }
+      };
+    });
   await p.addInitScript({ path: "extension/installed.js" });
   await p.addInitScript(() =>
     Object.defineProperty(navigator, "clipboard", {
@@ -86,9 +102,22 @@ try {
   await check(guest, 2);
   assert.equal(sockets, 2);
   assert.equal(guest.url(), link);
+  if (!process.env.EPISODE_SITE) {
+    for (const p of [guest, host, guest, host]) {
+      const before = await p.evaluate(() => window.pairs);
+      await p.evaluate(() => window.duo.close(4002));
+      await p.waitForFunction((n) => window.pairs > n, before);
+      await check(guest, 2);
+      assert.equal(guest.url(), link);
+    }
+    await click(host, "Próximo episódio");
+    await check(guest, 3);
+    assert.equal(sockets, 6);
+    console.log("Reconexões da dupla e novo episódio OK");
+  }
   await click(host, "Encerrar sala");
   await guest.getByText(/Sala encerrada/).waitFor();
-  console.log("Troca, retorno, mesma aba e dois sockets OK");
+  console.log("Troca, retorno, mesma aba e encerramento OK");
 } finally {
   await browser.close();
   await app.close();

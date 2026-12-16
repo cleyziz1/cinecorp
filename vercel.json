@@ -37,7 +37,9 @@
     "deploymentEnabled": {
       "codex/corp-livre": false,
       "codex/corp-evolucao": false,
-      "claude/corp-editorial": false
+      "claude/corp-editorial": false,
+      "codex/corp-ritmo": false,
+      "claude/corp-trailers": false
     }
   }
 }

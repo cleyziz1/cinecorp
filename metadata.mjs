@@ -1,4 +1,4 @@
-import { provider, confidence, match, daily } from "./providers.mjs";
+import { provider, confidence, identify, daily } from "./providers.mjs";
 import {
   enrich,
   conflicts,
@@ -13,7 +13,9 @@ function blend(a, b) {
   for (const [k, v] of Object.entries(b || {})) if (present(v)) out[k] = v;
   return out;
 }
-function merge(base, record) {
+function merge(base, record, row) {
+  if (!record.manual && record.corrected && record.sig === signature(row))
+    base = { ...base, year: record.fields.year, title: record.fields.title };
   const stale = differentYear(base, record.fields) && !record.manual;
   const m = stale ? {} : { ...record.fields };
   if (record.fields && !record.manual && record.readerVersion !== 3) {
@@ -98,8 +100,8 @@ export class Metadata {
     this.cache.set(id, value);
   }
   list(rows) {
-    return enrich(rows.map((r) => r.movie)).map((m) =>
-      merge(m, this.get(m.id)),
+    return enrich(rows.map((r) => r.movie)).map((m, i) =>
+      merge(m, this.get(m.id), rows[i]),
     );
   }
   report(rows) {
@@ -141,13 +143,18 @@ export class Metadata {
       duplicates,
     };
   }
-  async process(rows, all = false) {
+  async process(rows, all = false, automatic = false) {
     if (this.running) return;
     this.running = true;
     try {
       const films = this.list(rows);
-      let left = 3;
-      for (const [i, r] of rows.entries()) {
+      let left = automatic ? 6 : 3;
+      const entries = [...rows.entries()];
+      if (automatic)
+        entries.sort(
+          ([i], [j]) => Number(!!films[i].poster) - Number(!!films[j].poster),
+        );
+      for (const [i, r] of entries) {
         const m = films[i],
           id = m.id,
           x = this.get(id),
@@ -159,10 +166,10 @@ export class Metadata {
             x.readerVersion === 3 &&
             x.source === this.api.source &&
             ((!missing(m).length && x.issue !== "Fonte indisponível") ||
-              x.next > Date.now()))
+              (x.matchVersion === 2 && x.next > Date.now())))
         )
           continue;
-        if (!left--) break;
+        if (!left--) return true;
         const attempt = {
           ...x,
           ...(x.readerVersion !== 3 && !x.manual && x.fields
@@ -177,24 +184,49 @@ export class Metadata {
           sig,
           source: this.api.source,
           readerVersion: 3,
+          corrected: x.sig === sig && !!x.corrected,
+          matchVersion: 2,
           next: Date.now() + 7 * day,
         };
         const save = (v) => {
           if (x === this.get(id)) this.put(id, { ...attempt, ...v });
         };
         try {
-          const pick = match(m, await this.api.search(m.title));
-          if (!pick) {
-            save({ issue: "Confirmar título e ano" });
+          const result = await identify(m, this.api);
+          if (!result) {
+            const misses =
+              x.sig === sig && x.matchVersion === 2 ? (x.misses || 0) + 1 : 1;
+            save({
+              issue: "Confirmar título e ano",
+              misses,
+              next:
+                Date.now() +
+                ([0, 15 * 60000, 6 * 3600000, day][misses] || 7 * day),
+            });
             continue;
           }
+          const { pick, query, variant } = result;
           const { movie } = await this.api.details(pick.id);
-          const score = confidence(m, movie);
-          if (score < 95) {
+          const score = confidence(query, movie);
+          if (
+            score < 95 ||
+            (variant &&
+              (!movie.minutes || Math.abs(movie.minutes - m.minutes) > 3))
+          ) {
             save({ issue: "Conferir versão e duração" });
             continue;
           }
-          save({ fields: movie, manual: false, issue: "", score });
+          save({
+            fields: movie,
+            corrected: !!variant || (x.sig === sig && !!x.corrected),
+            manual: false,
+            issue: "",
+            score,
+            misses: 0,
+            ...(!m.poster && !movie.poster
+              ? { next: Date.now() + 6 * 3600000 }
+              : {}),
+          });
         } catch (e) {
           if (e.message === "limit") break;
           save({ issue: "Fonte indisponível", next: Date.now() + 3600000 });

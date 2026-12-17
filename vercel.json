@@ -35,6 +35,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/catalogo-imediato": false,
       "codex/hero-preview-volume": false,
       "codex/corp-retorno": false,
       "codex/corp-duplas": false,

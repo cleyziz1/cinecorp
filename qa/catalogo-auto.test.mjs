@@ -383,15 +383,8 @@ test("administradora: painel lista só lacunas essenciais, duplicados e cota", a
   assert.equal(pending, report.pending.length);
   assert.deepEqual(
     report.pending.map((p) => p.id).sort(),
-    [
-      ids.eneas,
-      ids.lilo,
-      ids.liloAmb,
-      ids.forjado,
-      ids.semFicha,
-      ids.instavel,
-    ].sort(),
-    "seed completo e Dory curada não entram",
+    [ids.lilo, ids.liloAmb, ids.forjado, ids.semFicha, ids.instavel].sort(),
+    "seed completo, Enéas e Dory com curadoria não entram",
   );
   const robos = report.pending.find((p) => p.id === ids.semFicha).reason;
   assert.match(robos, /capa/);
@@ -427,7 +420,9 @@ test("busca em lote: Dory, Enéas e Lilo 2002 com pôster, fundo, créditos e tr
     "https://www.youtube.com/watch?v=doryDUBtrai",
   );
   assert.equal(dory.year, "2016");
-  assert.equal(S.meta.get(ids.eneas).issue, "Confirmar título e ano");
+  assert.equal(S.meta.get(ids.eneas).issue, "");
+  assert.deepEqual(get(ids.eneas).genres, ["Documentário"]);
+  assert.equal(get(ids.eneas).extra.director, "Renato Dias");
   assert.equal(get(ids.eneas).poster, "/art/capas/98fb967f4b79.jpg");
   const lilo = get(ids.lilo);
   assert.equal(lilo.year, "2002");

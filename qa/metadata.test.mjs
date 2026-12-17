@@ -261,3 +261,112 @@ test("Links curtos, móveis e com tempo viram URLs canônicas, domínios falsos 
     await meta.admin(rows, { mode: "unlock", id: base.id });
   }
 });
+
+test("Ano de estreia local e primeiro filme numerado exigem duração e identidade únicas", async () => {
+  for (const [title, year, runtime, accepted] of [
+    ["O Filme", "2021", 95, true],
+    ["O Filme 1", "2020", 95, true],
+    ["O Filme 2", "2020", 95, false],
+    ["O Filme", "2021", null, false],
+    ["O Filme", "2021", 106, false],
+    ["O Filme", "2022", 95, false],
+  ]) {
+    const { meta, db, fetch } = fixture();
+    const input = [
+      { ...rows[0], movie: { ...base, title, year, minutes: runtime } },
+    ];
+    await meta.process(input);
+    const loaded = new Metadata(db, env, fetch);
+    const [m] = loaded.list(input);
+    assert.equal(!!m.poster, accepted, title + " " + year + " " + runtime);
+    if (accepted) {
+      assert.equal(m.year, "2020");
+      assert.equal(m.title, "O Filme");
+      assert.deepEqual(loaded.report(input).pending, []);
+      const changed = loaded.list([
+        {
+          ...input[0],
+          revision: "2",
+          movie: { ...input[0].movie, year: "2025" },
+        },
+      ]);
+      assert.equal(changed[0].poster, null);
+    }
+  }
+});
+test("Não troca o ano quando há homônimos e repete uma falha antiga sem esperar sete dias", async () => {
+  const { meta, db } = fixture();
+  const input = [{ ...rows[0], movie: { ...base, year: "2021" } }];
+  meta.api.search = async () => [
+    { title: "O Filme", year: "2020", id: "55" },
+    { title: "O Filme", year: "2019", id: "99" },
+  ];
+  await meta.process(input);
+  const miss = meta.get(base.id);
+  assert.equal(miss.issue, "Confirmar título e ano");
+  assert.ok(miss.next <= Date.now() + 900000);
+  db.set("meta:" + base.id, {
+    ...miss,
+    matchVersion: undefined,
+    next: Date.now() + 604800000,
+  });
+  const again = new Metadata(db, env, fixture().fetch);
+  await again.process(input);
+  assert.ok(again.list(input)[0].poster);
+});
+test("Sincronização devolve as capas prontas e agenda o restante de um envio grande", async () => {
+  const { Directory } = await import("../reader.mjs");
+  const { meta, db } = fixture();
+  const batch = Array.from({ length: 8 }, (_, i) => ({
+    ...rows[0],
+    movie: {
+      ...base,
+      id: String(i).padStart(12, "0"),
+      poster: i === 0 ? "/capa.jpg" : null,
+    },
+  }));
+  let alarm, job;
+  const dir = new Directory(
+    {
+      kv: db,
+      transactionSync: (f) => f(),
+      getAlarm: async () => null,
+      setAlarm: async (t) => {
+        alarm = t;
+      },
+    },
+    env,
+    async () => ({ checked: Date.now(), rows: batch, changes: [] }),
+  );
+  dir.meta = meta;
+  const result = await (
+    await dir.respond("sync", null, (p) => {
+      job = p;
+    })
+  ).json();
+  await job;
+  assert.equal(result.films.filter((m) => m.poster).length, 7);
+  assert.equal(meta.get(batch[0].movie.id).fields, undefined);
+  assert.ok(alarm <= Date.now() + 30000);
+  await meta.process(batch, false, true);
+  assert.deepEqual(meta.report(batch).pending, []);
+});
+test("Duração provisória volta à referência sem manter pendência de versão", async () => {
+  const file = {
+    id: "video_demo_12345",
+    name: "O Filme (2020).mp4",
+    size: 123,
+  };
+  const scan = (minutes, prev) =>
+    reconcile(
+      [{ ...file, videoMediaMetadata: { durationMillis: minutes * 60000 } }],
+      prev,
+    );
+  const first = await scan(95);
+  const longer = await scan(115, first);
+  assert.equal(longer.rows[0].movie.reviewCut, true);
+  const repeat = await scan(115, longer);
+  assert.equal(repeat.rows[0].movie.reviewCut, true);
+  const original = await scan(95, repeat);
+  assert.ok(!original.rows[0].movie.reviewCut);
+});

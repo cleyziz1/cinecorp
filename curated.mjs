@@ -28,6 +28,37 @@ export function enrich(items) {
       const { year, genres, rating, poster, backdrop } = fixed;
       m = { ...m, year, genres, rating, poster, backdrop };
     }
+    // Identidades conferidas pela ficha editorial e pelo lançamento brasileiro.
+    if (m.id === "98fb967f4b79" && m.year === "2026" && m.minutes === 71) {
+      m = {
+        ...m,
+        title: "Meu Nome é Enéas: Muito Além dos 15 Segundos",
+        genres: ["Documentário"],
+        overview:
+          "O documentário revisita a vida de Enéas Carneiro, médico e candidato à Presidência que ficou conhecido pelas breves aparições na propaganda eleitoral.",
+      };
+    }
+    if (
+      m.id === "4a665c9c8601" &&
+      m.year === "2023" &&
+      m.title === "Lamborghini - O Homem Por Trás da Lenda" &&
+      (!m.minutes || Math.abs(m.minutes - 96) <= 3)
+    ) {
+      m = {
+        ...m,
+        title: "Lamborghini: O Homem Por Trás da Lenda",
+        year: "2022",
+        originalTitle: "Lamborghini: The Man Behind the Legend",
+      };
+    }
+    if (
+      m.id === "1f908a4c48cc" &&
+      m.title === "Até o Último Homem" &&
+      m.year === "2017" &&
+      m.minutes === 139
+    ) {
+      m = { ...m, year: "2016", originalTitle: "Hacksaw Ridge" };
+    }
     if (m.id === "92a053b1dd93" && m.minutes === 97) {
       m = {
         ...m,

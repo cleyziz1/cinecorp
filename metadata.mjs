@@ -42,6 +42,8 @@ function merge(base, record, row) {
       m.overview ||
       base.overview ||
       "Sinopse em processamento.",
+    // A ficha editorial pode descrever outro corte do mesmo filme.
+    minutes: base.minutes || m.minutes || null,
     id: base.id,
     extra,
     enriched: true,

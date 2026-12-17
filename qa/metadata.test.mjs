@@ -370,3 +370,17 @@ test("Duração provisória volta à referência sem manter pendência de versã
   const original = await scan(95, repeat);
   assert.ok(!original.rows[0].movie.reviewCut);
 });
+
+test("confirmar a ficha preserva a duração do arquivo quando disponível", () => {
+  const { meta } = fixture();
+  meta.put(base.id, {
+    manual: true,
+    locked: true,
+    fields: { minutes: 120, title: "Título confirmado" },
+  });
+  const [film] = meta.list(rows);
+  assert.equal(film.title, "Título confirmado");
+  assert.equal(film.minutes, 95);
+  const unknown = [{ ...rows[0], movie: { ...base, minutes: null } }];
+  assert.equal(meta.list(unknown)[0].minutes, 120);
+});

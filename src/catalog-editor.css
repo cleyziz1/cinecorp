@@ -1,3 +1,19 @@
+.studio:has(.catalogEdit),
+.catalogEdit fieldset,
+.catalogEdit form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.catalogEdit {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.catalogEdit input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0;
+  flex: none;
+}
 .catalogEdit fieldset,
 .catalogEdit form {
   display: grid;
@@ -33,6 +49,7 @@
 }
 .catalogEdit .artChoices label {
   flex: none;
+  max-width: 100%;
   position: relative;
   cursor: pointer;
 }
@@ -44,6 +61,8 @@
 }
 .catalogEdit .artChoices img {
   height: 126px;
+  max-width: 100%;
+  object-fit: contain;
   border: 2px solid transparent;
   border-radius: 6px;
 }

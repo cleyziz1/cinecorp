@@ -149,14 +149,20 @@ export async function reconcile(
   for (const [id, options] of groups) {
     const top = options.sort(compare)[0],
       old = prior.get(id);
-    const { avi: omit, ...meta } = base.get(id);
+    const { avi: omit, reviewCut: previousCut, ...meta } = base.get(id);
     const changed =
       old && (old.file !== top.file || old.revision !== top.revision);
     const addedAt = changed
       ? now
       : old?.movie.addedAt || baseline.dates[id] || top.created || now;
-    const differentCut =
-      top.minutes && meta.minutes && conflicts(meta, { minutes: top.minutes });
+    // Uma duração provisória do Drive não deve virar a referência permanente.
+    const reference =
+      originals.find((m) => m.id === id)?.minutes ||
+      old?.referenceMinutes ||
+      meta.minutes;
+    const differentCut = top.minutes
+      ? conflicts({ minutes: reference }, { minutes: top.minutes })
+      : previousCut;
     const movie = {
       ...(differentCut && differentYear(meta, top)
         ? {
@@ -193,6 +199,7 @@ export async function reconcile(
     rows.push({
       movie,
       file: top.file,
+      referenceMinutes: reference || top.minutes,
       revision: top.revision,
       bytes: top.bytes,
       compat: top.compat,

@@ -232,6 +232,40 @@ export function match(movie, results) {
   );
   return exact.length === 1 ? exact[0] : null;
 }
+// Só relaxa o ano com título único e duração medida. O detalhe é
+// conferido novamente antes de gravar, inclusive se a busca mudar de ano.
+export async function identify(movie, api) {
+  const results = await api.search(movie.title);
+  if (
+    !results.length &&
+    movie.originalTitle &&
+    key(movie.originalTitle) !== key(movie.title)
+  ) {
+    const query = { ...movie, title: movie.originalTitle };
+    const pick = match(query, await api.search(query.title));
+    if (pick) return { pick, query };
+  }
+  const exact = match(movie, results);
+  if (exact) return { pick: exact, query: movie };
+  if (!movie.year || !movie.minutes) return null;
+  const titleOnly = { ...movie, year: "" };
+  const unique = match(titleOnly, results);
+  if (unique && Math.abs(Number(unique.year) - Number(movie.year)) === 1)
+    return {
+      pick: unique,
+      query: { ...movie, year: unique.year },
+      variant: true,
+    };
+  if (
+    /\s+1$/u.test(movie.title) &&
+    !results.some((x) => match(titleOnly, [x]))
+  ) {
+    const query = { ...movie, title: movie.title.replace(/\s+1$/u, "") };
+    const pick = match(query, await api.search(query.title));
+    if (pick) return { pick, query, variant: true };
+  }
+  return null;
+}
 export function confidence(movie, candidate) {
   if (!match(movie, [candidate]) || !candidate.year) return 0;
   const timed = movie.minutes && candidate.minutes;

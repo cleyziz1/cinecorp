@@ -288,11 +288,12 @@ export class Room extends DurableObject {
   }
   async alarm() {
     const dir = (this.directory ??= new Directory(this.ctx.storage, this.env));
+    let more = false;
     try {
       const state = await dir.refresh();
-      await dir.meta.process(state.rows);
+      more = await dir.meta.process(state.rows, false, true);
     } finally {
-      await this.ctx.storage.setAlarm(Date.now() + 900000);
+      await this.ctx.storage.setAlarm(Date.now() + (more ? 30000 : 900000));
     }
   }
   async fetch(request) {
@@ -304,14 +305,11 @@ export class Room extends DurableObject {
       if (!(await this.ctx.storage.getAlarm()))
         await this.ctx.storage.setAlarm(Date.now() + 900000);
       const action = new URL(request.url).pathname.slice(1);
-      const last = dir.load().checked;
-      const response = await dir.respond(
+      return dir.respond(
         action,
         action === "metadata" ? await request.json() : undefined,
+        (job) => this.ctx.waitUntil(job),
       );
-      if (dir.load().checked !== last)
-        this.ctx.waitUntil(dir.meta.process(dir.load().rows));
-      return response;
     }
 
     if (request.url === "https://internal/summary")

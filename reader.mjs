@@ -195,12 +195,36 @@ export class Directory {
     })();
     return this.busy;
   }
-  async respond(action, data) {
+  async respond(action, data, keepAlive) {
+    const last = this.load().checked;
     const s =
       action === "sync" || action === "list" || !this.load().checked
         ? await this.refresh(action === "sync")
         : this.load();
     const { checked, scanned, issues, changes, rows } = s;
+    if (keepAlive && checked && (last !== checked || action === "sync")) {
+      // Inclui as primeiras fichas na resposta sem prender o catálogo a uma API lenta.
+      const job = this.meta.process(rows, false, true).then(async (more) => {
+        if (!more) return;
+        const soon = Date.now() + 30000;
+        const alarm = await this.storage.getAlarm();
+        if (!alarm || alarm > soon) await this.storage.setAlarm(soon);
+      });
+      keepAlive(job);
+      if (action === "list" || action === "sync") {
+        let timer;
+        try {
+          await Promise.race([
+            job.catch(() => {}),
+            new Promise((resolve) => {
+              timer = setTimeout(resolve, action === "sync" ? 3000 : 1200);
+            }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    }
     if (action === "metadata") {
       try {
         return Response.json(await this.meta.admin(rows, data));

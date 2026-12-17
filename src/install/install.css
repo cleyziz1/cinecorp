@@ -1,0 +1,103 @@
+.installPage {
+  max-width: 1240px;
+  margin: auto;
+  min-height: 90vh;
+  padding: 130px var(--pad) 64px;
+}
+.installPage :is(button, [tabindex="-1"]):focus-visible {
+  outline: 2px solid #ff8a66;
+  outline-offset: 3px;
+}
+.installBack {
+  min-height: 44px;
+  margin-bottom: 20px;
+}
+.installHero {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(20px, 4vw, 48px);
+}
+.installHero img {
+  flex: none;
+  border-radius: 25px;
+  border: 1px solid #ffffff33;
+}
+.installHero > div {
+  min-width: 0;
+}
+.installPage h2 {
+  font: 800 clamp(44px, 6vw, 78px)/1 "Barlow Condensed";
+  text-transform: uppercase;
+  text-wrap: balance;
+  margin: 10px 0 0;
+}
+.installPage p {
+  max-width: 68ch;
+  margin: 14px 0;
+}
+.installActions,
+.installChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.installPage .primary {
+  color: #160703;
+}
+.installChoice {
+  margin: 32px 0 20px;
+}
+.installChoice button {
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: #1c1c21;
+  border: 1px solid #ffffff38;
+}
+.installChoice button[aria-pressed="true"] {
+  background: #ff582f1f;
+  border-color: #ff967b;
+  color: #ff967b;
+}
+.installGuides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.installGuides section {
+  margin: 0;
+  padding: 22px;
+  border: 1px solid #ffffff24;
+  border-radius: 14px;
+  background: #15151a;
+}
+.installPage h3 {
+  font-size: 20px;
+  margin: 0 0 12px;
+}
+.installGuides ol {
+  margin: 0;
+  padding-left: 22px;
+  line-height: 1.6;
+  color: #d0cdd0;
+}
+.installGuides li + li {
+  margin-top: 8px;
+}
+.installHelp {
+  margin-top: 36px;
+}
+@media (max-width: 600px) {
+  .installPage {
+    padding-top: 112px;
+  }
+  .installHero {
+    flex-direction: column;
+  }
+  .installHero img {
+    width: 80px;
+    height: 80px;
+    border-radius: 18px;
+  }
+}

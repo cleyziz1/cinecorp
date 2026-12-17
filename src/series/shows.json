@@ -1,0 +1,215 @@
+[
+  {
+    "id": "les-vampires",
+    "title": "Os Vampiros",
+    "alias": "Les Vampires",
+    "genre": "Policial",
+    "year": "1915–1916",
+    "credit": "Louis Feuillade",
+    "language": "Mudo",
+    "source": "Wikimedia Commons",
+    "overview": "Um jornalista investiga uma quadrilha que aterroriza Paris. Seriado francês em dez episódios dirigido por Louis Feuillade.",
+    "episodes": [
+      {
+        "id": "vampires-01",
+        "title": "A cabeça cortada",
+        "original": "La tête coupée",
+        "duration": 1863.762,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/1/14/Les_Vampires_-_La_t%C3%AAte_coup%C3%A9e_%281915%29.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Les_Vampires_-_La_t%C3%AAte_coup%C3%A9e_%281915%29.webm/330px-Les_Vampires_-_La_t%C3%AAte_coup%C3%A9e_%281915%29.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Les_Vampires_-_La_t%C3%AAte_coup%C3%A9e_%281915%29.webm",
+        "license": "Domínio público",
+        "external": {
+          "imdb": "tt0006206",
+          "season": 1,
+          "episode": 1,
+          "duration": 1863.762
+        }
+      },
+      {
+        "id": "vampires-02",
+        "title": "O anel que mata",
+        "original": "La bague qui tue",
+        "duration": 788.121,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/3/32/Les_Vampires_-_La_Bague_qui_tue_%281915%29.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Les_Vampires_-_La_Bague_qui_tue_%281915%29.webm/330px-Les_Vampires_-_La_Bague_qui_tue_%281915%29.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Les_Vampires_-_La_Bague_qui_tue_%281915%29.webm",
+        "license": "Domínio público",
+        "external": {
+          "imdb": "tt0006206",
+          "season": 1,
+          "episode": 2,
+          "duration": 788.121
+        }
+      },
+      {
+        "id": "vampires-03",
+        "title": "O criptograma vermelho",
+        "original": "Le cryptogramme rouge",
+        "duration": 2351.35,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/d/d9/Les_Vampires_-_Le_Cryptogramme_rouge_%281915%29.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Les_Vampires_-_Le_Cryptogramme_rouge_%281915%29.webm/330px-Les_Vampires_-_Le_Cryptogramme_rouge_%281915%29.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Les_Vampires_-_Le_Cryptogramme_rouge_%281915%29.webm",
+        "license": "Domínio público",
+        "external": {
+          "imdb": "tt0006206",
+          "season": 1,
+          "episode": 3,
+          "duration": 2351.35
+        }
+      },
+      {
+        "id": "vampires-04",
+        "title": "O espectro",
+        "original": "Le spectre",
+        "duration": 1797.963,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/f/f5/Les_Vampires_-_Le_Spectre_%281916%29.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Les_Vampires_-_Le_Spectre_%281916%29.webm/330px-Les_Vampires_-_Le_Spectre_%281916%29.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Les_Vampires_-_Le_Spectre_%281916%29.webm",
+        "license": "Domínio público",
+        "external": {
+          "imdb": "tt0006206",
+          "season": 1,
+          "episode": 4,
+          "duration": 1797.963
+        }
+      },
+      {
+        "id": "vampires-05",
+        "title": "A fuga do morto",
+        "original": "L’évasion du mort",
+        "duration": 2128.627,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/2/23/Les_Vampires_-_L%27Evasion_du_mort_%281916%29.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Les_Vampires_-_L%27Evasion_du_mort_%281916%29.webm/330px-Les_Vampires_-_L%27Evasion_du_mort_%281916%29.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Les_Vampires_-_L%27Evasion_du_mort_%281916%29.webm",
+        "license": "Domínio público",
+        "external": {
+          "imdb": "tt0006206",
+          "season": 1,
+          "episode": 5,
+          "duration": 2128.627
+        }
+      },
+      {
+        "id": "vampires-06",
+        "title": "Os olhos que fascinam",
+        "original": "Les yeux qui fascinent",
+        "duration": 3213.211,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/3/36/Les_Vampires_-_Les_Yeux_qui_fascinent_%281916%29.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Les_Vampires_-_Les_Yeux_qui_fascinent_%281916%29.webm/330px-Les_Vampires_-_Les_Yeux_qui_fascinent_%281916%29.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Les_Vampires_-_Les_Yeux_qui_fascinent_%281916%29.webm",
+        "license": "Domínio público",
+        "external": {
+          "imdb": "tt0006206",
+          "season": 1,
+          "episode": 6,
+          "duration": 3213.211
+        }
+      },
+      {
+        "id": "vampires-07",
+        "title": "Satanás",
+        "original": "Satanas",
+        "duration": 2525.857,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Les_Vampires_-_Satanas%281916%29.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Les_Vampires_-_Satanas%281916%29.webm/330px-Les_Vampires_-_Satanas%281916%29.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Les_Vampires_-_Satanas%281916%29.webm",
+        "license": "Domínio público",
+        "external": {
+          "imdb": "tt0006206",
+          "season": 1,
+          "episode": 7,
+          "duration": 2525.857
+        }
+      },
+      {
+        "id": "vampires-08",
+        "title": "O mestre do raio",
+        "original": "Le maître de la foudre",
+        "duration": 2988.986,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/7/70/Les_Vampires_-_Le_Ma%C3%AEtre_de_la_foudre_%281916%29.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Les_Vampires_-_Le_Ma%C3%AEtre_de_la_foudre_%281916%29.webm/330px-Les_Vampires_-_Le_Ma%C3%AEtre_de_la_foudre_%281916%29.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Les_Vampires_-_Le_Ma%C3%AEtre_de_la_foudre_%281916%29.webm",
+        "license": "Domínio público",
+        "external": {
+          "imdb": "tt0006206",
+          "season": 1,
+          "episode": 8,
+          "duration": 2988.986
+        }
+      },
+      {
+        "id": "vampires-09",
+        "title": "O homem dos venenos",
+        "original": "L’homme des poisons",
+        "duration": 2899.897,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/2/28/Les_Vampires_-_L%27Homme_des_poisons_%281916%29.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Les_Vampires_-_L%27Homme_des_poisons_%281916%29.webm/330px-Les_Vampires_-_L%27Homme_des_poisons_%281916%29.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Les_Vampires_-_L%27Homme_des_poisons_%281916%29.webm",
+        "license": "Domínio público",
+        "external": {
+          "imdb": "tt0006206",
+          "season": 1,
+          "episode": 9,
+          "duration": 2899.897
+        }
+      },
+      {
+        "id": "vampires-10",
+        "title": "As núpcias sangrentas",
+        "original": "Les noces sanglantes",
+        "duration": 3272.536,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/3/32/Les_Vampires_-_Les_Noces_sanglantes_%281916%29.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Les_Vampires_-_Les_Noces_sanglantes_%281916%29.webm/500px-Les_Vampires_-_Les_Noces_sanglantes_%281916%29.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Les_Vampires_-_Les_Noces_sanglantes_%281916%29.webm",
+        "license": "Domínio público",
+        "external": {
+          "imdb": "tt0006206",
+          "season": 1,
+          "episode": 10,
+          "duration": 3272.536
+        }
+      }
+    ]
+  },
+  {
+    "id": "caminandes",
+    "title": "Caminandes",
+    "alias": "Koro Blender",
+    "genre": "Animação",
+    "year": "2013–2016",
+    "credit": "Blender Foundation",
+    "language": "Sem diálogos",
+    "source": "Wikimedia Commons",
+    "overview": "As aventuras da lhama Koro na Patagônia, em três curtas abertos da Blender Foundation.",
+    "episodes": [
+      {
+        "id": "caminand-01",
+        "title": "Llama Drama",
+        "duration": 89.908,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/d/d0/Caminandes-_Llama_Drama_-_Short_Movie.ogv/Caminandes-_Llama_Drama_-_Short_Movie.ogv.1080p.vp9.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Caminandes-_Llama_Drama_-_Short_Movie.ogv/960px-Caminandes-_Llama_Drama_-_Short_Movie.ogv.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Caminandes-_Llama_Drama_-_Short_Movie.ogv",
+        "license": "CC BY 3.0"
+      },
+      {
+        "id": "caminand-02",
+        "title": "Gran Dillama",
+        "duration": 146.103,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/8b/Caminandes%2C_Gran_Dillama_-_Blender_Foundation.webm/Caminandes%2C_Gran_Dillama_-_Blender_Foundation.webm.1080p.vp9.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Caminandes%2C_Gran_Dillama_-_Blender_Foundation.webm/960px-Caminandes%2C_Gran_Dillama_-_Blender_Foundation.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Caminandes%2C_Gran_Dillama_-_Blender_Foundation.webm",
+        "license": "CC BY-SA 3.0"
+      },
+      {
+        "id": "caminand-03",
+        "title": "Llamigos",
+        "duration": 150.104,
+        "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/ab/Caminandes_3_-_Llamigos_-_Blender_Animated_Short.webm/Caminandes_3_-_Llamigos_-_Blender_Animated_Short.webm.1080p.vp9.webm",
+        "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Caminandes_3_-_Llamigos_-_Blender_Animated_Short.webm/960px-Caminandes_3_-_Llamigos_-_Blender_Animated_Short.webm.jpg",
+        "url": "https://commons.wikimedia.org/wiki/File:Caminandes_3_-_Llamigos_-_Blender_Animated_Short.webm",
+        "license": "CC BY 3.0"
+      }
+    ]
+  }
+]

@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { animeSource, provider } from "./anime";
 import "./animes.css";
+// O navegador oferece a instalação uma vez, antes de a central ser aberta.
+import "./install/prompt";
 const shows = [
   [
     "38HUKzKrA7Q",
@@ -37,14 +39,14 @@ const shows = [
     "Legendado",
   ],
 ];
-export default function Animes() {
+export default function Animes({ initialQuery = "" }) {
   const [invite, setInvite] = useState(animeInvite);
   const [catalog, setCatalog] = useState(
     !invite?.slug && invite?.key !== "tab",
   );
   const [collection, showCollection] = useState("");
   const [language, filter] = useState("");
-  const [value, setValue] = useState(""),
+  const [value, setValue] = useState(invite ? "" : initialQuery),
     [active, set] = useState(
       invite
         ? otherVideo(invite.key) ||
@@ -52,6 +54,17 @@ export default function Animes() {
         : null,
     ),
     [error, warn] = useState("");
+
+  const [asked, setAsked] = useState(initialQuery);
+  if (asked !== initialQuery) {
+    setAsked(initialQuery);
+    if (!invite) {
+      setCatalog(true);
+      showCollection("");
+      filter("");
+      setValue(initialQuery);
+    }
+  }
 
   const waiting = invite && fileInvite(invite.key) && !active?.file;
   useEffect(() => {
@@ -202,7 +215,9 @@ export default function Animes() {
           <div className="eyebrow">
             <span>///</span> CINECORP
           </div>
-          <h2>Animes</h2>
+          <h2>
+            {invite && active?.show?.kind === "series" ? "Séries" : "Animes"}
+          </h2>
         </div>
         <button
           className="secondary"

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node --import ./test-streams.mjs --test test.mjs qa/metadata.test.mjs",
+    "test": "node --import ./test-streams.mjs --test test.mjs qa/metadata.test.mjs qa/series-unit.test.mjs",
     "build": "vite build --mode localapp",
     "start": "node server.mjs",
     "audit:audio": "node audit-audio.mjs",

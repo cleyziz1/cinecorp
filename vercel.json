@@ -35,6 +35,8 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "claude/series-web": false,
+      "codex/integrar43": false,
       "codex/catalogo-imediato": false,
       "codex/hero-preview-volume": false,
       "codex/corp-retorno": false,

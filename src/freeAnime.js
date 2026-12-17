@@ -1,4 +1,5 @@
 import { animeSource } from "./anime.js";
+import { showEpisode } from "./series/shows.js";
 import catalog from "./freeAnime.json" with { type: "json" };
 export const series = catalog;
 export const total = series.reduce((n, s) => n + s.ids.length, 0);
@@ -21,7 +22,8 @@ export function filterSeries(query, language) {
 }
 export function episodeFor(id) {
   const show = series.find((s) => s.ids.includes(id));
-  if (!show) return null;
+  // Convites de séries usam a mesma sala. A lista de animes não as inclui.
+  if (!show) return showEpisode(id);
   const index = show.ids.indexOf(id);
   return {
     ...animeSource("https://youtu.be/" + id),

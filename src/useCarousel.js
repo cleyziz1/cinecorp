@@ -4,6 +4,8 @@ import { rotation } from "./rotation";
 export function useCarousel(films, highlights, enabled) {
   const heroRef = useRef(null);
   const [fading, setFading] = useState(false);
+  // A primeira imagem em movimento ganha um ciclo inteiro mesmo com uma busca lenta.
+  const [playingId, setPlayingId] = useState(null);
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   const [current, select] = useState(highlights[0]);
@@ -36,10 +38,13 @@ export function useCarousel(films, highlights, enabled) {
     if (!enabled || !el) return;
     let onScreen = false;
     const update = () => setVisible(onScreen && !document.hidden);
-    const observer = new IntersectionObserver(([entry]) => {
-      onScreen = entry.isIntersecting;
-      update();
-    });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        onScreen = entry.isIntersecting && entry.intersectionRatio >= 0.25;
+        update();
+      },
+      { threshold: 0.25 },
+    );
     observer.observe(el);
     document.addEventListener("visibilitychange", update);
     return () => {
@@ -75,12 +80,14 @@ export function useCarousel(films, highlights, enabled) {
       clearTimeout(swap);
       setFading(false);
     };
-  }, [running, next]);
+  }, [running, next, playingId === current]);
   return {
     heroRef,
     order,
     index,
     fading,
+    active: enabled && visible,
+    setPlayingId,
     setFocused,
   };
 }

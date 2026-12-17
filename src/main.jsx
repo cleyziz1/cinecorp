@@ -5,6 +5,7 @@ import { Editorial, enrich, orderBySaga } from "./Editorial";
 import { Security, Dashboard, usePresence } from "./Control";
 import "./studio.css";
 import { useCarousel } from "./useCarousel";
+import HeroPreview from "./HeroPreview";
 import Preview from "./Preview";
 import React, {
   useState as use,
@@ -290,11 +291,8 @@ function App() {
     ],
     [films, shelf.custom?.genres],
   );
-  const { heroRef, order, index, fading, setFocused } = useCarousel(
-    films,
-    pins,
-    resolved && page === "Início" && !modal,
-  );
+  const { heroRef, order, index, fading, setFocused, active, setPlayingId } =
+    useCarousel(films, pins, resolved && page === "Início" && !modal);
   const featured = available(order);
   const hero = featured[index],
     slide = highlights.indexOf(hero.id),
@@ -667,6 +665,8 @@ function App() {
           <main
             className="hero"
             ref={heroRef}
+            onFocus={(e) => setFocused(e.target.matches(":focus-visible"))}
+            onBlur={() => setFocused(false)}
             aria-label="Filmes em destaque"
             aria-roledescription="carrossel"
           >
@@ -697,13 +697,15 @@ function App() {
                   fetchPriority={m.id === hero.id ? "high" : "low"}
                 />
               ))}
+            {active && (
+              <HeroPreview
+                movie={hero}
+                fading={fading}
+                onStart={setPlayingId}
+              />
+            )}
             <Suspense fallback={null}>{!modal && <Scene />}</Suspense>
-            <div
-              className={fading ? "copy fading" : "copy"}
-              key={hero.id}
-              onFocus={(e) => setFocused(e.target.matches(":focus-visible"))}
-              onBlur={() => setFocused(false)}
-            >
+            <div className={fading ? "copy fading" : "copy"} key={hero.id}>
               <div className="eyebrow">
                 <span>///</span> EM DESTAQUE
               </div>

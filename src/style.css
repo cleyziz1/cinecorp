@@ -644,9 +644,7 @@ video {
   height: 24px;
   cursor: pointer;
 }
-.bar .flex input {
-  width: 90px;
-}
+
 .bar small {
   color: white;
 }
@@ -657,7 +655,7 @@ video {
 .hidden {
   cursor: none;
 }
-.hidden :is(.top, .bar) {
+.hidden :is(.top, .bar):not(:has(.movieVolume :focus-visible)) {
   opacity: 0;
   pointer-events: none;
 }
@@ -873,9 +871,7 @@ center .primary {
   .pad {
     padding: 22px 16px;
   }
-  .bar .flex input {
-    display: none;
-  }
+
   .bar .flex {
     gap: 10px;
   }
@@ -1585,5 +1581,96 @@ center .primary {
     max-height: 16vh;
     width: auto;
     max-width: 100%;
+  }
+}
+
+.heroClip {
+  inset: 0;
+  z-index: -3;
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 340ms ease-in-out;
+}
+.heroClip.visible {
+  opacity: 1;
+}
+.heroSound {
+  position: absolute;
+  right: var(--pad);
+  bottom: 12%;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffffff66;
+  border-radius: 50%;
+  background: #09090b99;
+  z-index: 1;
+}
+@media (max-width: 720px) {
+  .heroClip {
+    height: 450px;
+  }
+  .heroSound {
+    bottom: auto;
+    top: 190px;
+  }
+}
+.movieVolume {
+  position: relative;
+  display: flex;
+}
+.movieVolume button {
+  min-width: 32px;
+  height: 40px;
+}
+.volumeFlyout {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 142px;
+  background: #19191bef;
+  border-radius: 20px;
+  box-shadow: 0 5px 18px #0006;
+  transform-origin: bottom;
+  transform: translate(-50%, 9px) scaleY(0.88);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 150ms ease,
+    transform 190ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.bar .volumeFlyout input {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 32px;
+  height: 112px;
+  margin: 0;
+  touch-action: none;
+}
+.movieVolume:has(:focus-visible, input:active) .volumeFlyout {
+  transform: translateX(-50%);
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) and (pointer: fine) {
+  .movieVolume:hover .volumeFlyout {
+    transform: translateX(-50%);
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (hover: none) {
+  .movieVolume:focus-within .volumeFlyout {
+    transform: translateX(-50%);
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .volumeFlyout {
+    transition: opacity 120ms;
   }
 }

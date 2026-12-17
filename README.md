@@ -124,6 +124,12 @@ O WebSocket em `/api/live-room` usa o mesmo protocolo no Fastify e no Worker. A 
 
 ## Prévias e AVI
 
+Na página inicial, a imagem do destaque dá lugar a um trecho do filme assim que a reprodução começa. O som inicia desligado. Use o alto-falante para mudar essa escolha durante a rotação. Sair da área de destaque ou abrir a ficha encerra a prévia. Sem mídia compatível, com economia de dados ou com redução de movimento, o carrossel mantém as imagens.
+
+No player de filmes, passe o mouse sobre o alto-falante ou navegue com Tab para abrir o volume vertical. Use as setas para ajustar. O botão e o atalho M restauram o volume anterior. No toque, use o ícone para alternar o som.
+
+Com Chrome e FFmpeg instalados, após o build, execute `node --import ./test-streams.mjs hero-smoke.mjs` para testar a prévia e o volume com mídia sintética.
+
 No desktop, deixar o mouse por 550 ms sobre a capa inicia uma prévia silenciosa de até 12 segundos. Sair da capa, trocar de aba ou abrir detalhes encerra a reprodução. Economia de dados e redução de movimento desativam a prévia.
 
 O workflow avi.yml verifica a fila a cada duas horas e admite execução manual na main. Para cada AVI novo, baixa a origem por intervalos, usa FFmpeg para criar um MP4 H.264/AAC e confere duração e codecs. Prefere áudio marcado como português e mantém a primeira faixa quando não há marcação. O original é somente lido. A cópia privada fica fora da pasta monitorada, identificada pelo filme e data de entrada. Falhas voltam à fila. Espaço no Drive, limites do runner e minutos do GitHub Actions se aplicam.

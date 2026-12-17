@@ -522,6 +522,33 @@ test("correção manual: Enéas por pesquisa e prévia mantém a capa atual por 
     await editor.locator("input[name=backdrop]:checked").getAttribute("value"),
     "",
   );
+  const viewport = admin.viewportSize();
+  for (const width of [390, 1440]) {
+    await admin.setViewportSize({ width, height: 844 });
+    const geometry = await editor.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const save =
+        el.querySelector("button[type=submit]") ||
+        el.querySelector("form:last-of-type button");
+      const bounds = save.getBoundingClientRect();
+      return {
+        width: el.clientWidth,
+        content: el.scrollWidth,
+        inside:
+          bounds.right <= box.right + 1 &&
+          bounds.left >= box.left - 1 &&
+          bounds.right <= innerWidth,
+        radio: el.querySelector("input[type=radio]").offsetWidth,
+      };
+    });
+    assert.ok(
+      geometry.inside &&
+        geometry.content <= geometry.width + 1 &&
+        geometry.radio <= 24,
+      JSON.stringify(geometry),
+    );
+  }
+  await admin.setViewportSize(viewport);
   await editor.locator("input[name=title]").fill("Meu Nome é Enéas");
   await shot(admin, "auto-03-eneas-previa");
   const msg = await run(editor, "Salvar e bloquear ficha");

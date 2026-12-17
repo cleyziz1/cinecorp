@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Session, Queue, Lobby, useLiveRoom } from "./LiveQueue";
 import { Radio, PanelsTopLeft, ArrowLeft, Play } from "lucide-react";
 import { followClock, liveKey, liveSource, playerUrl } from "./live";
-
+import WebList from "./WebList";
 let api;
 export function youtube() {
   if (window.YT?.Player) return Promise.resolve(window.YT);
@@ -293,8 +293,10 @@ function Stream({ id, back }) {
   );
 }
 
-export default function Lives() {
-  const [key, select] = useState(() => location.hash.slice("#live/".length));
+export default function Lives({ webItems = [], replaceWeb, initialKey }) {
+  const [key, select] = useState(
+    () => initialKey || location.hash.slice("#live/".length),
+  );
   const [error, fail] = useState("");
   const [queue, setQueue] = useState([]);
   const publicSession = useLiveRoom();
@@ -387,6 +389,9 @@ export default function Lives() {
         No YouTube, abra uma segunda aba para assistir em sincronia. Lives
         precisam permitir retrocesso.
       </small>
+      {!room.role || !["host", "guest"].includes(room.role) ? (
+        <WebList items={webItems} replace={replaceWeb} play={change} />
+      ) : null}
     </main>
   );
 }

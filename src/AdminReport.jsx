@@ -1,5 +1,64 @@
 import React from "react";
 import { audit } from "./activity";
+import { mediaOrigin } from "./settings";
+function Copies({ films }) {
+  const [results, set] = React.useState({});
+  async function check(key) {
+    if (!/^[a-f0-9]{12}$/.test(key)) return;
+    const note = (message) => set((prev) => ({ ...prev, [key]: message }));
+    note("Testando…");
+    try {
+      const r = await fetch(mediaOrigin(location.origin) + "/api/play/" + key, {
+        headers: { Range: "bytes=0-0" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      const reader = r.body?.getReader();
+      const valid =
+        r.status === 206 && (await reader?.read())?.value?.length === 1;
+      await reader?.cancel();
+      note(
+        valid ? "Primeiro byte recebido" : "Verificar mídia · HTTP " + r.status,
+      );
+    } catch {
+      note("Sem resposta. Tente novamente.");
+    }
+  }
+  return (
+    <details className="copies">
+      <summary>Testar arquivos · {films.length} títulos</summary>
+      <p>
+        Confira a leitura inicial sem reproduzir o filme. A troca automática
+        exige cópias idênticas.
+      </p>
+      {films.map((m) => (
+        <div key={m.id}>
+          <strong>{m.title}</strong>
+          {(
+            m.versions || [
+              { key: m.id, height: m.qualityHeight, minutes: m.minutes },
+            ]
+          ).map((v, i) => (
+            <div key={v.key}>
+              <button
+                type="button"
+                disabled={results[v.key] === "Testando…"}
+                onClick={() => check(v.key)}
+              >
+                Testar {i ? "cópia " + i : "principal"}
+                {v.height ? " · " + v.height + "p" : ""}
+                {v.minutes ? " · " + v.minutes + " min" : ""}
+                {v.prepared ? " · PT" : ""}
+                {i ? (v.automatic ? " · reserva automática" : " · manual") : ""}
+              </button>
+              <small role="status">{results[v.key]}</small>
+            </div>
+          ))}
+        </div>
+      ))}
+    </details>
+  );
+}
 const seconds = (n) =>
   (n / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " s";
 const causes = {
@@ -128,6 +187,7 @@ export function AdminReport({ films, stats }) {
         </>
       )}
       <h3>Qualidade do catálogo</h3>
+      <Copies films={films} />
       <details>
         <summary>Dados incompletos ou duplicados · {gaps.length}</summary>
         {gaps.map(({ title, missing }, i) => (

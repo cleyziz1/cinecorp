@@ -1,0 +1,142 @@
+.webShelf {
+  margin: 22px 0;
+  width: min(100%, 900px);
+  background: #17171b;
+  border: 1px solid #ffffff24;
+  border-radius: 16px;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.webShelf summary,
+.copies summary {
+  cursor: pointer;
+  font-weight: 750;
+  min-height: 32px;
+}
+.webShelf label,
+.webShelf textarea,
+.webShelf input,
+.webShelf small,
+.copies small {
+  display: block;
+  margin: 8px 0;
+}
+.webShelf textarea,
+.webShelf input {
+  font: inherit;
+  background: #0d0d10;
+  border: 1px solid #ffffff50;
+  color: white;
+  padding: 12px;
+  border-radius: 8px;
+  width: 100%;
+}
+.webShelf button,
+.copies button,
+.copySelect {
+  border: 1px solid #ffffff35;
+  background: #242429;
+  color: white;
+  min-height: 44px;
+  border-radius: 10px;
+  padding: 10px 14px;
+  max-width: 100%;
+  margin: 4px 4px 4px 0;
+}
+.webShelf button:hover,
+.copies button:hover,
+.copySelect:hover {
+  background: #35353b;
+  border-color: var(--accent);
+}
+.webShelf button:disabled {
+  opacity: 0.6;
+}
+.webShelf :focus-visible,
+.copies :focus-visible,
+.copySelect:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.webItems {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 10px;
+  max-height: 48vh;
+  overflow: auto;
+  padding: 6px;
+}
+.webItems > button,
+.webItems > div > button {
+  text-align: left;
+  width: 100%;
+}
+.webItems small {
+  color: #ffac91;
+}
+.episodeLinks {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.webShelf h3 {
+  margin-block: 12px;
+}
+.player .top .copySelect {
+  margin-left: auto;
+  max-width: 44%;
+  font-size: 14px;
+}
+.player .top b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copies > div {
+  padding: 14px 0;
+  border-bottom: 1px solid #ffffff24;
+}
+.copies strong {
+  display: block;
+}
+
+.webShelf button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #552919;
+}
+.webItems details {
+  padding: 6px;
+  max-width: 100%;
+  font-size: 14px;
+}
+.webItems > div {
+  min-width: 0;
+}
+.liveNotice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 560px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #211d20;
+  border: 1px solid #ff784e;
+  padding: 18px;
+  border-radius: 15px;
+  z-index: 1000;
+  box-shadow: 0 10px 38px #0009;
+  overflow-wrap: anywhere;
+}
+.liveNotice button {
+  min-height: 44px;
+  padding: 8px 14px;
+  background: #ffffff20;
+  border-radius: 8px;
+}
+.liveNotice button:hover,
+.liveNotice button:focus-visible {
+  outline: 2px solid #ff8457;
+}

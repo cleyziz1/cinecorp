@@ -99,6 +99,8 @@ export async function reconcile(
     candidates.push({
       ...info,
       fp,
+      durationMs: Number(f.videoMediaMetadata?.durationMillis) || 0,
+      digest: f.md5Checksum,
       fixed,
       file: f.id,
       avi: /\.avi$/i.test(f.name),
@@ -149,7 +151,12 @@ export async function reconcile(
   for (const [id, options] of groups) {
     const top = options.sort(compare)[0],
       old = prior.get(id);
-    const { avi: omit, reviewCut: previousCut, ...meta } = base.get(id);
+    const {
+      avi: omit,
+      reviewCut: previousCut,
+      versions: previousVersions,
+      ...meta
+    } = base.get(id);
     const changed =
       old && (old.file !== top.file || old.revision !== top.revision);
     const addedAt = changed
@@ -184,6 +191,55 @@ export async function reconcile(
       minutes: top.minutes || meta.minutes,
       ...(top.avi ? { avi: true } : {}),
     };
+    // Só se publicam IDs opacos. Arquivos e faixas ficam no índice privado.
+    const alternatives = [];
+    if (options.length > 1 && !top.avi) {
+      const summary = (v, key, automatic) => ({
+        key,
+        automatic,
+        minutes: v.minutes,
+        height: v.quality,
+        measured: v.measured,
+        prepared: !!v.audio,
+      });
+      const versions = [summary(top, id, true)];
+      for (const v of options.slice(1, 13)) {
+        if (
+          v.avi ||
+          differentYear(top, v) ||
+          !(v.durationMs > 0) ||
+          !(top.durationMs > 0) ||
+          Math.abs(top.durationMs - v.durationMs) > 2000 ||
+          norm(top.title) !== norm(v.title)
+        )
+          continue;
+        const key = await fingerprint("copy/" + id + "/" + v.file);
+        const automatic =
+          !!top.digest &&
+          top.digest === v.digest &&
+          top.bytes === v.bytes &&
+          !top.compat &&
+          !v.compat &&
+          !top.audio &&
+          !v.audio;
+        alternatives.push({
+          movie: { id: key },
+          file: v.file,
+          format: v.mp4
+            ? "video/mp4"
+            : /\.webm$/i.test(files.find((f) => f.id === v.file).name)
+              ? "video/webm"
+              : "video/x-matroska",
+          audio: v.audio,
+          compat: v.compat,
+          story: v.story,
+        });
+        versions.push(summary(v, key, automatic));
+      }
+      if (alternatives.length) movie.versions = versions;
+      if (versions.length < options.length)
+        issues.push(movie.title + " · conferir cortes ou duração das cópias");
+    }
     delete archive[id];
     if (!movie.year || movie.title === "Filme em processamento")
       issues.push(movie.title + " · conferir identificação");
@@ -199,6 +255,7 @@ export async function reconcile(
     rows.push({
       movie,
       file: top.file,
+      ...(alternatives.length ? { alternatives } : {}),
       referenceMinutes: reference || top.minutes,
       revision: top.revision,
       bytes: top.bytes,

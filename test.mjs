@@ -1549,3 +1549,110 @@ test("Anime reserva o controle após queda e libera ao encerrar", (t) => {
   animeLost(guests, host, 1000, grace);
   assert.equal(ended, 2);
 });
+
+import { parseList, webMatches } from "./src/listParser.js";
+test("Cópias compatíveis, rotas privadas e remoção na nova leitura", async () => {
+  const media = (key, height, duration = 600000, digest = "abc") => ({
+    ...mediaItem(key, "Jardim Teste (2015).mp4", height),
+    md5Checksum: digest,
+    videoMediaMetadata: { durationMillis: duration, height },
+  });
+  const files = [
+    media("file_hidden_001", 1080),
+    media("file_hidden_002", 720),
+    media("file_hidden_003", 480, 601000, "def"),
+    media("file_hidden_004", 360, 630000),
+    media("file_hidden_005", 240, 0),
+  ];
+  const d = new Directory(
+    { kv: memoryStore(), transactionSync: (fn) => fn() },
+    {},
+    () => reconcile(files),
+  );
+  const list = await (await d.respond("list")).json();
+  assert.equal(list.length, 1);
+  assert.equal(JSON.stringify(list).includes("file_hidden"), false);
+  const versions = list[0].versions;
+  assert.deepEqual(
+    versions.map((v) => v.automatic),
+    [true, true, false],
+  );
+  const key = versions[1].key;
+  assert.equal(await (await d.respond(key)).json(), null);
+  const copy = await (await d.respond("copy-" + key)).json();
+  assert.equal(copy.file, files[1].id);
+  const r = await stream(
+    {},
+    copy,
+    undefined,
+    "bytes=0-0",
+    undefined,
+    async (e, url, init) => {
+      assert.ok(url.includes(files[1].id));
+      assert.equal(init.headers.range, "bytes=0-0");
+      return new Response("a", { status: 206 });
+    },
+  );
+  assert.equal(await r.text(), "a");
+  assert.equal(await d.respond("copy-invalid").then((r) => r.json()), null);
+  const next = await reconcile([files[0]], d.load());
+  assert.equal(next.rows[0].movie.versions, undefined);
+  assert.equal(next.rows[0].alternatives, undefined);
+});
+test("Lista web rejeita credenciais, URLs arbitrárias e duplicações", () => {
+  const { items, skipped } = parseList(
+    '#EXTM3U\n#EXTINF:-1 group-title="Esportes",São Paulo\nhttps://youtu.be/12345678901\nhttps://www.youtube.com/watch?v=12345678901\nhttps://user:pass@kick.com/test\nhttp://localhost/test\nhttps://example.org/m.mp4\nhttps://twitch.tv/test',
+  );
+  assert.equal(skipped, 4);
+  assert.equal(items.length, 2);
+  assert.equal(webMatches(items, "esportes sao")[0].key, "12345678901");
+  assert.throws(() => parseList("a".repeat(262145)));
+});
+test("Ranking semanal só cruza IDs TMDB do catálogo e respeita o cache", async () => {
+  const db = memoryStore(),
+    d = new Directory({ kv: db }, {});
+  d.current = {
+    checked: Date.now(),
+    rows: [
+      { movie: { id: "abcdef987654", extra: { tmdb: "42" }, enriched: true } },
+    ],
+  };
+  db.put("attempt", Date.now());
+  let calls = 0;
+  d.meta.api = {
+    source: "TMDB",
+    weekly: async () => {
+      calls++;
+      return ["3", "42"];
+    },
+  };
+  const jobs = [];
+  const get = async () =>
+    (await d.respond("list", null, (p) => jobs.push(p))).json();
+  assert.equal((await get())[0].worldRank, undefined);
+  await Promise.all(jobs);
+  assert.equal((await get())[0].worldRank, 2);
+  assert.equal(calls, 1);
+  db.put("weekChart", { ids: ["42"], at: Date.now() - 86400001 });
+  assert.equal((await get())[0].worldRank, undefined);
+});
+
+import {
+  provider as movieProvider,
+  daily as providerLimit,
+} from "./providers.mjs";
+test("Tendências respeitam a cota reservada ao processamento e excluem entradas adultas", async () => {
+  const db = memoryStore();
+  let count = 0;
+  const api = movieProvider(db, { TMDB_TOKEN: "fixture" }, async (url) => {
+    assert.equal(url.pathname, "/3/trending/movie/week");
+    count++;
+    return Response.json({
+      results: [{ id: 123 }, { id: 456, adult: true }, { id: "invalid" }],
+    });
+  });
+  assert.deepEqual(await api.weekly(), ["123"]);
+  db.put("daily", { ...api.budget(), count: providerLimit - 20 });
+  assert.deepEqual(await api.weekly(), []);
+  assert.equal(count, 1);
+});

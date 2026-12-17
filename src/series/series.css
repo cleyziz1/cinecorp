@@ -1,0 +1,416 @@
+.seriesPage {
+  max-width: 1560px;
+  margin: auto;
+  min-height: 90vh;
+  padding: 138px var(--pad) 64px;
+}
+.seriesPage :is(button, a, input, summary):focus-visible,
+.seriesPage [tabindex="-1"]:focus-visible {
+  outline: 2px solid #ff8a66;
+  outline-offset: 3px;
+}
+.seriesPage :is(h2, h3, b, p) {
+  overflow-wrap: anywhere;
+}
+.seriesPage .primary {
+  color: #160703;
+}
+.seriesPage .secondary[aria-pressed="true"] {
+  color: #ff967b;
+  border-color: #ff967b;
+}
+.seriesPage .secondary {
+  height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.seriesPage h2 {
+  font: 800 clamp(46px, 6vw, 82px)/1 "Barlow Condensed";
+  text-transform: uppercase;
+  text-wrap: balance;
+  margin: 6px 0 0;
+}
+.seriesPage h3 {
+  font-size: 22px;
+  margin: 36px 0 18px;
+}
+.seriesPage :is(ul, ol) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.seriesTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.seriesTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.seriesTools label {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border: 1px solid #ffffff5c;
+  border-radius: 12px;
+  background: #17171c;
+}
+.seriesTools label:focus-within {
+  outline: 2px solid #ff8a66;
+  outline-offset: 2px;
+}
+.seriesTools input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  font-size: 16px;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.seriesTools input:focus-visible {
+  outline: none;
+}
+.choiceRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.choiceRow button {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  border-radius: 10px;
+  background: #1c1c21;
+  border: 1px solid #ffffff38;
+}
+.choiceRow button[aria-pressed="true"] {
+  background: #ff582f1f;
+  border-color: #ff967b;
+  color: #ff967b;
+}
+.showGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 28px 20px;
+}
+.showGrid button {
+  width: 100%;
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  gap: 5px;
+}
+.showCover {
+  position: relative;
+  display: block;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2b1a16, #17171c);
+}
+.showGrid .showCover {
+  margin-bottom: 6px;
+}
+.showCover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.showCover svg {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: #ff8a66;
+  filter: drop-shadow(0 1px 4px #000);
+}
+.watchedBar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: var(--accent);
+  transform-origin: left;
+}
+.seriesNotice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  text-align: left;
+  color: #ffe3da;
+  background: #35231d;
+  border: 1px solid #ff967b66;
+  border-radius: 12px;
+}
+.seriesNotice span {
+  flex: 1 1 260px;
+}
+.backLink {
+  min-height: 44px;
+  margin-bottom: 12px;
+}
+.showHead p {
+  max-width: 70ch;
+  margin: 12px 0;
+}
+.seriesPage .showMeta,
+.showCredit {
+  color: #b8b6bf;
+  font-size: 14px;
+}
+.showActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0 8px;
+}
+.showActions .secondary {
+  height: 52px;
+}
+.playerAnchor {
+  scroll-margin-top: 16px;
+}
+.episodePlayer {
+  margin: 24px 0;
+}
+.episodeBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.episodeBar div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.episodeBar div span {
+  margin-left: 10px;
+  color: #d0cdd0;
+}
+.episodeBar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px;
+  font-size: 14px;
+  color: #ff9977;
+}
+.episodeStage {
+  position: relative;
+  outline-offset: 4px;
+}
+.episodeStage .animeVideo {
+  border: 0;
+  width: 100%;
+}
+.episodeActions {
+  position: absolute;
+  right: 18px;
+  bottom: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.skipMark {
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 10px;
+  color: #111;
+  background: #faf9f7;
+  border: 2px solid #111;
+}
+.skipMark:hover {
+  color: #111;
+  background: #ffd9cc;
+}
+.nextPrompt {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  width: min(360px, 80vw);
+  padding: 18px;
+  border-radius: 14px;
+  background: #17171cf7;
+  border: 1px solid #ffffff4d;
+}
+.seriesPage .nextPrompt p {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.nextPrompt span {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.nextPrompt .primary {
+  height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.episodeStage:fullscreen {
+  background: #000;
+  display: grid;
+}
+.episodeStage:fullscreen .animeDuo {
+  display: none;
+}
+.episodeStage:fullscreen .animeSurface {
+  border-radius: 0;
+}
+.episodeStage:fullscreen .animeVideo {
+  height: 100dvh;
+  max-height: none;
+  aspect-ratio: auto;
+}
+.resumeNote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.resumeNote button {
+  min-height: 32px;
+  color: #ff9977;
+  text-decoration: underline;
+}
+.marksPanel {
+  margin-top: 14px;
+  padding: 4px 18px;
+  border: 1px solid #ffffff33;
+  border-radius: 12px;
+  background: #15151a;
+  font-size: 14px;
+}
+.marksPanel summary {
+  min-height: 44px;
+  display: list-item;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+.marksPanel p {
+  margin: 10px 0;
+}
+.marksPanel a {
+  color: #ff9977;
+}
+.markButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.checkLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.checkLine input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.episodeList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 12px;
+}
+.episodeList li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #ffffff1f;
+  border-radius: 14px;
+  background: #131317;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
+}
+.episodeList li[data-current] {
+  border-color: #ff967b;
+}
+.episodeOpen {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 14px;
+}
+.episodeOpen .showCover {
+  flex: none;
+  width: 132px;
+  border-radius: 8px;
+}
+.episodeText {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  font-weight: 500;
+}
+.watchedToggle {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #b8b6bf;
+  border: 1px solid #ffffff66;
+}
+.watchedToggle[aria-pressed="true"] {
+  color: #160703;
+  background: #ff8a66;
+  border-color: #ff8a66;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .seriesPage {
+    padding-top: 120px;
+  }
+  .episodeStage:not(:fullscreen) .episodeActions {
+    position: static;
+    align-items: stretch;
+    margin-top: 10px;
+  }
+  .episodeStage:not(:fullscreen) .episodeActions:empty {
+    display: none;
+  }
+  .nextPrompt {
+    width: 100%;
+  }
+  .episodeOpen .showCover {
+    width: 112px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seriesPage button {
+    transition: none;
+  }
+  .seriesPage button:active {
+    transform: none;
+  }
+}

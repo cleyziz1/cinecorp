@@ -4,6 +4,8 @@ Projeto independente em React, Vite, Three.js, Fastify e SQLite. Use o arquivo *
 
 ## Uso
 
+A aba Séries oferece temporadas, favoritos, marcações e retomada por perfil neste navegador. Para instalar o CineCorp, use o botão no rodapé. Consulte o [guia de séries e instalação](docs/series-web.md).
+
 Os destaques da página inicial alternam a cada sete segundos. Use os controles para pausar, retomar ou escolher um filme. A rotação para enquanto a aba ou o destaque estão fora de vista, quando há uma janela aberta ou durante a navegação pelo teclado na ficha. A rotação começa automaticamente, mesmo com redução de movimento (sem animação nesse modo). A página consulta o catálogo a cada minuto enquanto visível. Os filmes novos com arte entram após o destaque atual. Os pontos mostram grupos de sete, e as setas percorrem todo o conjunto.
 
 Na aba Animes, busque pelo nome no Animes Online ou cole uma URL HTTPS de animesonlinecc.to ou de um vídeo do Vimeo ou YouTube. A rota GET /api/anime (Vercel e servidor local) lê as páginas públicas de busca, séries e episódios. Retorna títulos, navegação e o player incorporável do Blogger. A reprodução ocorre diretamente no provedor, sem retransmitir vídeos nem incorporar o site inteiro. Quando o provedor restringir a incorporação, use “Abrir no site”.

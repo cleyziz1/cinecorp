@@ -203,6 +203,15 @@ export default function Player({
     v.volume = preferences.volume / 100;
     v.defaultPlaybackRate = v.playbackRate = room ? 1 : preferences.speed;
   }, []);
+  function setVolume(value) {
+    if (volume && !value) previous.current = volume;
+    ref.current.volume = value;
+    level(value);
+  }
+  function toggleSound() {
+    setVolume(volume ? 0 : previous.current);
+    hint(volume ? "Sem som" : "Som ativado");
+  }
   function reveal() {
     display(true);
     clearTimeout(timer.current);
@@ -389,18 +398,16 @@ export default function Player({
       }
       switch (key) {
         case "m":
-          if (volume) previous.current = volume;
-          level((v.volume = volume ? 0 : previous.current));
-          hint(volume ? "Sem som" : "Som ativado");
+          toggleSound();
           break;
         case "arrowup":
         case "arrowdown":
           e.preventDefault();
-          level(
-            (v.volume = Math.min(
+          setVolume(
+            Math.min(
               1,
               Math.max(0, volume + (key === "arrowup" ? 0.05 : -0.05)),
-            )),
+            ),
           );
           hint("Volume " + Math.round(v.volume * 100) + "%");
           break;
@@ -459,7 +466,9 @@ export default function Player({
     return () => clearTimeout(t);
   }, [loading, room, count]);
   const [previewing, preview] = use(false);
-  const hidden = playing && !controls && !error && !previewing && !panel;
+  const [adjusting, holdVolume] = use(false);
+  const hidden =
+    playing && !adjusting && !controls && !error && !previewing && !panel;
   return (
     <div
       ref={frame}
@@ -702,21 +711,35 @@ export default function Player({
           >
             <RotateCw />
           </button>
-          <button
-            aria-label="Som"
-            onClick={() => level((ref.current.volume = volume ? 0 : 1))}
+          <div
+            className="movieVolume"
+            onPointerEnter={(e) => {
+              if (e.pointerType === "mouse") holdVolume(true);
+            }}
+            onPointerLeave={() => holdVolume(false)}
           >
-            {volume ? <Volume2 /> : <VolumeX />}
-          </button>
-          <input
-            type="range"
-            aria-label="Volume"
-            min={0}
-            max={1}
-            step=".01"
-            value={volume}
-            onChange={(e) => level((ref.current.volume = +e.target.value))}
-          />
+            <button
+              aria-label="Som"
+              aria-pressed={volume > 0}
+              title={volume ? "Silenciar (M)" : "Ativar som (M)"}
+              onClick={toggleSound}
+            >
+              {volume ? <Volume2 /> : <VolumeX />}
+            </button>
+            <div className="volumeFlyout">
+              <input
+                type="range"
+                aria-label="Volume"
+                aria-orientation="vertical"
+                aria-valuetext={Math.round(volume * 100) + "%"}
+                min={0}
+                max={1}
+                step=".01"
+                value={volume}
+                onChange={(e) => setVolume(+e.target.value)}
+              />
+            </div>
+          </div>
           <small>
             {clock(time)} / {clock(duration)}
           </small>

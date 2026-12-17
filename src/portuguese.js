@@ -9,7 +9,7 @@ const labels = {
   unknown: "",
 };
 
-function attachAudio(video, url, report, retry) {
+export function attachAudio(video, url, report, retry) {
   const audio = new Audio(),
     abort = new AbortController();
   const listen = (el, type, fn) =>

@@ -1,5 +1,7 @@
 {
-  "regions": ["gru1"],
+  "regions": [
+    "gru1"
+  ],
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
@@ -52,7 +54,8 @@
       "codex/corp-pt": false,
       "codex/corp-capas": false,
       "claude/corp-capas": false,
-      "claude/corp-trailers": false
+      "claude/corp-trailers": false,
+      "claude/project-thread-gunn98": false
     }
   }
 }

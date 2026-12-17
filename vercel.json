@@ -52,7 +52,8 @@
       "codex/corp-pt": false,
       "codex/corp-capas": false,
       "claude/corp-capas": false,
-      "claude/corp-trailers": false
+      "claude/corp-trailers": false,
+      "claude/project-thread-gunn98": false
     }
   }
 }

@@ -82,6 +82,8 @@ function RowPrefs({ shelf, patch }) {
     "Em até 90 minutos",
     "Seus gêneros favoritos",
     "Em alta · 7 dias",
+    "Em alta no mundo · TMDB",
+    "Vencedores do Oscar",
     "Seleção CineCorp",
     "Adicionados recentemente",
     "Top 10 por nota",

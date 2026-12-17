@@ -80,7 +80,7 @@ A publicação é manual pelo CLI cf com `npx cf deploy --prebuilt`, após verif
 
 A integração Git da Vercel publica a interface em https://cinecorpomp.vercel.app a partir da main. As cinco rotas de conta passam pelo proxy da Vercel, com sessões separadas por domínio. Os dois sites usam a mesma base de contas. Vídeo e WebSocket vão direto para https://cinecorp.cz-santosf.workers.dev. Apenas a origem exata de produção da Vercel foi adicionada à lista de origens confiáveis. Não use URLs de preview para testar login de produção.
 
-Em Perfil, escolha um dos nove avatares e edite o apelido. Em Configurações, selecione volume inicial, velocidade e resolução máxima de exibição. Cada arquivo tem uma única versão. O navegador pode reduzir a resolução de exibição, sem diminuir o tráfego. As salas sempre usam velocidade 1× para sincronizar os espectadores.
+Em Perfil, escolha um dos nove avatares e edite o apelido. Em Configurações, selecione volume inicial, velocidade e resolução máxima de exibição. O seletor de versões aparece na reprodução individual quando o índice encontra cópias compatíveis. O navegador pode reduzir a resolução de exibição, sem diminuir o tráfego. As salas sempre usam velocidade 1× para sincronizar os espectadores.
 
 Nos quatro títulos recentes da Barbie (Portal Secreto, Sapatilhas Mágicas, A Princesa e a Pop Star e Butterfly), **Auto · IA** usa o [Anime4K CNN x2 S](https://github.com/bloc97/Anime4K/blob/7684e9586f8dcc738af08a1cdceb024cc184f426/glsl/Upscale/Anime4K_Upscale_CNN_x2_S.glsl) de bloc97, com licença MIT no arquivo GLSL. A GPU do espectador amostra o quadro em metade do tamanho de saída e a rede reconstrói o dobro, até 1920 × 1080 conforme a proporção e o limite do perfil. As duas resoluções no player indicam entrada e saída. A reconstrução pode suavizar texturas ou acentuar artefatos. Não cria uma cópia em HD no Drive. Sem WebGL 2 com suporte a buffers de ponto flutuante ou com perdas frequentes de quadros, o player tenta Leve. A escolha de nitidez nesses quatro filmes é salva separadamente das demais.
 
@@ -167,3 +167,15 @@ Em Administração, Gerenciar catálogo, confira título, ano e duração antes 
 ### Estabilidade da reprodução
 
 O endereço inicial de um filme ou sala pode aguardar o catálogo do Drive. Quando o espectador navega, atualizações em segundo plano não voltam a abrir a ficha. O player conserva a lista usada no início da sessão e a vitrine aplica a versão mais recente ao sair. Fichas inválidas mantêm a cópia anterior. Para testar localmente após o build, rode `node --test qa/player-refresh.test.mjs` em uma cópia de QA sem dados reais.
+
+## Cópias, descoberta e listas web
+
+O índice do Drive agrupa cópias por obra. Depois de uma leitura completa, o campo opcional `versions` oferece a principal e até doze alternativas, com chave opaca para a rota de reprodução existente. A comparação exige título normalizado igual, anos sem conflito e durações medidas com até dois segundos de diferença. Arquivos AVI ficam fora do seletor. A versão principal continua nas salas, nas prévias e nos clientes anteriores. A posição fica vinculada à obra. No painel, **Testar arquivos** solicita somente o primeiro byte de cada opção escolhida. Esse teste não valida toda a reprodução.
+
+Após uma falha, o player individual tenta cada reserva automática uma vez. Exige mesma soma de verificação e tamanho informados pelo Drive e ausência de arquivos auxiliares de áudio ou vídeo compatível. Outras cópias elegíveis dependem da escolha do espectador. Nenhum caminho do Drive vai para a ficha pública. Desfazer a mudança envolve reverter o PR e restaurar o Worker anterior, sem migração ou troca de credenciais.
+
+A fileira semanal cruza a primeira página de tendências mundiais do TMDB com IDs do acervo. A consulta em segundo plano usa o token já configurado, reserva as últimas 20 consultas diárias para as fichas e mantém os resultados por até 24 h. O intervalo normal é de seis horas, com nova tentativa em uma hora se falhar. A seleção do Oscar é editorial, vinculada a cinco IDs e anos.
+
+Em **Lives → Minha programação**, abra M3U/TXT de até 256 KB ou cole links HTTPS autorizados do YouTube, Twitch e Kick. Use #EXTINF com group-title para informar o grupo e o nome. A importação aceita até 100 entradas únicas e a fila comporta a atual mais 20. Não conecta painéis IPTV, não busca listas remotas e não aceita mídia arbitrária. Os horários de eventos são manuais, no horário local. Os avisos dependem da aba aberta e podem atrasar em segundo plano. Recarregar ou trocar de conta limpa a lista e os lembretes. A busca inclui as entradas importadas e episódios dos animes locais.
+
+Os pontos de integração opcionais são src/series/SeriesPage.jsx, src/series/search.js e src/install/InstallPage.jsx. O build inclui as páginas apenas quando os módulos estiverem presentes. Os testes de navegador locais rodam com node --test qa/sources.test.mjs depois do build.

@@ -252,7 +252,44 @@ export class Directory {
         report,
         ...(action === "sync" ? { films: this.meta.list(rows) } : {}),
       });
-    if (action === "list") return Response.json(this.meta.list(rows));
+    if (action === "list") {
+      const db = this.storage.kv,
+        now = Date.now(),
+        chart = db.get("weekChart");
+      if (
+        keepAlive &&
+        this.meta.api.source === "TMDB" &&
+        now > (db.get("chartAfter") || 0)
+      ) {
+        db.put("chartAfter", now + 3600000);
+        keepAlive(
+          this.meta.api
+            .weekly()
+            .then((ids) => {
+              if (!ids.length) return;
+              db.put("weekChart", { at: now, ids });
+              db.put("chartAfter", now + 21600000);
+            })
+            .catch(() => {}),
+        );
+      }
+      const films = this.meta.list(rows);
+      if (chart && now - chart.at < 86400000) {
+        for (const film of films) {
+          const rank = chart.ids.indexOf(String(film.extra?.tmdb));
+          if (rank >= 0) film.worldRank = rank + 1;
+        }
+      }
+      return Response.json(films);
+    }
+    if (/^copy-[a-f0-9]{12}$/.test(action)) {
+      const key = action.slice(5);
+      for (const row of rows) {
+        const copy = row.alternatives?.find((v) => v.movie.id === key);
+        if (copy) return Response.json(copy);
+      }
+      return Response.json(null);
+    }
     return Response.json(rows.find((r) => r.movie.id === action) || null);
   }
 }

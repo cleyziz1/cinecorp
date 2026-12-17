@@ -471,7 +471,8 @@ export default {
         } else if (match)
           response = await stream(
             env,
-            await index(ctx, match[1]),
+            (await index(ctx, match[1])) ??
+              (await index(ctx, "copy-" + match[1])),
             match[2],
             r.headers.get("range"),
             r.signal,

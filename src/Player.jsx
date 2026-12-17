@@ -44,6 +44,37 @@ export default function Player({
   close,
 }) {
   const frame = useRef();
+  const versions =
+    room || !Array.isArray(movie.versions)
+      ? []
+      : movie.versions.filter((v) => /^[a-f0-9]{12}$/.test(v?.key));
+  const [source, chooseSource] = use(movie.id);
+  const tried = useRef(new Set([movie.id]));
+  const [choosing, setChoosing] = use(false);
+  const preservePause = useRef(false);
+  function changeSource(key, manual) {
+    const v = ref.current;
+    if (!v || key === source || room || !versions.some((x) => x.key === key))
+      return;
+    clearTimeout(resumeTimer.current);
+    if (manual) tried.current = new Set();
+    tried.current.add(key);
+    recovery.current = v.currentTime || lastTime.current || 0;
+    retries.current = 0;
+    preservePause.current = manual && v.paused && !v.error && v.readyState > 0;
+    v.pause();
+    v.defaultPlaybackRate = v.playbackRate;
+    v.removeAttribute("src");
+    v.load();
+    v.muted = false;
+    report("Verificando áudio…");
+    pending(false);
+    load(true);
+    fail("");
+    finish(false);
+    chooseSource(key);
+    hint(manual ? "Trocando versão…" : "Tentando uma cópia equivalente…");
+  }
   useEffect(() => {
     const box = frame.current;
     const siblings = [...box.parentElement.children].filter(
@@ -187,7 +218,7 @@ export default function Player({
       prepareMovie(
         ref.current,
         endpoint,
-        movie.id,
+        source,
         report,
         () => {
           load(true);
@@ -196,7 +227,7 @@ export default function Player({
         pending,
         movie.addedAt,
       ),
-    [],
+    [source],
   );
   useEffect(() => {
     const v = ref.current;
@@ -468,7 +499,13 @@ export default function Player({
   const [previewing, preview] = use(false);
   const [adjusting, holdVolume] = use(false);
   const hidden =
-    playing && !adjusting && !controls && !error && !previewing && !panel;
+    playing &&
+    !choosing &&
+    !adjusting &&
+    !controls &&
+    !error &&
+    !previewing &&
+    !panel;
   return (
     <div
       ref={frame}
@@ -494,7 +531,7 @@ export default function Player({
           dimensions([e.target.videoWidth, e.target.videoHeight])
         }
         playsInline
-        autoPlay={!room}
+        autoPlay={!room && !preservePause.current}
         onClick={toggle}
         onDoubleClick={full}
         onLoadedMetadata={(e) => {
@@ -504,7 +541,9 @@ export default function Player({
           if (
             (!room || host.current) &&
             recovery.current > 0 &&
-            recovery.current < v.duration - 8
+            recovery.current <
+              v.duration -
+                (tried.current.size > 1 || source !== movie.id ? 0 : 8)
           )
             v.currentTime = recovery.current;
           if (!options.private) patch(movie.id, { height: v.videoHeight });
@@ -538,8 +577,21 @@ export default function Player({
             resumeTimer.current = setTimeout(retry, 2000 * n);
             return;
           }
-          load(false);
+          if (e.target.error?.code === 1 || !e.target.hasAttribute("src"))
+            return;
           if (!options.private) playbackSignal(movie.id, "failure");
+          const backup = versions.find(
+            (v) => v.automatic && !tried.current.has(v.key),
+          );
+          if (
+            backup &&
+            versions.find((v) => v.key === source)?.automatic &&
+            navigator.onLine !== false
+          ) {
+            changeSource(backup.key, false);
+            return;
+          }
+          load(false);
           fail(
             "Não foi possível reproduzir este vídeo. Confira a conexão ou tente outro título.",
           );
@@ -587,6 +639,24 @@ export default function Player({
           <ArrowLeft />
         </button>
         <b>{movie.title}</b>
+        {versions.length > 1 && (
+          <select
+            className="copySelect"
+            aria-label="Versão do filme"
+            value={source}
+            onFocus={() => setChoosing(true)}
+            onBlur={() => setChoosing(false)}
+            onChange={(e) => changeSource(e.target.value, true)}
+          >
+            {versions.map((v, i) => (
+              <option key={v.key} value={v.key}>
+                {i ? "Cópia " + i : "Principal"}
+                {v.height ? " · " + v.height + "p" : ""}
+                {v.prepared ? " · PT" : ""}
+              </option>
+            ))}
+          </select>
+        )}
         {offline ? (
           <button onClick={() => reconnect.current()}>Reconectar à sala</button>
         ) : (
@@ -680,8 +750,8 @@ export default function Player({
           )}
         </div>
         <Timeline
-          key={movie.id}
-          src={endpoint + "/api/play/" + movie.id + "/storyboard.jpg"}
+          key={source}
+          src={endpoint + "/api/play/" + source + "/storyboard.jpg"}
           time={time}
           duration={duration}
           disabled={!canControl}

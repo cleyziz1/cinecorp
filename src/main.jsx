@@ -44,6 +44,18 @@ import "@fontsource/barlow-condensed/800.css";
 import "./style.css";
 import seed from "./films.json";
 import Lives from "./Lives";
+import CrossSearch from "./CrossSearch";
+import EventNotice from "./EventNotice";
+import "./sources.css";
+const pages = import.meta.glob([
+  "./series/SeriesPage.jsx",
+  "./install/InstallPage.jsx",
+]);
+const SeriesPage =
+  pages["./series/SeriesPage.jsx"] && lazy(pages["./series/SeriesPage.jsx"]);
+const InstallPage =
+  pages["./install/InstallPage.jsx"] &&
+  lazy(pages["./install/InstallPage.jsx"]);
 import Animes from "./Animes";
 import Player from "./Player";
 import { useShelf, Filters, Details, Schedule } from "./Discovery";
@@ -182,6 +194,16 @@ function validFilm(m) {
     typeof m.title === "string" &&
     !!m.title.trim() &&
     strings(m.genres) &&
+    (m.versions == null ||
+      (Array.isArray(m.versions) &&
+        m.versions.length <= 13 &&
+        m.versions.every(
+          (v) =>
+            typeof v?.key === "string" &&
+            /^[a-f0-9]{12}$/.test(v.key) &&
+            (!v.height || Number.isFinite(v.height)) &&
+            (!v.minutes || Number.isFinite(v.minutes)),
+        ))) &&
     (m.extra?.cast == null || strings(m.extra.cast)) &&
     (!m.enriched ||
       (m.extra && typeof m.extra === "object" && !Array.isArray(m.extra))) &&
@@ -200,7 +222,17 @@ function validFilm(m) {
     )
   );
 }
+// Seleção editorial, vinculada ao ano da edição para não misturar remakes.
+const oscars = new Map([
+  ["10ebd0afa24b", 2023],
+  ["193185f80ebd", 2016],
+  ["88d227a0cf6d", 2004],
+  ["14980b749f57", 1998],
+  ["71a93dbf7703", 2003],
+]);
 function App() {
+  const [webItems, replaceWeb] = use([]);
+  const [target, setTarget] = use("");
   const [catalog, storeFilms] = use(() => enrich(seed));
   // A vitrine recebe as novidades em segundo plano. A sessão usa a edição
   // escolhida no início até o espectador sair do player.
@@ -374,7 +406,13 @@ function App() {
     const result = await response.json();
     if (!response.ok) throw Error(result.error || "Tente novamente.");
     if (route === "me") enableMonitor(!!result.monitor);
-    if (requestEpoch === epoch.current) setUser(result.user);
+    if (requestEpoch === epoch.current) {
+      if ((user?.id || null) !== (result.user?.id || null)) {
+        replaceWeb([]);
+        setTarget("");
+      }
+      setUser(result.user);
+    }
     return result.user;
   }
   useEffect(() => {
@@ -483,10 +521,13 @@ function App() {
     if (location.hash && page !== "Lives") history.replaceState(null, "", "/");
   }
   const scroll = useRef(new Map());
-  function go(p) {
+  function go(p, destination = "") {
+    setTarget(destination);
     scroll.current.set(page, window.scrollY);
     close();
     if (page === "Lives" && p !== page) history.replaceState(null, "", "/");
+    if (p === "Lives" && destination)
+      history.replaceState(null, "", "#live/" + destination);
     search("");
     filter("");
     refine({});
@@ -622,6 +663,7 @@ function App() {
             "Minha lista",
             "Lives",
             "Animes",
+            ...(SeriesPage ? ["Séries"] : []),
             "Assistir junto",
           ].map((p) => (
             <button
@@ -657,7 +699,24 @@ function App() {
         </div>
       </header>
       {page === "Lives" ? (
-        <Lives />
+        <Lives
+          key={(user?.id || "guest") + ":" + target}
+          webItems={webItems}
+          replaceWeb={replaceWeb}
+          initialKey={target}
+        />
+      ) : page === "Séries" && SeriesPage ? (
+        <Suspense fallback={<p role="status">Carregando séries…</p>}>
+          <SeriesPage
+            profileId={user?.id || "guest"}
+            query={target}
+            onClose={() => go("Início")}
+          />
+        </Suspense>
+      ) : page === "Instalar" && InstallPage ? (
+        <Suspense fallback={<p role="status">Carregando instruções…</p>}>
+          <InstallPage onClose={() => go("Início")} />
+        </Suspense>
       ) : page === "Animes" ? (
         <Animes />
       ) : home ? (
@@ -813,6 +872,21 @@ function App() {
               card={card}
             />
             <Row
+              name="Em alta no mundo · TMDB"
+              Icon={Flame}
+              items={films
+                .filter((m) => m.worldRank)
+                .sort((a, b) => a.worldRank - b.worldRank)
+                .slice(0, 10)}
+              card={card}
+            />
+            <Row
+              name="Vencedores do Oscar"
+              Icon={Star}
+              items={films.filter((m) => oscars.get(m.id) === Number(m.year))}
+              card={card}
+            />
+            <Row
               name="Seleção CineCorp"
               Icon={Flame}
               items={picks}
@@ -907,7 +981,12 @@ function App() {
               <input
                 list="suggestions"
                 autoFocus={page === "Busca"}
-                placeholder="Buscar título, ano ou gênero"
+                placeholder={
+                  page === "Busca"
+                    ? "Filmes, séries, animes e lives"
+                    : "Buscar título, ano ou gênero"
+                }
+                aria-label="Buscar no catálogo"
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
@@ -936,6 +1015,15 @@ function App() {
               Surpreenda-me
             </button>
           </div>
+          {page === "Busca" && query.trim() && (
+            <CrossSearch
+              key={query}
+              query={query}
+              items={webItems}
+              openVideo={(key) => go("Lives", key)}
+              openSeries={(title) => go("Séries", title)}
+            />
+          )}
           <Filters
             value={filters}
             set={refine}
@@ -987,7 +1075,20 @@ function App() {
           )}
         </main>
       )}
+      <EventNotice
+        items={webItems}
+        replace={replaceWeb}
+        hidden={
+          !!modal ||
+          (page === "Lives" && !!location.hash) ||
+          (page === "Animes" && !!location.hash)
+        }
+        open={(key) => go("Lives", key)}
+      />
       <footer>
+        {InstallPage && (
+          <button onClick={() => go("Instalar")}>Instalar CineCorp</button>
+        )}
         <details>
           <summary>Créditos do catálogo</summary>
           <a
@@ -1073,6 +1174,8 @@ function App() {
                 recover={modal === "recover"}
                 finish={() => {
                   epoch.current++;
+                  replaceWeb([]);
+                  setTarget("");
                   setUser(null);
                   open("login");
                 }}

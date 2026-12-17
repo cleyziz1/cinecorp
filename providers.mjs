@@ -222,7 +222,16 @@ export function provider(db, env, request = fetch) {
       },
     };
   }
-  return { source, budget, search, details };
+  async function weekly() {
+    if (!token || budget().count >= daily - 20) return [];
+    const { results } = await read("trending/movie/week");
+    if (!Array.isArray(results)) throw Error("ranking");
+    return results
+      .filter((m) => !m.adult && Number.isSafeInteger(m.id))
+      .slice(0, 20)
+      .map((m) => String(m.id));
+  }
+  return { source, budget, search, details, weekly };
 }
 export function match(movie, results) {
   const exact = results.filter(

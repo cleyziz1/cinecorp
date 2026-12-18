@@ -195,7 +195,7 @@ export function prepareMovie(
           : "",
     );
     if (plan.converting) {
-      report("Conversão de AVI para MP4");
+      report("Conversão para MP4 compatível");
       timer = setTimeout(check, 60000);
       return;
     }

@@ -195,7 +195,43 @@ export class Directory {
     })();
     return this.busy;
   }
+  playback(row) {
+    if (!row || row.compat || row.movie.avi) return row;
+    const previous = this.storage.kv.get("codec:" + row.movie.id);
+    const current =
+      previous &&
+      previous.addedAt === row.movie.addedAt &&
+      previous.revision === row.revision &&
+      previous.file === row.file;
+    if (current && !previous.convert) return row;
+    return {
+      ...row,
+      movie: {
+        ...row.movie,
+        ...(current ? { avi: true } : { probeVideo: true }),
+      },
+    };
+  }
   async respond(action, data, keepAlive) {
+    if (action === "classify") {
+      const row = this.load().rows.find((r) => r.movie.id === data.id);
+      if (
+        !row ||
+        row.compat ||
+        row.movie.avi ||
+        !Number.isFinite(data.addedAt) ||
+        row.movie.addedAt !== data.addedAt ||
+        typeof data.convert !== "boolean"
+      )
+        return Response.json({ ok: false });
+      this.storage.kv.put("codec:" + data.id, {
+        addedAt: data.addedAt,
+        revision: row.revision,
+        file: row.file,
+        convert: data.convert,
+      });
+      return Response.json({ ok: true });
+    }
     const last = this.load().checked;
     const s =
       action === "sync" || action === "list" || !this.load().checked
@@ -273,7 +309,7 @@ export class Directory {
             .catch(() => {}),
         );
       }
-      const films = this.meta.list(rows);
+      const films = this.meta.list(rows.map((r) => this.playback(r)));
       if (chart && now - chart.at < 86400000) {
         for (const film of films) {
           const rank = chart.ids.indexOf(String(film.extra?.tmdb));
@@ -290,7 +326,9 @@ export class Directory {
       }
       return Response.json(null);
     }
-    return Response.json(rows.find((r) => r.movie.id === action) || null);
+    return Response.json(
+      this.playback(rows.find((r) => r.movie.id === action)) || null,
+    );
   }
 }
 export async function index(ctx, action, data) {

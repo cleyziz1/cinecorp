@@ -31,8 +31,11 @@ export function portrait(n) {
   };
 }
 export const defaults = { quality: 0, volume: 100, speed: 1 };
+export const qualityName = (n) =>
+  n === 2160 ? "4K · 2160p" : n ? n + "p" : "Original";
+export const displayLevels = (height) => qualities.filter((n) => n <= height);
 export const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
-export const qualities = [0, 1080, 720, 480];
+export const qualities = [0, 2160, 1440, 1080, 720, 480, 360, 240, 160];
 export function updateProfile(
   user,
   { avatar, name = user.name, preferences = user.preferences || defaults },

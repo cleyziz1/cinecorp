@@ -181,3 +181,11 @@ A fileira semanal cruza a primeira página de tendências mundiais do TMDB com I
 Em **Lives → Minha programação**, abra M3U/TXT de até 256 KB ou cole links HTTPS autorizados do YouTube, Twitch e Kick. Use #EXTINF com group-title para informar o grupo e o nome. A importação aceita até 100 entradas únicas e a fila comporta a atual mais 20. Não conecta painéis IPTV, não busca listas remotas e não aceita mídia arbitrária. Os horários de eventos são manuais, no horário local. Os avisos dependem da aba aberta e podem atrasar em segundo plano. Recarregar ou trocar de conta limpa a lista e os lembretes. A busca inclui as entradas importadas e episódios dos animes locais.
 
 Os pontos de integração opcionais são src/series/SeriesPage.jsx, src/series/search.js e src/install/InstallPage.jsx. O build inclui as páginas apenas quando os módulos estiverem presentes. Os testes de navegador locais rodam com node --test qa/sources.test.mjs depois do build.
+
+## Compatibilidade de vídeo e resolução
+
+No player, **Qualidade** troca a resolução de exibição sem reiniciar a sessão. Original preserva o tamanho recebido. As opções de 160p, 240p, 360p, 480p, 720p, 1080p, 1440p e 2160p aparecem até a altura real do vídeo. A preferência da conta limita a exibição. O consumo de rede continua igual. A janela flutuante nativa usa a fonte recebida.
+
+O workflow avi.yml (a cada duas horas, também manual) consulta a fila do catálogo. FFprobe identifica o vídeo principal dos novos arquivos, sem contar a capa anexada. H.264, VP8 e VP9 em 4:2:0 de 8 bits seguem diretos. Os demais entram na fila MP4 H.264 até 1080p, com AAC quando há áudio. AVI mantém a conversão existente. O arquivo original permanece no Drive. Falhas de leitura ficam pendentes para uma nova tentativa.
+
+O Worker aceita o resultado somente pelo fluxo OIDC da main. POST /api/avi/:id com addedAt e convert booleano registra a análise no índice privado. Edição desatualizada retorna 409. O envio de MP4 mantém o contrato anterior. Alterações de arquivo ou revisão invalidam a análise. Para reversão, reverta a versão e publique novamente o Worker sem apagar as cópias existentes.

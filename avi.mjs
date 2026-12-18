@@ -60,7 +60,7 @@ export function convert(input, output) {
       "-i",
       input,
       "-map",
-      "0:v:0",
+      "0:V:0",
       ...(track ? ["-map", "0:" + track.index] : []),
       "-vf",
       "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
@@ -135,8 +135,7 @@ async function json(url, options) {
   if (!r.ok) throw Error("HTTP " + r.status);
   return r.json();
 }
-async function send(movie, file, pt) {
-  const bytes = (await stat(file)).size;
+async function authorized(movie, data) {
   const { value } = await json(
     process.env.ACTIONS_ID_TOKEN_REQUEST_URL + "&audience=cinecorp-avi",
     {
@@ -145,14 +144,18 @@ async function send(movie, file, pt) {
       },
     },
   );
-  const { url } = await json(site + "/api/avi/" + movie.id, {
+  return json(site + "/api/avi/" + movie.id, {
     method: "POST",
     headers: {
       Authorization: "Bearer " + value,
       "content-type": "application/json",
     },
-    body: JSON.stringify({ bytes, pt, addedAt: movie.addedAt }),
+    body: JSON.stringify({ ...data, addedAt: movie.addedAt }),
   });
+}
+async function send(movie, file, pt) {
+  const bytes = (await stat(file)).size;
+  const { url } = await authorized(movie, { bytes, pt });
   if (new URL(url).origin !== "https://www.googleapis.com")
     throw Error("Sessão inválida");
   const stream = await open(file, "r");
@@ -180,10 +183,62 @@ async function send(movie, file, pt) {
     await stream.close();
   }
 }
+export function needsConversion(info) {
+  const video = info.streams.find(
+    (t) => t.codec_type === "video" && !t.disposition?.attached_pic,
+  );
+  if (!video?.codec_name || !video.pix_fmt || !video.width || !video.height)
+    throw Error("Vídeo não identificado");
+  return (
+    !["h264", "vp8", "vp9"].includes(video.codec_name) ||
+    !["yuv420p", "yuvj420p"].includes(video.pix_fmt)
+  );
+}
+function inspect(id) {
+  if (!/^[a-f0-9]{12}$/.test(id)) throw Error("ID inválido");
+  return JSON.parse(
+    execFileSync(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-protocol_whitelist",
+        "https,tls,tcp",
+        "-format_whitelist",
+        "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi",
+        "-rw_timeout",
+        "20000000",
+        "-probesize",
+        "2000000",
+        "-analyzeduration",
+        "2000000",
+        "-show_streams",
+        "-of",
+        "json",
+        site + "/api/play/" + id,
+      ],
+      { encoding: "utf8", timeout: 60000, stdio: ["ignore", "pipe", "pipe"] },
+    ),
+  );
+}
 async function run() {
-  const movies = (await json(site + "/api/catalog")).filter((m) => m.avi);
-  if (!movies.length) return console.log("Sem AVI na fila.");
+  const movies = (await json(site + "/api/catalog")).filter(
+    (m) => m.avi || m.probeVideo,
+  );
+  if (!movies.length) return console.log("Sem vídeos na fila.");
   for (const m of movies) {
+    if (m.probeVideo) {
+      try {
+        const convert = needsConversion(inspect(m.id));
+        await authorized(m, { convert });
+        console.log(m.id, convert ? "Conversão necessária" : "Compatível");
+        if (!convert) continue;
+      } catch {
+        console.error("Falha ao conferir vídeo", m.id);
+        process.exitCode = 1;
+        continue;
+      }
+    }
     const plan = await json(site + "/api/play/" + m.id + "/plan");
     if (!plan.converting || plan.drivePending) continue;
     const dir = await mkdtemp(join(tmpdir(), "cinecorp-"));

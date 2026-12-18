@@ -255,7 +255,32 @@ export async function identify(movie, api) {
     if (pick) return { pick, query };
   }
   const exact = match(movie, results);
-  if (exact) return { pick: exact, query: movie };
+  if (exact) {
+    // Sem ano ou duração, só aceitar um título longo e único confirmado
+    // também pela pesquisa independente do título original.
+    if (
+      !movie.year &&
+      !movie.minutes &&
+      api.source === "TMDB" &&
+      key(movie.title).split(" ").length >= 5 &&
+      key(movie.title) === key(exact.title) &&
+      exact.year &&
+      exact.originalTitle &&
+      key(exact.originalTitle) !== key(movie.title)
+    ) {
+      const original = match(
+        { title: exact.originalTitle },
+        await api.search(exact.originalTitle),
+      );
+      if (original?.id === exact.id && original.year === exact.year)
+        return {
+          pick: exact,
+          query: { ...movie, year: exact.year },
+          bilingual: true,
+        };
+    }
+    return { pick: exact, query: movie };
+  }
   if (!movie.year || !movie.minutes) return null;
   const titleOnly = { ...movie, year: "" };
   const unique = match(titleOnly, results);

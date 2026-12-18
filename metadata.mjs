@@ -5,6 +5,99 @@ import {
   differentYear,
   versionConflict,
 } from "./curated.mjs";
+// Edições conferidas no catálogo. Os arquivos chegaram sem ano nem duração.
+const reviewed = new Map([
+  [
+    "fe160839af86",
+    ["Harry Potter e a Pedra Filosofal", "2001", "tt0241527", 152],
+  ],
+  [
+    "619f6b10f450",
+    ["Harry Potter e o Cálice de Fogo", "2005", "tt0330373", 157],
+  ],
+  [
+    "15a6399418c6",
+    ["Harry Potter e a Ordem da Fênix", "2007", "tt0373889", 138],
+  ],
+  [
+    "3af59055019c",
+    ["Harry Potter e o Enigma do Príncipe", "2009", "tt0417741", 153],
+  ],
+  [
+    "44b9a47d4e4e",
+    ["Harry Potter e as Relíquias da Morte: Parte 1", "2010", "tt0926084", 146],
+  ],
+  [
+    "dceace2e28e4",
+    ["Harry Potter e as Relíquias da Morte: Parte 2", "2011", "tt1201607", 130],
+  ],
+]);
+function reviewedEdition(m) {
+  const entry = reviewed.get(m.id);
+  if (!entry || m.poster) return null;
+  const [title, year, imdb, minutes] = entry;
+  const key = (t) =>
+    t
+      .normalize("NFD")
+      .replace(/[\p{M}:]/gu, "")
+      .toLowerCase();
+  if (
+    key(m.title) !== key(title) ||
+    (m.year && m.year !== year) ||
+    (m.minutes && Math.abs(m.minutes - minutes) > 6)
+  )
+    return null;
+  return {
+    title,
+    year,
+    poster: "https://images.metahub.space/poster/small/" + imdb + "/img",
+  };
+}
+
+// Somente imagens devolvidas pelo provedor, sem credenciais ou redirecionamentos.
+export async function checkPoster(src, request = fetch) {
+  if (
+    !/^https:\/\/(?:image\.tmdb\.org\/t\/p\/w500\/[\w-]+\.jpg|images\.metahub\.space\/poster\/small\/tt\d+\/img)$/.test(
+      src,
+    )
+  )
+    return false;
+  try {
+    const res = await request(new URL(src), {
+      redirect: "manual",
+      signal: AbortSignal.timeout(4000),
+    });
+    if (
+      !res.ok ||
+      !/^image\/(jpeg|webp|png)\b/i.test(res.headers.get("content-type") || "")
+    ) {
+      await res.body?.cancel();
+      return false;
+    }
+    const reader = res.body.getReader();
+    const header = new Uint8Array(12);
+    let count = 0;
+    try {
+      while (count < header.length) {
+        const { done, value } = await reader.read();
+        if (done) return false;
+        const bytes = value.subarray(0, 12 - count);
+        header.set(bytes, count);
+        count += bytes.length;
+      }
+    } finally {
+      await reader.cancel();
+    }
+    const text = String.fromCharCode(...header);
+    return (
+      text.startsWith("\xff\xd8\xff") ||
+      text.startsWith("\x89PNG\r\n\x1a\n") ||
+      (text.startsWith("RIFF") && text.slice(8) === "WEBP")
+    );
+  } catch {
+    return false;
+  }
+}
 const day = 86400000;
 const present = (v) =>
   Array.isArray(v) ? v.length > 0 : !!v && v !== "Sinopse em processamento.";
@@ -88,6 +181,7 @@ const signature = (r) =>
 export class Metadata {
   constructor(db, env, request) {
     this.db = db;
+    this.request = request;
     this.api = provider(db, env, request);
     this.cache = new Map();
   }
@@ -102,9 +196,12 @@ export class Metadata {
     this.cache.set(id, value);
   }
   list(rows) {
-    return enrich(rows.map((r) => r.movie)).map((m, i) =>
-      merge(m, this.get(m.id), rows[i]),
-    );
+    return enrich(rows.map((r) => r.movie)).map((m, i) => {
+      const record = this.get(m.id);
+      const film = merge(m, record, rows[i]);
+      const edition = !record.locked && !record.manual && reviewedEdition(film);
+      return edition ? { ...film, ...edition } : film;
+    });
   }
   report(rows) {
     const films = this.list(rows);
@@ -168,7 +265,7 @@ export class Metadata {
             x.readerVersion === 3 &&
             x.source === this.api.source &&
             ((!missing(m).length && x.issue !== "Fonte indisponível") ||
-              (x.matchVersion === 2 && x.next > Date.now())))
+              (x.matchVersion === 3 && x.next > Date.now())))
         )
           continue;
         if (!left--) return true;
@@ -187,7 +284,7 @@ export class Metadata {
           source: this.api.source,
           readerVersion: 3,
           corrected: x.sig === sig && !!x.corrected,
-          matchVersion: 2,
+          matchVersion: 3,
           next: Date.now() + 7 * day,
         };
         const save = (v) => {
@@ -197,7 +294,7 @@ export class Metadata {
           const result = await identify(m, this.api);
           if (!result) {
             const misses =
-              x.sig === sig && x.matchVersion === 2 ? (x.misses || 0) + 1 : 1;
+              x.sig === sig && x.matchVersion === 3 ? (x.misses || 0) + 1 : 1;
             save({
               issue: "Confirmar título e ano",
               misses,
@@ -207,16 +304,33 @@ export class Metadata {
             });
             continue;
           }
-          const { pick, query, variant } = result;
-          const { movie } = await this.api.details(pick.id);
+          const { pick, query, variant, bilingual } = result;
+          const { movie, posters } = await this.api.details(pick.id);
           const score = confidence(query, movie);
           if (
             score < 95 ||
+            (bilingual &&
+              (!movie.minutes || movie.originalTitle !== pick.originalTitle)) ||
             (variant &&
               (!movie.minutes || Math.abs(movie.minutes - m.minutes) > 3))
           ) {
             save({ issue: "Conferir versão e duração" });
             continue;
+          }
+          // A capa da ficha confirmada precisa responder como imagem antes da gravação.
+          if (movie.poster) {
+            let verified = null;
+            for (const url of posters.slice(0, 3)) {
+              if (await checkPoster(url, this.request)) {
+                verified = url;
+                break;
+              }
+            }
+            if (!verified && x.fields?.poster && x.sig === sig) {
+              save({ issue: "Fonte indisponível", next: Date.now() + 3600000 });
+              continue;
+            }
+            movie.poster = verified;
           }
           save({
             fields: movie,

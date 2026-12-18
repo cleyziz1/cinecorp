@@ -21,7 +21,7 @@ import { mediaOrigin } from "./settings";
 
 export const Session = createContext(null);
 const offline = { role: "lobby", key: "", count: 0, connected: false };
-export function useLiveRoom() {
+export function useLiveRoom(restore) {
   const [room, setRoom] = useState(offline);
   const [notice, notify] = useState("");
   const socket = useRef(null);
@@ -35,6 +35,7 @@ export function useLiveRoom() {
       clock,
       setRoom,
       notify,
+      restore,
     );
     socket.current = connection;
     return () => connection.dispose();
@@ -73,6 +74,18 @@ function Title({ item }) {
   );
 }
 
+function ResumeHost({ room, send }) {
+  return (
+    <button
+      className="primary"
+      disabled={!room.connected}
+      onClick={() => send({ type: "resumeHost", session: room.session })}
+    >
+      Reconectar como anfitrião
+    </button>
+  );
+}
+
 export function Lobby({ room, send }) {
   return room.key ? (
     <section className="roomBanner">
@@ -92,17 +105,21 @@ export function Lobby({ room, send }) {
         </b>
         <Title item={room.key} />
       </div>
-      <button
-        className="primary"
-        disabled={room.recovering || room.count >= 12}
-        onClick={() => send({ type: "join", key: room.key })}
-      >
-        {room.recovering
-          ? "Reconectando…"
-          : room.count >= 12
-            ? "Lotada"
-            : "Entrar"}
-      </button>
+      {room.canResume ? (
+        <ResumeHost room={room} send={send} />
+      ) : (
+        <button
+          className="primary"
+          disabled={room.recovering || room.count >= 12}
+          onClick={() => send({ type: "join", key: room.key })}
+        >
+          {room.recovering
+            ? "Reconectando…"
+            : room.count >= 12
+              ? "Lotada"
+              : "Entrar"}
+        </button>
+      )}
     </section>
   ) : null;
 }
@@ -235,6 +252,8 @@ export function Queue() {
               {guest ? "Sair da sala" : "Encerrar sala"}
             </button>
           </>
+        ) : room.canResume ? (
+          <ResumeHost room={room} send={send} />
         ) : room.key ? (
           <p>
             Você está em modo privado. Já existe uma sala pública em andamento.

@@ -111,6 +111,8 @@ export default function AnimeDuo({
           events: {
             onReady: (e) => {
               if (!disposed) {
+                e.target.setVolume(50);
+                e.target.unMute();
                 player.current = e.target;
                 session.current?.ready();
               }

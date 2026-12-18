@@ -86,6 +86,7 @@ const youtube = `(() => {
     set(s) { this.state = s; this.events.onStateChange({ data: s }); }
     getCurrentTime() { return this.t; } getDuration() { return 60; }
     getPlayerState() { return this.state; } getPlaybackRate() { return 1; }
+    setVolume(v) { this.volume = v; } unMute() { this.muted = false; }
     setPlaybackRate() {} seekTo(t) { this.t = t; if (!this.state) this.set(1); }
     playVideo() { this.set(1); } pauseVideo() { this.set(2); }
   }

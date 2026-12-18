@@ -480,3 +480,22 @@ test("Filme sem ano ou duração exige concordância das duas buscas e dos detal
     assert.equal(!!meta.list(input)[0].poster, secondId === "55");
   }
 });
+
+test("Edição HEVC de Ratatouille entra na fila sem alterar uma substituição", async () => {
+  const { fingerprint } = await import("../inventory.mjs");
+  const file = {
+    name: "Ratatouille.2007.mkv",
+    id: "testfile123456",
+    size: 4270499186,
+    videoMediaMetadata: { height: 1606, width: 3840 },
+  };
+  const state = {
+    identities: { [await fingerprint(file.id)]: "b77947d9679a" },
+  };
+  const first = await reconcile([file], state);
+  assert.equal(first.rows[0].movie.avi, true);
+  assert.equal(first.rows[0].format, "video/x-matroska");
+  assert.ok(
+    !(await reconcile([{ ...file, size: 120 }], first)).rows[0].movie.avi,
+  );
+});

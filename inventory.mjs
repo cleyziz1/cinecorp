@@ -185,6 +185,10 @@ export async function reconcile(
     const differentCut = top.minutes
       ? conflicts({ minutes: reference }, { minutes: top.minutes })
       : previousCut;
+    // O sinal legado "avi" alimenta a fila de conversão. Restringir ao arquivo
+    // HEVC Main 10 confirmado, sem reclassificar o MIME nem futuras substituições.
+    const hevc =
+      id === "b77947d9679a" && top.bytes === 4270499186 && top.height === 1606;
     const movie = {
       ...(differentCut && differentYear(meta, top)
         ? {
@@ -204,7 +208,7 @@ export async function reconcile(
       dimensions:
         top.width && top.height ? top.width + " × " + top.height : null,
       minutes: top.minutes || meta.minutes,
-      ...(top.avi ? { avi: true } : {}),
+      ...(top.avi || (hevc && !top.compat) ? { avi: true } : {}),
     };
     // Só se publicam IDs opacos. Arquivos e faixas ficam no índice privado.
     const alternatives = [];

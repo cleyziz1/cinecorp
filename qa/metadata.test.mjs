@@ -537,3 +537,22 @@ test("Trailer dublado indisponível usa próxima opção e não substitui seleç
   });
   assert.ok(film().extra.trailer.endsWith("01"));
 });
+
+test("Clipe editorial só completa ficha protegida se a identidade coincide, sem gravar", () => {
+  const { meta } = fixture();
+  const film = { ...base, title: "Aladdin", year: "1992", id: "9cb299d542d8" };
+  const read = () => meta.list([{ movie: film }])[0].extra.trailer;
+  meta.put(film.id, {
+    manual: true,
+    locked: true,
+    fields: { extra: { tmdb: "812" } },
+  });
+  assert.ok(read().endsWith("UMg9ppTeijo"));
+  assert.equal(meta.get(film.id).fields.extra.trailer, undefined);
+  meta.put(film.id, {
+    manual: true,
+    locked: true,
+    fields: { extra: { tmdb: "999" } },
+  });
+  assert.equal(read(), undefined);
+});

@@ -143,10 +143,11 @@ function merge(base, record, row) {
   }
   const selected = trailers[base.id];
   if (
-    !record.locked &&
-    !record.manual &&
     selected &&
-    selected.year === String(base.year || m.year)
+    selected.year ===
+      String(record.manual ? m.year || base.year : base.year || m.year) &&
+    ((!record.locked && !record.manual) ||
+      (!extra.trailer && selected.tmdb && selected.tmdb === String(extra.tmdb)))
   ) {
     extra.trailer = "https://www.youtube.com/watch?v=" + selected.key;
     extra.trailerKind = selected.title.includes("Clipe oficial")

@@ -40,7 +40,7 @@ function near(a, b) {
   }
   return errors + a.length - i + b.length - j <= 1;
 }
-export function matches(movie, q) {
+export function matches(movie, q, expanded = false, fuzzy = true) {
   if (!q.trim()) return true;
   const title = clean([movie.title, movie.originalTitle].join(" "));
   const index =
@@ -50,16 +50,22 @@ export function matches(movie, q) {
       [
         movie.year,
         ...movie.genres,
-        movie.overview,
-        movie.extra?.director,
-        ...(movie.extra?.cast || []),
-        collection(movie),
+        ...(expanded
+          ? [
+              movie.overview,
+              movie.extra?.director,
+              ...(movie.extra?.cast || []),
+              collection(movie),
+            ]
+          : []),
       ].join(" "),
     );
   return clean(q)
     .split(" ")
     .every(
-      (t) => index.includes(t) || title.split(" ").some((w) => near(t, w)),
+      (t) =>
+        index.includes(t) ||
+        (fuzzy && title.split(" ").some((w) => near(t, w))),
     );
 }
 export const rating = (a, b) => Number(b.rating || 0) - Number(a.rating || 0);
@@ -93,7 +99,7 @@ export function state(remote = {}, local = {}) {
 }
 export function browse(items, status, filters, query, genre) {
   const { mode, sort, year, until, stars, limit, saga } = filters;
-  const list = items.filter((m) => {
+  const eligible = items.filter((m) => {
     const s = status(m),
       mins = m.minutes || Math.round(s.duration / 60);
     return (
@@ -101,7 +107,6 @@ export function browse(items, status, filters, query, genre) {
       (!filters.resolution || +s.height >= +filters.resolution) &&
       (!filters.second || m.genres.includes(filters.second)) &&
       (!filters.audio || s.audio?.includes(filters.audio)) &&
-      matches(m, query) &&
       (!year || Number(m.year) >= +year) &&
       (!until || (+m.year > 0 && Number(m.year) <= +until)) &&
       (!limit || (mins > 0 && mins <= +limit)) &&
@@ -119,6 +124,12 @@ export function browse(items, status, filters, query, genre) {
         }[mode])
     );
   });
+  const expanded = filters.scope === "ampla";
+  const exact = eligible.filter((m) => matches(m, query, expanded, false));
+  // Só sugerir grafias próximas se não houver resultados, evitando Homer → Homem.
+  const list = exact.length
+    ? exact
+    : eligible.filter((m) => matches(m, query, expanded));
   const order = {
     rating,
     alpha: (a, b) => a.title.localeCompare(b.title, "pt-BR"),

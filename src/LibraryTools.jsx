@@ -324,8 +324,23 @@ export function Explore({
       <details>
         <summary>
           Mais filtros e buscas salvas
-          {filters.resolution || filters.second || filters.audio ? " •" : ""}
+          {filters.scope ||
+          filters.resolution ||
+          filters.second ||
+          filters.audio
+            ? " •"
+            : ""}
         </summary>
+        <select
+          aria-label="Onde buscar"
+          value={filters.scope || ""}
+          onChange={(e) => set({ ...filters, scope: e.target.value })}
+        >
+          <option value="">Título, ano ou gênero</option>
+          <option value="ampla">
+            Incluir sinopse, elenco, direção e coleção
+          </option>
+        </select>
         <select
           aria-label="Resolução conhecida"
           value={filters.resolution || ""}

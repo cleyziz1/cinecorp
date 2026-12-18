@@ -27,10 +27,14 @@ function describe(f) {
     .replace(/\./g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  const yr = name.match(/(?:^|[^\d])((?:19|20)\d\d)(?!\d)/);
-  const cut = name.search(
+  // Um ano no início pode ser o título, como em 1917 (2019).
+  const prefix = name.match(/^(?:19|20)\d{2}\b/)?.[0] || "";
+  const rest = name.slice(prefix.length);
+  const yr = rest.match(/(?:^|[^\d])((?:19|20)\d\d)(?!\d)/);
+  const marker = rest.search(
     /(?:\b(?:19|20)\d{2}\b|\b(?:blu[ -]?ray|web[ -]?dl|brrip|remux|dublado|dual|legendado|x26[45]|[248]k|(?:480|720|1080|1440|2160)p)\b)/i,
   );
+  const cut = marker < 0 ? -1 : prefix.length + marker;
   const title = (
     (cut > 0 ? name.slice(0, cut) : name).replace(/[\s.([_-]+$/g, "").trim() ||
     "Filme em processamento"
@@ -157,6 +161,17 @@ export async function reconcile(
       versions: previousVersions,
       ...meta
     } = base.get(id);
+    // Recupera entradas antigas sem ficha, mantendo a identidade do arquivo.
+    if (
+      !meta.poster &&
+      /^((?:19|20)\d{2})\b/.test(meta.title) &&
+      meta.title.startsWith(meta.year + " ") &&
+      top.year &&
+      top.title === meta.year
+    ) {
+      meta.title = top.title;
+      meta.year = top.year;
+    }
     const changed =
       old && (old.file !== top.file || old.revision !== top.revision);
     const addedAt = changed

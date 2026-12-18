@@ -1,3 +1,4 @@
+import Trailer, { trailerId } from "./Trailer";
 import { Pulse } from "./Pulse";
 import { LibraryTools, ListChoice, Explore } from "./LibraryTools";
 import { preparePlan } from "./playbackPlan";
@@ -575,7 +576,14 @@ function App() {
   function card(m, rank) {
     const s = status(m);
     return (
-      <Preview key={m.id} movie={m} open={open} disabled={!!modal}>
+      <Preview
+        favorite={s.favorite}
+        toggleFavorite={() => patch(m.id, { favorite: !s.favorite })}
+        key={m.id}
+        movie={m}
+        open={open}
+        disabled={!!modal}
+      >
         {rank && <span className="chartRank">{rank}</span>}
         {!!s.saved && <Bookmark className="flag" fill="currentColor" />}
         <span className="hover">
@@ -1184,19 +1192,28 @@ function App() {
               user?.admin && <Dashboard films={films} update={setFilms} />
             ) : modal === "info" ? (
               <>
-                {(film.backdrop || film.poster) && (
-                  <img
-                    key={film.backdrop || film.poster}
-                    alt=""
-                    className="still"
-                    src={film.backdrop || film.poster}
-                    onError={(e) => {
-                      const el = e.currentTarget;
-                      if (film.poster && el.getAttribute("src") !== film.poster)
-                        el.src = film.poster;
-                      else el.hidden = true;
-                    }}
-                  />
+                {trailerId(film) &&
+                !navigator.connection?.saveData &&
+                !matchMedia("(prefers-reduced-motion: reduce)").matches ? (
+                  <Trailer key={film.id} movie={film} />
+                ) : (
+                  (film.backdrop || film.poster) && (
+                    <img
+                      key={film.backdrop || film.poster}
+                      alt=""
+                      className="still"
+                      src={film.backdrop || film.poster}
+                      onError={(e) => {
+                        const el = e.currentTarget;
+                        if (
+                          film.poster &&
+                          el.getAttribute("src") !== film.poster
+                        )
+                          el.src = film.poster;
+                        else el.hidden = true;
+                      }}
+                    />
+                  )
                 )}
                 <div className="pad">
                   <h2>{film.title}</h2>

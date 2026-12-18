@@ -170,7 +170,11 @@ export function provider(db, env, request = fetch) {
       v.iso_639_1 !== "pt"
         ? 10
         : (v.iso_3166_1 === "BR" ? 0 : 4) +
-          (/dublad/i.test(v.name) ? 0 : /legendad/i.test(v.name) ? 1 : 2);
+          (/dublad|\bdub\b/i.test(v.name)
+            ? 0
+            : /legendad/i.test(v.name)
+              ? 2
+              : 1);
     const trailers = (m.videos?.results || [])
       .filter(
         (v) =>
@@ -186,6 +190,24 @@ export function provider(db, env, request = fetch) {
         url: yt(v.key),
         language: v.iso_639_1,
       }));
+    if (!trailers.length) {
+      for (const v of m.videos?.results || []) {
+        if (
+          v.official &&
+          v.site === "YouTube" &&
+          v.type === "Teaser" &&
+          yt(v.key)
+        ) {
+          trailers.push({
+            name: clean(v.name),
+            url: yt(v.key),
+            language: v.iso_639_1,
+            kind: "Teaser",
+          });
+          break;
+        }
+      }
+    }
     const translations = m.translations?.translations || [];
     const overview =
       translations.find((t) => t.iso_639_1 === "pt" && t.iso_3166_1 === "BR")
@@ -217,6 +239,7 @@ export function provider(db, env, request = fetch) {
           saga: m.belongs_to_collection?.name,
           trailer: trailers[0]?.url,
           trailerLanguage: trailers[0]?.language,
+          trailerKind: trailers[0]?.kind,
           tmdb: id,
         },
       },

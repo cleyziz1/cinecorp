@@ -1,3 +1,4 @@
+import trailers from "./editorial/trailers.json" with { type: "json" };
 import { provider, confidence, identify, daily } from "./providers.mjs";
 import {
   enrich,
@@ -98,6 +99,22 @@ export async function checkPoster(src, request = fetch) {
     return false;
   }
 }
+async function availableTrailer(candidates, request = fetch) {
+  for (const video of candidates.slice(0, 3)) {
+    if (!/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(video.url))
+      continue;
+    const url = new URL("https://www.youtube.com/oembed");
+    url.searchParams.set("format", "json");
+    url.searchParams.set("url", video.url);
+    try {
+      const r = await request(url, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(3500),
+      });
+      if (r.ok && (await r.json()).title) return video;
+    } catch {}
+  }
+}
 const day = 86400000;
 const present = (v) =>
   Array.isArray(v) ? v.length > 0 : !!v && v !== "Sinopse em processamento.";
@@ -123,6 +140,22 @@ function merge(base, record, row) {
   if (base.extra.trailer && !record.manual) {
     delete extra.unverified;
     delete extra.trailerLanguage;
+  }
+  const selected = trailers[base.id];
+  if (
+    !record.locked &&
+    !record.manual &&
+    selected &&
+    selected.year === String(base.year || m.year)
+  ) {
+    extra.trailer = "https://www.youtube.com/watch?v=" + selected.key;
+    extra.trailerKind = selected.title.includes("Clipe oficial")
+      ? "Clipe oficial"
+      : /teaser/i.test(selected.title)
+        ? "Teaser"
+        : "Trailer";
+    extra.trailerLanguage = /dublad|PT-BR/i.test(selected.title) ? "pt" : "";
+    extra.unverified = true;
   }
   return {
     ...base,
@@ -213,6 +246,7 @@ export class Metadata {
       const x = this.get(m.id);
       if (x.locked) locked.push(m.id);
       const gaps = missing(m);
+      if (!m.extra.trailer) gaps.push("trailer");
       const conflict =
         !x.manual &&
         (versionConflict(m) || m.reviewCut || conflicts(m, x.fields));
@@ -264,7 +298,9 @@ export class Metadata {
             x.sig === sig &&
             x.readerVersion === 3 &&
             x.source === this.api.source &&
-            ((!missing(m).length && x.issue !== "Fonte indisponível") ||
+            ((!missing(m).length &&
+              m.extra.trailer &&
+              x.issue !== "Fonte indisponível") ||
               (x.matchVersion === 3 && x.next > Date.now())))
         )
           continue;
@@ -305,7 +341,11 @@ export class Metadata {
             continue;
           }
           const { pick, query, variant, bilingual } = result;
-          const { movie, posters } = await this.api.details(pick.id);
+          const {
+            movie,
+            posters,
+            trailers: candidates = [],
+          } = await this.api.details(pick.id);
           const score = confidence(query, movie);
           if (
             score < 95 ||
@@ -316,6 +356,12 @@ export class Metadata {
           ) {
             save({ issue: "Conferir versão e duração" });
             continue;
+          }
+          if (movie.extra?.trailer && !m.extra.trailer) {
+            const video = await availableTrailer(candidates, this.request);
+            movie.extra.trailer = video?.url;
+            movie.extra.trailerLanguage = video?.language;
+            movie.extra.trailerKind = video?.kind;
           }
           // A capa da ficha confirmada precisa responder como imagem antes da gravação.
           if (movie.poster) {

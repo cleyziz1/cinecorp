@@ -51,6 +51,11 @@ function fixture() {
   db.put = db.set;
   const calls = [];
   const fetch = async (url, init) => {
+    if (url.host === "www.youtube.com") {
+      assert.equal(init.headers, undefined);
+      assert.equal(init.redirect, "manual");
+      return Response.json({ title: "Trailer" });
+    }
     if (url.host === "image.tmdb.org") {
       assert.equal(init.headers, undefined);
       assert.equal(init.redirect, "manual");
@@ -227,7 +232,9 @@ test("Sem tradução, mantém sinopse pendente e indica idioma do trailer", asyn
     videos: { results: [movie.videos.results[0]] },
   };
   const meta = new Metadata(db, env, async (u) =>
-    Response.json(u.pathname.endsWith("/55") ? item : { results: [movie] }),
+    u.host === "www.youtube.com"
+      ? Response.json({ title: "Trailer" })
+      : Response.json(u.pathname.endsWith("/55") ? item : { results: [movie] }),
   );
   await meta.process(rows);
   const [m] = meta.list(rows);
@@ -400,6 +407,8 @@ test("Importação tenta outra arte da mesma ficha e rejeita HTML, URLs externas
   const { meta } = fixture();
   const seen = [];
   meta.request = async (url) => {
+    if (url.host === "www.youtube.com")
+      return Response.json({ title: "Trailer" });
     seen.push(url.pathname);
     return seen.length === 1
       ? new Response("<html>erro</html>", {
@@ -498,4 +507,33 @@ test("Edição HEVC de Ratatouille entra na fila sem alterar uma substituição"
   assert.ok(
     !(await reconcile([{ ...file, size: 120 }], first)).rows[0].movie.avi,
   );
+});
+
+test("Trailer dublado indisponível usa próxima opção e não substitui seleção manual", async () => {
+  const { meta, fetch } = fixture();
+  meta.request = async (url, init) =>
+    url.host === "www.youtube.com" && url.searchParams.get("url").endsWith("3")
+      ? new Response(null, { status: 404 })
+      : fetch(url, init);
+  await meta.process(rows, false, true);
+  assert.ok(meta.list(rows)[0].extra.trailer.endsWith("2"));
+  const rat = {
+    ...base,
+    id: "b77947d9679a",
+    year: "2007",
+    title: "Ratatouille",
+  };
+  const film = () => meta.list([{ movie: rat }])[0];
+  assert.equal(
+    film().extra.trailer,
+    "https://www.youtube.com/watch?v=FRYs81phWZo",
+  );
+  meta.put(rat.id, {
+    locked: true,
+    manual: true,
+    fields: {
+      extra: { trailer: "https://www.youtube.com/watch?v=12345678901" },
+    },
+  });
+  assert.ok(film().extra.trailer.endsWith("01"));
 });

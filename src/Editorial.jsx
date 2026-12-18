@@ -1,3 +1,4 @@
+import Trailer from "./Trailer";
 import React, { useState } from "react";
 import { collection } from "./library";
 export { enrich } from "../curated.mjs";
@@ -7,6 +8,7 @@ export function orderBySaga(a, b) {
     : a.year - b.year;
 }
 function trailerLabel(extra) {
+  if (extra.trailerKind) return extra.trailerKind;
   if (extra.unverified) return "Trailer";
   const code = extra.trailerLanguage;
   if (!code || code === "pt" || !/^[a-z]{2,3}$/.test(code))
@@ -17,6 +19,7 @@ function trailerLabel(extra) {
   );
 }
 export function Editorial({ film, films, open, entry, patch }) {
+  const [watch, start] = useState(false);
   const [note, set] = useState("");
   const {
     director,
@@ -72,11 +75,16 @@ export function Editorial({ film, films, open, entry, patch }) {
         </a>
       )}
       {certificate && <small>Classificação · {certificate}</small>}
-      {/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(trailer) && (
-        <a href={trailer} target="_blank" rel="noopener noreferrer">
-          {trailerLabel(film.extra)} ↗
-        </a>
-      )}
+      {/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(trailer) &&
+        (navigator.connection?.saveData ||
+          matchMedia("(prefers-reduced-motion: reduce)").matches) &&
+        (watch ? (
+          <Trailer movie={film} />
+        ) : (
+          <button onClick={() => start(true)}>
+            {trailerLabel(film.extra)}
+          </button>
+        ))}
       <button
         onClick={async () => {
           const link = location.origin + "/?filme=" + film.id;

@@ -132,7 +132,7 @@ No player de filmes, passe o mouse sobre o alto-falante ou navegue com Tab para 
 
 Com Chrome e FFmpeg instalados, após o build, execute `node --import ./test-streams.mjs hero-smoke.mjs` para testar a prévia e o volume com mídia sintética.
 
-No desktop, deixar o mouse por 550 ms sobre a capa inicia uma prévia silenciosa de até 12 segundos. Sair da capa, trocar de aba ou abrir detalhes encerra a reprodução. Economia de dados e redução de movimento desativam a prévia.
+No desktop, deixar o mouse por 550 ms sobre a capa inicia o trailer sem som ou, na ausência dele, uma prévia de até 12 segundos do filme. A estrela alterna os favoritos sem abrir a ficha. Na ficha, o vídeo tem controles e começa sem som. Com redução de movimento ou economia de dados, use o botão de reprodução. A busca automática prioriza trailers oficiais brasileiros dublados e tenta novamente após uma semana quando falta um vídeo. O catálogo também usa a seleção revisada em editorial/trailers.json. Sair da capa, trocar de aba ou abrir detalhes encerra a reprodução. Economia de dados e redução de movimento desativam a prévia.
 
 O workflow avi.yml verifica a fila a cada duas horas e admite execução manual na main. Para cada AVI novo, baixa a origem por intervalos, usa FFmpeg para criar um MP4 H.264/AAC e confere duração e codecs. Prefere áudio marcado como português e mantém a primeira faixa quando não há marcação. O original é somente lido. A cópia privada fica fora da pasta monitorada, identificada pelo filme e data de entrada. Falhas voltam à fila. Espaço no Drive, limites do runner e minutos do GitHub Actions se aplicam.
 

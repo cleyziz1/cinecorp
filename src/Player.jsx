@@ -7,6 +7,7 @@ import { renderMovie } from "./movieDetail";
 import { prepareMovie } from "./portuguese";
 import React, { useEffect, useRef, useState as use } from "react";
 import {
+  Settings2,
   Play,
   Pause,
   Volume2,
@@ -50,6 +51,8 @@ export default function Player({
       : movie.versions.filter((v) => /^[a-f0-9]{12}$/.test(v?.key));
   const [source, chooseSource] = use(movie.id);
   const tried = useRef(new Set([movie.id]));
+  const [pictureOpen, setPictureOpen] = use(false);
+  const pictureButton = useRef();
   const [choosing, setChoosing] = use(false);
   const preservePause = useRef(false);
   function changeSource(key, manual) {
@@ -220,7 +223,25 @@ export default function Player({
         ref.current,
         endpoint,
         source,
-        report,
+        (message) => {
+          if (source === movie.id) {
+            if (
+              movie.audioCheck === "pt" &&
+              (!message ||
+                message === "Áudio do arquivo · idioma não identificado")
+            )
+              message = "Português";
+            if (
+              movie.audioCheck === "review" &&
+              (!message || message === "Português")
+            )
+              message = "Idioma não confirmado";
+            if (movie.audioCheck === "silent") message = "Sem som nas amostras";
+            if (movie.audioCheck === "missing")
+              message = "Arquivo sem faixa de áudio";
+          }
+          report(message);
+        },
         () => {
           load(true);
           fail("");
@@ -410,6 +431,13 @@ export default function Player({
         e.metaKey
       )
         return;
+      if (e.key === "Escape" && pictureOpen) {
+        e.preventDefault();
+        setChoosing(false);
+        setPictureOpen(false);
+        pictureButton.current?.focus();
+        return;
+      }
       if (e.key === "Escape" && panel) {
         e.preventDefault();
         show(false);
@@ -502,6 +530,7 @@ export default function Player({
   const hidden =
     playing &&
     !choosing &&
+    !pictureOpen &&
     !adjusting &&
     !controls &&
     !error &&
@@ -518,7 +547,13 @@ export default function Player({
       style={picture}
       onFocus={reveal}
       onPointerMove={reveal}
-      onPointerDown={reveal}
+      onPointerDown={(e) => {
+        reveal();
+        if (!e.target.closest(".pictureTools") && pictureOpen) {
+          setPictureOpen(false);
+          setChoosing(false);
+        }
+      }}
     >
       {signal && (
         <div className="signal" role="status">
@@ -706,71 +741,6 @@ export default function Player({
       <div className="bar">
         <div className="movieInfo">
           {(message || language) && <small>{message || language}</small>}
-          {width > 0 && (
-            <div className="pictureMode">
-              <span title="Resolução do vídeo recebido">
-                {width} × {height}
-                {plan?.ai && (
-                  <b className="aiResolution">
-                    {" "}
-                    → {plan.width} × {plan.height}
-                  </b>
-                )}
-              </span>
-              {!unavailable && (
-                <label>
-                  Qualidade
-                  <select
-                    aria-label="Qualidade do vídeo"
-                    title="Resolução de exibição. O consumo de dados não muda."
-                    value={limit}
-                    onFocus={() => setChoosing(true)}
-                    onBlur={() => setChoosing(false)}
-                    onChange={(e) => {
-                      cap(Number(e.target.value));
-                      reveal();
-                    }}
-                  >
-                    {displayLevels(height).map((n) => (
-                      <option key={n} value={n}>
-                        {qualityName(n)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {aiFailed && mode === "auto" && !unavailable && (
-                <small>IA indisponível</small>
-              )}
-              {unavailable ? (
-                <small>Imagem original · Filtro indisponível</small>
-              ) : capped ? (
-                <small>
-                  Exibição · {plan.width} × {plan.height}
-                </small>
-              ) : (
-                <label>
-                  Nitidez
-                  <select
-                    aria-label="Nitidez"
-                    value={mode}
-                    onChange={(e) => {
-                      changeMode(e.target.value);
-                      reveal();
-                    }}
-                  >
-                    <option value="auto">
-                      Auto ·{" "}
-                      {autoPlan?.ai ? "IA" : autoPlan ? "Leve" : "Original"}
-                    </option>
-                    <option value="off">Original</option>
-                    <option value="light">Leve</option>
-                    <option value="strong">Forte</option>
-                  </select>
-                </label>
-              )}
-            </div>
-          )}
         </div>
         <Timeline
           key={source}
@@ -836,6 +806,107 @@ export default function Player({
           <small>
             {clock(time)} / {clock(duration)}
           </small>
+          <div
+            className="pictureTools"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget))
+                setPictureOpen(false);
+            }}
+          >
+            <button
+              type="button"
+              ref={pictureButton}
+              className="pictureButton"
+              aria-label="Qualidade e nitidez"
+              title="Qualidade e nitidez"
+              aria-expanded={pictureOpen}
+              onClick={() => setPictureOpen(!pictureOpen)}
+            >
+              <Settings2 size={21} />
+              <span>
+                {capped && !unavailable
+                  ? qualityName(limit)
+                  : width
+                    ? width + " × " + height
+                    : "Imagem"}
+              </span>
+            </button>
+            {pictureOpen && (
+              <div className="pictureSheet">
+                {width > 0 && (
+                  <div className="pictureMode">
+                    <span title="Resolução do vídeo recebido">
+                      Fonte ·{width} × {height}
+                      {plan?.ai && (
+                        <b className="aiResolution">
+                          {" "}
+                          → {plan.width} × {plan.height}
+                        </b>
+                      )}
+                    </span>
+                    {!unavailable && (
+                      <label>
+                        Qualidade
+                        <select
+                          aria-label="Qualidade do vídeo"
+                          title="Resolução de exibição. O consumo de dados não muda."
+                          value={limit}
+                          onFocus={() => setChoosing(true)}
+                          onBlur={() => setChoosing(false)}
+                          onChange={(e) => {
+                            cap(Number(e.target.value));
+                            reveal();
+                          }}
+                        >
+                          {displayLevels(height).map((n) => (
+                            <option key={n} value={n}>
+                              {n
+                                ? qualityName(n)
+                                : "Original · " + width + " × " + height}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {aiFailed && mode === "auto" && !unavailable && (
+                      <small>IA indisponível</small>
+                    )}
+                    {unavailable ? (
+                      <small>Imagem original · Filtro indisponível</small>
+                    ) : capped ? (
+                      <small>
+                        Exibição · {plan.width} × {plan.height}
+                      </small>
+                    ) : (
+                      <label>
+                        Nitidez
+                        <select
+                          aria-label="Nitidez"
+                          value={mode}
+                          onChange={(e) => {
+                            changeMode(e.target.value);
+                            reveal();
+                          }}
+                        >
+                          <option value="auto">
+                            Auto ·{" "}
+                            {autoPlan?.ai
+                              ? "IA"
+                              : autoPlan
+                                ? "Leve"
+                                : "Original"}
+                          </option>
+                          <option value="off">Original</option>
+                          <option value="light">Leve</option>
+                          <option value="strong">Forte</option>
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
           <select
             aria-label="Velocidade"
             disabled={!!room}

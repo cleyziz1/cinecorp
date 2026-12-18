@@ -603,3 +603,30 @@ test("Verificação vale apenas para a revisão atual e respeita a cópia prepar
   assert.equal(d.playback({ ...row, revision: "2" }).movie.probeVideo, true);
   assert.ok(!d.playback({ ...row, compat: "mp4" }).movie.avi);
 });
+test("Som confirmado somente para a mídia e a faixa verificadas", async () => {
+  const { Directory } = await import("../reader.mjs");
+  const { db } = fixture(),
+    d = new Directory({ kv: db }, env);
+  const row = { ...rows[0], movie: { ...base, addedAt: 123 } };
+  d.current = { rows: [row] };
+  const save = async (sound, addedAt = 123, asset = "direct") =>
+    (
+      await (
+        await d.respond("sound", { id: base.id, sound, addedAt, asset })
+      ).json()
+    ).ok;
+  assert.equal(d.audioStatus(row).movie.probeAudio, true);
+  assert.equal(await save("pt", 120), false);
+  assert.equal(await save("pt", 123, "sidecar"), false);
+  assert.equal(await save("invalid"), false);
+  for (const outcome of ["missing", "review", "silent", "pt"]) {
+    assert.equal(await save(outcome), true);
+    assert.equal(d.audioStatus(row).movie.audioCheck, outcome);
+  }
+  for (const change of [
+    { revision: "new" },
+    { audio: "other" },
+    { compat: "new" },
+  ])
+    assert.equal(d.audioStatus({ ...row, ...change }).movie.probeAudio, true);
+});

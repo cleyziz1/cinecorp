@@ -1,6 +1,7 @@
 import { reconcile } from "./inventory.mjs";
 import { converted } from "./drive.mjs";
 import { Metadata } from "./metadata.mjs";
+import hints from "./src/audioHints.json" with { type: "json" };
 const api = "https://www.googleapis.com/drive/v3/files";
 const safe = /^[\w-]{10,128}$/;
 let cached;
@@ -212,7 +213,63 @@ export class Directory {
       },
     };
   }
+  soundAsset(row) {
+    return row.movie.avi && !row.compat
+      ? "compat"
+      : row.audio
+        ? "sidecar"
+        : row.compat
+          ? "compat"
+          : "direct";
+  }
+  audioStatus(row) {
+    row = this.playback(row);
+    const { movie } = row,
+      previous = this.storage.kv.get("sound:" + movie.id),
+      hint = hints[movie.id],
+      asset = this.soundAsset(row);
+    const result = previous
+      ? previous.addedAt === movie.addedAt &&
+        previous.revision === row.revision &&
+        previous.file === row.file &&
+        previous.audio === row.audio &&
+        previous.compat === row.compat &&
+        previous.asset === asset &&
+        previous.sound
+      : hint?.[0] === movie.addedAt && hint?.[2] === asset && "pt";
+    return {
+      ...row,
+      movie: {
+        ...movie,
+        ...(result ? { audioCheck: result } : { probeAudio: true }),
+      },
+    };
+  }
   async respond(action, data, keepAlive) {
+    if (action === "sound") {
+      const row = this.playback(
+        this.load().rows.find((r) => r.movie.id === data.id),
+      );
+      if (
+        !row ||
+        !Number.isFinite(data.addedAt) ||
+        row.movie.addedAt !== data.addedAt ||
+        data.asset !== this.soundAsset(row) ||
+        !["pt", "review", "silent", "missing"].includes(data.sound)
+      )
+        return Response.json({ ok: false });
+      const { revision, file, audio, compat } = row;
+      this.storage.kv.put("sound:" + data.id, {
+        addedAt: data.addedAt,
+        asset: data.asset,
+        sound: data.sound,
+        revision,
+        file,
+        audio,
+        compat,
+      });
+      return Response.json({ ok: true });
+    }
     if (action === "classify") {
       const row = this.load().rows.find((r) => r.movie.id === data.id);
       if (
@@ -286,7 +343,9 @@ export class Directory {
     if (action === "status" || action === "sync")
       return Response.json({
         report,
-        ...(action === "sync" ? { films: this.meta.list(rows) } : {}),
+        ...(action === "sync"
+          ? { films: this.meta.list(rows.map((r) => this.audioStatus(r))) }
+          : {}),
       });
     if (action === "list") {
       const db = this.storage.kv,
@@ -309,7 +368,7 @@ export class Directory {
             .catch(() => {}),
         );
       }
-      const films = this.meta.list(rows.map((r) => this.playback(r)));
+      const films = this.meta.list(rows.map((r) => this.audioStatus(r)));
       if (chart && now - chart.at < 86400000) {
         for (const film of films) {
           const rank = chart.ids.indexOf(String(film.extra?.tmdb));

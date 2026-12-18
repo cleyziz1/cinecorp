@@ -1,6 +1,12 @@
 import React from "react";
 import { audit } from "./activity";
 import { mediaOrigin } from "./settings";
+const soundLabels = {
+  pt: "Português detectado em amostra",
+  review: "Conferir idioma",
+  silent: "Amostras sem som",
+  missing: "Sem faixa de áudio",
+};
 function Copies({ films }) {
   const [results, set] = React.useState({});
   async function check(key) {
@@ -31,31 +37,46 @@ function Copies({ films }) {
         Confira a leitura inicial sem reproduzir o filme. A troca automática
         exige cópias idênticas.
       </p>
-      {films.map((m) => (
-        <div key={m.id}>
-          <strong>{m.title}</strong>
-          {(
-            m.versions || [
-              { key: m.id, height: m.qualityHeight, minutes: m.minutes },
-            ]
-          ).map((v, i) => (
-            <div key={v.key}>
-              <button
-                type="button"
-                disabled={results[v.key] === "Testando…"}
-                onClick={() => check(v.key)}
-              >
-                Testar {i ? "cópia " + i : "principal"}
-                {v.height ? " · " + v.height + "p" : ""}
-                {v.minutes ? " · " + v.minutes + " min" : ""}
-                {v.prepared ? " · PT" : ""}
-                {i ? (v.automatic ? " · reserva automática" : " · manual") : ""}
-              </button>
-              <small role="status">{results[v.key]}</small>
-            </div>
-          ))}
-        </div>
-      ))}
+      <p>
+        Áudio · {films.filter((m) => m.audioCheck === "pt").length} com
+        português detectado · {films.filter((m) => m.probeAudio).length}{" "}
+        aguardando análise
+      </p>
+      {[...films]
+        .sort(
+          (a, b) =>
+            Number(a.audioCheck === "pt") - Number(b.audioCheck === "pt"),
+        )
+        .map((m) => (
+          <div key={m.id}>
+            <strong>{m.title}</strong>{" "}
+            <small>{soundLabels[m.audioCheck] || "Áudio pendente"}</small>
+            {(
+              m.versions || [
+                { key: m.id, height: m.qualityHeight, minutes: m.minutes },
+              ]
+            ).map((v, i) => (
+              <div key={v.key}>
+                <button
+                  type="button"
+                  disabled={results[v.key] === "Testando…"}
+                  onClick={() => check(v.key)}
+                >
+                  Testar {i ? "cópia " + i : "principal"}
+                  {v.height ? " · " + v.height + "p" : ""}
+                  {v.minutes ? " · " + v.minutes + " min" : ""}
+                  {v.prepared ? " · PT" : ""}
+                  {i
+                    ? v.automatic
+                      ? " · reserva automática"
+                      : " · manual"
+                    : ""}
+                </button>
+                <small role="status">{results[v.key]}</small>
+              </div>
+            ))}
+          </div>
+        ))}
     </details>
   );
 }

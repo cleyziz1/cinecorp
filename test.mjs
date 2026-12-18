@@ -250,6 +250,24 @@ test("Biblioteca distingue convidados, progresso, lista e conclusão", () => {
   assert.equal(state({ position: 0, duration: 100 }).done, true);
   assert.equal(state({ position: 96, duration: 100 }).resume, false);
 });
+test("ra procura início de palavra no título, sem gênero ou ano", () => {
+  const films = [
+    "Ratatouille",
+    "Atlantis: O Reino Perdido",
+    "Moana: Um Mar de Aventuras",
+    "Aladdin",
+    "O Rato",
+  ].map((title) => ({ title, genres: ["Aventura"] }));
+  assert.deepEqual(
+    browse(films, () => ({}), {}, "RA", ""),
+    [films[0], films[4]],
+  );
+  assert.deepEqual(
+    browse(films, () => ({}), {}, "ra", "Drama"),
+    [],
+  );
+  assert(!matches(films[1], "ra", true));
+});
 test("Homer não traz Homem quando há um título correspondente", () => {
   const films = ["Homer Papai Noel", "Homem de Ferro"].map((title) => ({
     title,
@@ -308,7 +326,9 @@ test("Busca, coleções, recomendações e filtros combinados", () => {
     minutes: 140,
   };
   const c = { ...b, id: "c", title: "Outro filme" };
-  assert(matches(a, "hercules acao"));
+  assert(!matches(a, "hercules acao"));
+  assert(!matches(a, "1997"));
+  assert(matches(a, "hercules"));
   assert(matches(a, "herculs"));
   assert(!matches(a, "semideus"));
   assert(matches(a, "semideus", true));

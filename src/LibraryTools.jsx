@@ -336,7 +336,7 @@ export function Explore({
           value={filters.scope || ""}
           onChange={(e) => set({ ...filters, scope: e.target.value })}
         >
-          <option value="">Título, ano ou gênero</option>
+          <option value="">Título do filme</option>
           <option value="ampla">
             Incluir sinopse, elenco, direção e coleção
           </option>

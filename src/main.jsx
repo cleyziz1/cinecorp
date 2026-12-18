@@ -984,7 +984,7 @@ function App() {
                 placeholder={
                   page === "Busca"
                     ? "Filmes, séries, animes e lives"
-                    : "Buscar título, ano ou gênero"
+                    : "Buscar pelo título do filme"
                 }
                 aria-label="Buscar no catálogo"
                 value={query}

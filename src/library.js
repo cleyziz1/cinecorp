@@ -43,28 +43,25 @@ function near(a, b) {
 export function matches(movie, q, expanded = false, fuzzy = true) {
   if (!q.trim()) return true;
   const title = clean([movie.title, movie.originalTitle].join(" "));
-  const index =
-    title +
-    " " +
-    clean(
-      [
-        movie.year,
-        ...movie.genres,
-        ...(expanded
-          ? [
-              movie.overview,
-              movie.extra?.director,
-              ...(movie.extra?.cast || []),
-              collection(movie),
-            ]
-          : []),
-      ].join(" "),
-    );
+  const index = expanded
+    ? clean(
+        [
+          title,
+          movie.overview,
+          movie.extra?.director,
+          ...(movie.extra?.cast || []),
+          collection(movie),
+        ].join(" "),
+      )
+    : title;
+  const words = index.split(" ");
   return clean(q)
     .split(" ")
     .every(
       (t) =>
-        index.includes(t) ||
+        (t.length <= 2
+          ? words.some((w) => w.startsWith(t))
+          : index.includes(t)) ||
         (fuzzy && title.split(" ").some((w) => near(t, w))),
     );
 }

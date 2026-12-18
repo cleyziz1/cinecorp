@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Metadata } from "../metadata.mjs";
+import { Metadata, checkPoster } from "../metadata.mjs";
 import { confidence, match, daily, provider } from "../providers.mjs";
 import { reconcile } from "../inventory.mjs";
 const base = {
@@ -40,11 +40,22 @@ const movie = {
   },
 };
 const env = { TMDB_TOKEN: "fake" };
+function jpeg() {
+  return new Response(
+    new Uint8Array([255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1]),
+    { headers: { "content-type": "image/jpeg" } },
+  );
+}
 function fixture() {
   const db = new Map();
   db.put = db.set;
   const calls = [];
   const fetch = async (url, init) => {
+    if (url.host === "image.tmdb.org") {
+      assert.equal(init.headers, undefined);
+      assert.equal(init.redirect, "manual");
+      return jpeg();
+    }
     assert.equal(url.host, "api.themoviedb.org");
     assert.equal(init.redirect, "manual");
     assert.equal(init.headers.Authorization, "Bearer fake");
@@ -383,4 +394,89 @@ test("confirmar a ficha preserva a duração do arquivo quando disponível", () 
   assert.equal(film.minutes, 95);
   const unknown = [{ ...rows[0], movie: { ...base, minutes: null } }];
   assert.equal(meta.list(unknown)[0].minutes, 120);
+});
+
+test("Importação tenta outra arte da mesma ficha e rejeita HTML, URLs externas e redirecionamentos", async () => {
+  const { meta } = fixture();
+  const seen = [];
+  meta.request = async (url) => {
+    seen.push(url.pathname);
+    return seen.length === 1
+      ? new Response("<html>erro</html>", {
+          headers: { "content-type": "image/jpeg" },
+        })
+      : jpeg();
+  };
+  await meta.process(rows, false, true);
+  assert.equal(
+    meta.list(rows)[0].poster,
+    "https://image.tmdb.org/t/p/w500/poster2.jpg",
+  );
+  assert.equal(seen.length, 2);
+  assert.equal(
+    await checkPoster("https://example.org/a.jpg", meta.request),
+    false,
+  );
+  assert.equal(seen.length, 2);
+  assert.equal(
+    await checkPoster(meta.list(rows)[0].poster, async () =>
+      Response.redirect("https://example.org"),
+    ),
+    false,
+  );
+});
+test("Sem arte válida, ficha segue pendente para nova consulta", async () => {
+  const { meta } = fixture();
+  meta.request = async () => new Response("", { status: 404 });
+  await meta.process(rows, false, true);
+  assert.ok(!meta.list(rows)[0].poster);
+  assert.match(meta.report(rows).pending[0].reason, /capa/);
+});
+test("Ficha conferida distingue as duas partes e respeita bloqueio, ano e duração", () => {
+  const { meta } = fixture();
+  const film = {
+    ...base,
+    id: "44b9a47d4e4e",
+    title: "Harry Potter e as Reliquias da Morte Parte 1",
+    minutes: null,
+    year: "",
+  };
+  const card = (change = {}) =>
+    meta.list([{ movie: { ...film, ...change } }])[0];
+  assert.equal(card().year, "2010");
+  assert.match(card().poster, /tt0926084/);
+  assert.ok(!card({ title: film.title.replace("1", "2") }).poster);
+  assert.ok(!card({ year: "2011" }).poster);
+  assert.ok(!card({ minutes: 50 }).poster);
+  meta.put(film.id, { locked: true });
+  assert.ok(!card().poster);
+});
+
+test("Filme sem ano ou duração exige concordância das duas buscas e dos detalhes", async () => {
+  const title = "O Mistério da Casa Azul";
+  const input = [
+    { ...rows[0], movie: { ...base, title, year: "", minutes: null } },
+  ];
+  for (const secondId of ["55", "56"]) {
+    const { meta } = fixture();
+    const hit = {
+      title,
+      originalTitle: "The Mystery of the Blue House",
+      year: "2020",
+      id: "55",
+    };
+    meta.api.search = async (q) => [
+      { ...hit, id: q === title ? "55" : secondId },
+    ];
+    meta.api.details = async () => ({
+      movie: {
+        ...hit,
+        minutes: 93,
+        poster: "https://image.tmdb.org/t/p/w500/movie1.jpg",
+      },
+      posters: ["https://image.tmdb.org/t/p/w500/movie1.jpg"],
+    });
+    await meta.process(input, false, true);
+    assert.equal(!!meta.list(input)[0].poster, secondId === "55");
+  }
 });

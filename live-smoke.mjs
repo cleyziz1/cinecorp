@@ -19,7 +19,7 @@ try {
  this.id=options.videoId;this.time=100;this.started=Date.now();this.state=-1;this.seeks=0;this.events=options.events;window.liveTest=this;
  setTimeout(()=>this.events.onReady(),10)
  }
- mute(){} destroy(){}
+ setVolume(v){this.volume=v} unMute(){this.muted=false} mute(){this.muted=true} destroy(){}
  getCurrentTime(){return this.time+(this.state===1?(Date.now()-this.started)/1000:0)}
  getPlayerState(){return this.state}
  playVideo(){this.time=this.getCurrentTime();this.started=Date.now();this.state=1;this.events.onStateChange()}
@@ -83,7 +83,7 @@ try {
   await page.getByText("Aba principal", { exact: true }).waitFor();
   const opened = context.waitForEvent("page");
   await page.getByText("Abrir segunda aba").click();
-  const other = await opened;
+  let other = await opened;
   await other.getByText("Em sincronia", { exact: true }).waitFor();
   const initial = await other.evaluate(() => window.liveTest.seeks);
   await other.evaluate(() => (window.liveTest.time -= 6));
@@ -130,6 +130,15 @@ try {
     await viewer.screenshot({ path: "lobby.jpg" });
     await viewer.locator(".roomBanner button").click();
     await viewer.getByText("Em sincronia", { exact: true }).waitFor();
+    for (const client of [other, viewer]) {
+      assert.deepEqual(
+        await client.evaluate(() => [
+          window.liveTest.volume,
+          window.liveTest.muted,
+        ]),
+        [50, false],
+      );
+    }
     const times = await Promise.all(
       [viewer, other].map((p) =>
         p.evaluate(() => window.liveTest.getCurrentTime()),
@@ -137,6 +146,22 @@ try {
     );
     assert.ok(Math.abs(times[0] - times[1]) < 1, JSON.stringify(times));
     assert.equal(await viewer.locator(".liveQueue input").count(), 0);
+    await other.close();
+    await viewer.getByText("Reconectando o anfitrião…").waitFor();
+    const outsider = await browser.newPage();
+    await outsider.goto(base + "/#live/");
+    await outsider.locator(".roomBanner button:disabled").waitFor();
+    assert.equal(
+      await outsider.getByText("Reconectar como anfitrião").count(),
+      0,
+    );
+    await outsider.close();
+    other = await context.newPage();
+    await other.goto(base + "/#live/");
+    await other.getByText("Reconectar como anfitrião").click();
+    await other.getByText("Encerrar sala").waitFor();
+    await viewer.getByText("O anfitrião controla a fila.").waitFor();
+    assert.equal(await other.locator(".liveQueue li").count(), 3);
     await other.getByLabel("Link para adicionar à fila").fill("");
     await other.screenshot({ path: "queue.jpg" });
     await other.getByLabel("Remover item 3").click();
@@ -154,7 +179,7 @@ try {
 
     await viewer.getByText(/Gire o celular/).waitFor();
     assert.equal(await viewer.locator(".liveQueue li").count(), 0);
-    await other.close();
+    await other.getByText("Encerrar sala").click();
     await viewer.getByText("Lives e vídeos").waitFor();
     assert.equal(await viewer.locator(".roomBanner").count(), 0);
     await viewer.close();

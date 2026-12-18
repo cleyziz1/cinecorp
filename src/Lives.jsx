@@ -118,6 +118,8 @@ function Stream({ id, back }) {
   const latest = useRef(session);
   latest.current = session;
   const { clock } = session;
+  const [blocked, setBlocked] = useState(false);
+  const start = useRef(null);
   const [status, setStatus] = useState("Conectando…");
   const [error, fail] = useState("");
   useEffect(() => {
@@ -210,7 +212,8 @@ function Stream({ id, back }) {
             onReady() {
               if (controller.signal.aborted) return;
               ready = true;
-              player.mute();
+              player.setVolume(50);
+              player.unMute();
               if (guest) {
                 setStatus("Acompanhando a sala");
                 const sample = clock.current.sample;
@@ -248,7 +251,16 @@ function Stream({ id, back }) {
                   setStatus("Aguardando a aba principal");
               }, 1000);
             },
+            onAutoplayBlocked() {
+              if (controller.signal.aborted) return;
+              start.current = () => {
+                player.unMute();
+                player.playVideo();
+              };
+              setBlocked(true);
+            },
             onStateChange: ({ data } = {}) => {
+              if (data === 1) setBlocked(false);
               if (!ready || guest) return;
               const { room, items, play } = latest.current;
               if (
@@ -284,10 +296,15 @@ function Stream({ id, back }) {
   return (
     <Stage back={back} status={status} error={error}>
       <div className="liveScreen" ref={mount} />
+      {blocked && (
+        <button className="primary" onClick={() => start.current?.()}>
+          Reproduzir com som
+        </button>
+      )}
       <p>
         {guest
-          ? "O anfitrião controla a reprodução. Ative o som no player."
-          : "Controle a reprodução na aba principal. Ative o som em apenas uma aba para evitar eco."}
+          ? "O anfitrião controla a reprodução. Ajuste o volume no seu player."
+          : "Controle a reprodução na aba principal. Se houver eco, silencie a segunda aba."}
       </p>
     </Stage>
   );
@@ -299,7 +316,11 @@ export default function Lives({ webItems = [], replaceWeb, initialKey }) {
   );
   const [error, fail] = useState("");
   const [queue, setQueue] = useState([]);
-  const publicSession = useLiveRoom();
+  const publicSession = useLiveRoom((next, list) => {
+    select(next);
+    setQueue(list);
+    history.replaceState(null, "", "#live/" + next);
+  });
   const { room, send, notify, notice } = publicSession;
   const guest = room.role === "guest";
   const current = guest ? room.key : key;

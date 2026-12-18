@@ -1339,6 +1339,9 @@ center .primary {
   .liveQueue input {
     font-size: 16px;
   }
+  .roomBanner {
+    flex-wrap: wrap;
+  }
   .roomBanner button {
     padding: 0 15px;
   }

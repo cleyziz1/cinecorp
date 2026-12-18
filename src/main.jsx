@@ -1,3 +1,4 @@
+import { forgetLiveHost } from "./liveConnection";
 import Trailer, { trailerId } from "./Trailer";
 import { Pulse } from "./Pulse";
 import { LibraryTools, ListChoice, Explore } from "./LibraryTools";
@@ -1466,6 +1467,7 @@ function App() {
                     type="button"
                     onClick={async () => {
                       await api("logout", {});
+                      forgetLiveHost();
                       go("Início");
                     }}
                   >

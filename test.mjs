@@ -250,6 +250,46 @@ test("Biblioteca distingue convidados, progresso, lista e conclusão", () => {
   assert.equal(state({ position: 0, duration: 100 }).done, true);
   assert.equal(state({ position: 96, duration: 100 }).resume, false);
 });
+test("Homer não traz Homem quando há um título correspondente", () => {
+  const films = ["Homer Papai Noel", "Homem de Ferro"].map((title) => ({
+    title,
+    genres: [],
+  }));
+  const find = (query) => browse(films, () => ({}), {}, query, "");
+  assert.deepEqual(find("homer"), [films[0]]);
+  assert.deepEqual(find("homerr"), [films[0]]);
+});
+test("Harry no elenco ou na sinopse só entra na busca ampla", () => {
+  const films = [
+    { title: "Harry Potter" },
+    { title: "Os Simpsons", extra: { cast: ["Harry Shearer"] } },
+    { title: "Homem-Aranha", overview: "Harry Osborn" },
+  ].map((m) => ({ ...m, genres: [] }));
+  const find = (filters) => browse(films, () => ({}), filters, "harry", "");
+  assert.deepEqual(find({}), [films[0]]);
+  assert.equal(find({ scope: "ampla" }).length, 3);
+});
+test("1917 é título e não ano na entrada e no catálogo existente", async () => {
+  const file = mediaItem(
+    "numerico1917",
+    "1917.2019.720p.BluRay.6CH.x264.DUBLADO-LAPUMiA.mp4",
+  );
+  const first = await reconcile([file]);
+  const movie = first.rows[0].movie;
+  assert.equal(movie.title, "1917");
+  assert.equal(movie.year, "2019");
+  Object.assign(movie, { year: "1917", title: "1917 2019 720p BluRay" });
+  const fixed = (await reconcile([file], first)).rows[0].movie;
+  assert.equal(fixed.id, movie.id);
+  assert.equal(fixed.year, "2019");
+  const { enrich } = await import("./curated.mjs");
+  const input = { ...movie, id: "13310885f126", minutes: 119, enriched: true };
+  const [card] = enrich([input]);
+  assert.equal(card.title, "1917");
+  assert.equal(card.year, "2019");
+  assert.ok(card.poster);
+  assert.equal(enrich([{ ...input, poster: "manual" }])[0].poster, "manual");
+});
 test("Busca, coleções, recomendações e filtros combinados", () => {
   const a = {
     id: "a",
@@ -270,7 +310,8 @@ test("Busca, coleções, recomendações e filtros combinados", () => {
   const c = { ...b, id: "c", title: "Outro filme" };
   assert(matches(a, "hercules acao"));
   assert(matches(a, "herculs"));
-  assert(matches(a, "semideus"));
+  assert(!matches(a, "semideus"));
+  assert(matches(a, "semideus", true));
   assert.equal(collection(b), "Velozes e Furiosos");
   const status = (m) => (m === c ? { vote: -1 } : {});
   assert.deepEqual(recommend([a, b, c], [a], status), [b]);

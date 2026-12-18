@@ -20,6 +20,30 @@ export function versionConflict(m) {
 }
 export function enrich(items) {
   return items.map((m) => {
+    // Edição de 119 minutos, TMDB 530915. Preserva a capa escolhida no painel.
+    if (
+      m.id === "13310885f126" &&
+      !m.poster &&
+      m.minutes === 119 &&
+      ((m.year === "1917" && m.title.startsWith("1917 2019 ")) ||
+        (m.year === "2019" && m.title === "1917"))
+    ) {
+      m = {
+        ...m,
+        title: "1917",
+        year: "2019",
+        genres: m.genres?.length ? m.genres : ["Guerra", "Drama", "História"],
+        poster:
+          "https://image.tmdb.org/t/p/w500/m6VVgmwNdOWvLo8nlheLPQU5wr7.jpg",
+        backdrop:
+          m.backdrop ||
+          "https://image.tmdb.org/t/p/w1280/2lBOQK06tltt8SQaswgb8d657Mv.jpg",
+        overview:
+          !m.overview || m.overview === "Sinopse em processamento."
+            ? "Na Primeira Guerra Mundial, dois soldados britânicos atravessam as linhas inimigas para entregar uma ordem que pode salvar um batalhão inteiro."
+            : m.overview,
+      };
+    }
     if (m.enriched) return m;
     const fixed =
       ["860dd8e1ff6c", "bfb2c7d1b5e7"].includes(m.id) &&

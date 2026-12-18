@@ -77,7 +77,14 @@ const short = [
   "Em 1993, Chun-Li reúne os antigos rivais Ryu e Ken para disputar um torneio que esconde uma conspiração.",
   "Para reencontrar seu pai no Olimpo, Hércules precisa provar que ser um herói exige muito mais que força.",
 ];
-import { avatars, portrait, defaults, qualities, speeds } from "./settings";
+import {
+  avatars,
+  portrait,
+  defaults,
+  qualities,
+  qualityName,
+  speeds,
+} from "./settings";
 function Avatar({ n = 0 }) {
   return <span className="avatar" style={portrait(n)} />;
 }
@@ -1401,7 +1408,7 @@ function App() {
                       >
                         {qualities.map((n) => (
                           <option value={n} key={n}>
-                            {n ? "Até " + n + "p" : "Original"}
+                            {n ? "Até " + qualityName(n) : "Original"}
                           </option>
                         ))}
                       </select>

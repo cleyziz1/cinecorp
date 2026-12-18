@@ -19,7 +19,7 @@ import {
   Copy,
   LoaderCircle,
 } from "lucide-react";
-import { mediaOrigin, speeds } from "./settings";
+import { mediaOrigin, speeds, displayLevels, qualityName } from "./settings";
 const endpoint = mediaOrigin(location.origin);
 const clock = (t) =>
   new Date((Number.isFinite(t) ? t : 0) * 1000)
@@ -171,7 +171,8 @@ export default function Player({
     return true;
   }
   const [[width, height], dimensions] = use([0, 0]);
-  const [limit, cap] = use(preferences.quality);
+  const [requested, cap] = use(preferences.quality);
+  const limit = requested <= height ? requested : 0;
   const detailKey = aiMovies.has(movie.id)
     ? "cinecorp.movieDetail.barbie"
     : "cinecorp.movieDetail";
@@ -716,15 +717,37 @@ export default function Player({
                   </b>
                 )}
               </span>
+              {!unavailable && (
+                <label>
+                  Qualidade
+                  <select
+                    aria-label="Qualidade do vídeo"
+                    title="Resolução de exibição. O consumo de dados não muda."
+                    value={limit}
+                    onFocus={() => setChoosing(true)}
+                    onBlur={() => setChoosing(false)}
+                    onChange={(e) => {
+                      cap(Number(e.target.value));
+                      reveal();
+                    }}
+                  >
+                    {displayLevels(height).map((n) => (
+                      <option key={n} value={n}>
+                        {qualityName(n)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {aiFailed && mode === "auto" && !unavailable && (
                 <small>IA indisponível</small>
               )}
               {unavailable ? (
                 <small>Imagem original · Filtro indisponível</small>
               ) : capped ? (
-                <button onClick={() => cap(0)}>
-                  Limite de {limit}p · Usar original
-                </button>
+                <small>
+                  Exibição · {plan.width} × {plan.height}
+                </small>
               ) : (
                 <label>
                   Nitidez

@@ -307,7 +307,9 @@ export class Room extends DurableObject {
       const action = new URL(request.url).pathname.slice(1);
       return dir.respond(
         action,
-        action === "metadata" ? await request.json() : undefined,
+        ["metadata", "classify"].includes(action)
+          ? await request.json()
+          : undefined,
         (job) => this.ctx.waitUntil(job),
       );
     }
@@ -454,9 +456,22 @@ export default {
     const [, api, op, key, room] = pathname.split("/");
     if (api !== "api") return bad("Não encontrado", 404);
     if (op === "avi" && r.method === "POST" && /^[a-f0-9]{12}$/.test(key))
-      return upload(r, env, { list: () => index(ctx, "list") }, key).catch(() =>
-        bad("Erro de conversão", 502),
-      );
+      return upload(
+        r,
+        env,
+        {
+          list: () => index(ctx, "list"),
+          classify: async (id, addedAt, convert) => {
+            const result = await index(ctx, "classify", {
+              id,
+              addedAt,
+              convert,
+            });
+            return Response.json(result, { status: result.ok ? 200 : 409 });
+          },
+        },
+        key,
+      ).catch(() => bad("Erro de conversão", 502));
     if ((op === "play" || op === "catalog") && r.method === "GET") {
       const match = /^\/api\/play\/([a-f0-9]{12})(?:\/([\w.-]+))?$/.exec(
         pathname,

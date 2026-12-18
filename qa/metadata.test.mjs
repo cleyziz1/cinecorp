@@ -556,3 +556,50 @@ test("Clipe editorial só completa ficha protegida se a identidade coincide, sem
   });
   assert.equal(read(), undefined);
 });
+
+test("Resoluções limitadas à altura decodificada e 4K disponível em UHD", async () => {
+  const { displayLevels } = await import("../src/settings.js");
+  assert.deepEqual(
+    displayLevels(2160),
+    [0, 2160, 1440, 1080, 720, 480, 360, 240, 160],
+  );
+  assert.deepEqual(displayLevels(804), [0, 720, 480, 360, 240, 160]);
+  assert.deepEqual(displayLevels(144), [0]);
+});
+test("Conversão ignora capa anexada e distingue H.264, VP9 e HEVC", async () => {
+  const { needsConversion } = await import("../avi.mjs");
+  const inspect = (codec_name, pix_fmt = "yuv420p") =>
+    needsConversion({
+      streams: [
+        { codec_type: "video", disposition: { attached_pic: 1 } },
+        { codec_type: "video", width: 3840, height: 2160, codec_name, pix_fmt },
+      ],
+    });
+  assert.equal(inspect("vp9"), false);
+  assert.equal(inspect("h264"), false);
+  assert.equal(inspect("hevc"), true);
+  assert.equal(inspect("h264", "yuv420p10le"), true);
+  assert.throws(() => needsConversion({ streams: [] }));
+});
+test("Verificação vale apenas para a revisão atual e respeita a cópia preparada", async () => {
+  const { Directory } = await import("../reader.mjs");
+  const { db } = fixture();
+  const d = new Directory({ kv: db }, env);
+  const row = { ...rows[0], movie: { ...base, addedAt: 123 } };
+  d.current = { rows: [row] };
+  assert.equal(d.playback(row).movie.probeVideo, true);
+  const classify = async (addedAt, convert) =>
+    (
+      await (
+        await d.respond("classify", { id: base.id, addedAt, convert })
+      ).json()
+    ).ok;
+  assert.equal(await classify(120, true), false);
+  assert.equal(await classify(123, "yes"), false);
+  assert.equal(await classify(123, false), true);
+  assert.equal(d.playback(row), row);
+  assert.equal(await classify(123, true), true);
+  assert.equal(d.playback(row).movie.avi, true);
+  assert.equal(d.playback({ ...row, revision: "2" }).movie.probeVideo, true);
+  assert.ok(!d.playback({ ...row, compat: "mp4" }).movie.avi);
+});

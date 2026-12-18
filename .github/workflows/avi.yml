@@ -1,4 +1,4 @@
-name: Converter AVI
+name: Verificar e converter vídeos
 on:
   schedule:
     - cron: "22 */2 * * *"
@@ -21,9 +21,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Converter filmes pendentes
+      - name: Verificar formatos e converter filmes pendentes
         run: |
-          if curl -fsS https://cinecorp.cz-santosf.workers.dev/api/catalog | jq -e 'any(.[]; .avi)' >/dev/null; then
+          if curl -fsS https://cinecorp.cz-santosf.workers.dev/api/catalog | jq -e 'any(.[]; .avi or .probeVideo)' >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq ffmpeg
           fi

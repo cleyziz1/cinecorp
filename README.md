@@ -189,3 +189,11 @@ No player, **Qualidade** troca a resolução de exibição sem reiniciar a sess�
 O workflow avi.yml (a cada duas horas, também manual) consulta a fila do catálogo. FFprobe identifica o vídeo principal dos novos arquivos, sem contar a capa anexada. H.264, VP8 e VP9 em 4:2:0 de 8 bits seguem diretos. Os demais entram na fila MP4 H.264 até 1080p, com AAC quando há áudio. AVI mantém a conversão existente. O arquivo original permanece no Drive. Falhas de leitura ficam pendentes para uma nova tentativa.
 
 O Worker aceita o resultado somente pelo fluxo OIDC da main. POST /api/avi/:id com addedAt e convert booleano registra a análise no índice privado. Edição desatualizada retorna 409. O envio de MP4 mantém o contrato anterior. Alterações de arquivo ou revisão invalidam a análise. Para reversão, reverta a versão e publique novamente o Worker sem apagar as cópias existentes.
+
+### Som e controles de imagem
+
+A cada duas horas o workflow avi.yml verifica filmes novos e substituídos após a análise de vídeo. O FFprobe enumera as faixas na fonte usada pelo player, priorizando áudio separado e depois MP4 compatível. A seleção prioriza português brasileiro e evita comentários. O FFmpeg extrai até oito trechos de 27 segundos em memória. O Whisper base roda no executor, sem enviar falas a serviços de transcrição. Uma amostra com probabilidade de português a partir de 80% confirma o idioma por amostragem. Música, pouco diálogo ou idioma diferente podem exigir revisão. A análise não garante som contínuo nem distingue variantes do português.
+
+Em Testar arquivos, o administrador vê os casos pendentes, sem faixa, com silêncio nas amostras ou idioma inconclusivo. Falhas técnicas ficam na fila. Apenas o workflow autorizado por OIDC grava o diagnóstico. O terceiro campo opcional de audioHints.json indica a fonte testada em português na auditoria inicial, vinculada ao addedAt. O resultado automático tem precedência. A verificação não altera o vídeo ou cria dublagens.
+
+Na barra do player, Qualidade e nitidez mostra as dimensões reais do vídeo recebido. Original conserva toda a resolução, inclusive em formatos de cinema com altura intermediária. Reduzir a resolução de exibição não reduz o tráfego.

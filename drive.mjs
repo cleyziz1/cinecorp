@@ -96,6 +96,8 @@ export async function upload(request, env, catalog, id) {
   )
     return new Response(null, { status: 403 });
   const data = await request.json();
+  if (data?.sound)
+    return catalog.sound(id, data.addedAt, data.sound, data.asset);
   if (typeof data?.convert === "boolean") {
     return catalog.classify(id, data.addedAt, data.convert);
   }

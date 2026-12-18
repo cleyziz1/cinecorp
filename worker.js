@@ -307,7 +307,7 @@ export class Room extends DurableObject {
       const action = new URL(request.url).pathname.slice(1);
       return dir.respond(
         action,
-        ["metadata", "classify"].includes(action)
+        ["metadata", "classify", "sound"].includes(action)
           ? await request.json()
           : undefined,
         (job) => this.ctx.waitUntil(job),
@@ -461,6 +461,15 @@ export default {
         env,
         {
           list: () => index(ctx, "list"),
+          sound: async (id, addedAt, sound, asset) => {
+            const result = await index(ctx, "sound", {
+              id,
+              addedAt,
+              sound,
+              asset,
+            });
+            return Response.json(result, { status: result.ok ? 200 : 409 });
+          },
           classify: async (id, addedAt, convert) => {
             const result = await index(ctx, "classify", {
               id,

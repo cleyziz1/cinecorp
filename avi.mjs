@@ -135,7 +135,7 @@ async function json(url, options) {
   if (!r.ok) throw Error("HTTP " + r.status);
   return r.json();
 }
-async function authorized(movie, data) {
+export async function authorized(movie, data) {
   const { value } = await json(
     process.env.ACTIONS_ID_TOKEN_REQUEST_URL + "&audience=cinecorp-avi",
     {
@@ -194,7 +194,9 @@ export function needsConversion(info) {
     !["yuv420p", "yuvj420p"].includes(video.pix_fmt)
   );
 }
-function inspect(id) {
+export function inspect(id, suffix = "") {
+  if (!["", "/audio-pt.m4a", "/compat.mp4"].includes(suffix))
+    throw Error("Arquivo inválido");
   if (!/^[a-f0-9]{12}$/.test(id)) throw Error("ID inválido");
   return JSON.parse(
     execFileSync(
@@ -215,7 +217,7 @@ function inspect(id) {
         "-show_streams",
         "-of",
         "json",
-        site + "/api/play/" + id,
+        site + "/api/play/" + id + suffix,
       ],
       { encoding: "utf8", timeout: 60000, stdio: ["ignore", "pipe", "pipe"] },
     ),

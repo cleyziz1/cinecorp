@@ -416,7 +416,9 @@ export default function Player({
       "emptied",
       "error",
     ];
-    function checkFrame() {
+    function checkFrame(event) {
+      // Conte a proteção desde o fim da busca, inclusive em um arquivo remoto lento.
+      if (event?.type === "seeked") lastSeek = performance.now();
       const pending = gate.current;
       if (!pending) {
         applyClock();
@@ -480,6 +482,7 @@ export default function Player({
         lastSeek = -Infinity;
         remotePlaying.current = false;
         latency.current = filmLatency();
+        let extraProbes = 2;
         const probe = () => {
           if (ws.readyState === 1)
             ws.send(JSON.stringify({ filmPing: performance.now() }));
@@ -496,9 +499,15 @@ export default function Player({
           const data = JSON.parse(e.data);
           if (Number.isFinite(data.filmPong)) {
             latency.current.sample(performance.now() - data.filmPong);
+            // Uma única ida e volta na abertura pode incluir a fila de conexão.
+            if (extraProbes > 0) {
+              extraProbes--;
+              probe();
+            }
             return;
           }
           if (data.prepare) {
+            if (!data.lead && gate.current?.prepare !== data.prepare) probe();
             prepare(data);
             return;
           }

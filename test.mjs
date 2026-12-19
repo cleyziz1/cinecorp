@@ -1908,3 +1908,16 @@ test("Entrada recupera a cena pausada ou projeta o relógio em andamento sem pau
     peers.pop();
   }
 });
+
+test("Exibe a cena depois de uma busca lenta antes de avançar de novo", () => {
+  const video = { readyState: 1, currentTime: 12, duration: 7200 };
+  const packet = { time: 19, paused: false };
+  assert.equal(filmCorrection(video, packet, 0, 6000).seek, undefined);
+  video.readyState = 4;
+  assert.equal(filmCorrection(video, packet, 0, 30).seek, undefined);
+  assert.equal(filmCorrection(video, packet, 0, 900).seek, 19);
+  assert.equal(
+    filmCorrection(video, { ...packet, paused: true }, 0, 30).seek,
+    19,
+  );
+});

@@ -51,6 +51,7 @@ export default function Player({
       ? []
       : movie.versions.filter((v) => /^[a-f0-9]{12}$/.test(v?.key));
   const [source, chooseSource] = use(movie.id);
+  const [detached, setDetached] = use(false);
   const tried = useRef(new Set([movie.id]));
   const [pictureOpen, setPictureOpen] = use(false);
   const pictureButton = useRef();
@@ -222,38 +223,41 @@ export default function Player({
   }, [language]);
   useEffect(
     () =>
-      prepareMovie(
-        ref.current,
-        endpoint,
-        source,
-        (message) => {
-          if (source === movie.id) {
-            if (
-              movie.audioCheck === "pt" &&
-              (!message ||
-                message === "Áudio do arquivo · idioma não identificado")
-            )
-              message = "Português";
-            if (
-              movie.audioCheck === "review" &&
-              (!message || message === "Português")
-            )
-              message = "Idioma não confirmado";
-            if (movie.audioCheck === "silent") message = "Sem som nas amostras";
-            if (movie.audioCheck === "missing")
-              message = "Arquivo sem faixa de áudio";
-          }
-          report(message);
-        },
-        () => {
-          load(true);
-          fail("");
-        },
-        pending,
-        movie.addedAt,
-        !!room && movie.roomDirect === true && !movie.avi,
-      ),
-    [source],
+      detached
+        ? undefined
+        : prepareMovie(
+            ref.current,
+            endpoint,
+            source,
+            (message) => {
+              if (source === movie.id) {
+                if (
+                  movie.audioCheck === "pt" &&
+                  (!message ||
+                    message === "Áudio do arquivo · idioma não identificado")
+                )
+                  message = "Português";
+                if (
+                  movie.audioCheck === "review" &&
+                  (!message || message === "Português")
+                )
+                  message = "Idioma não confirmado";
+                if (movie.audioCheck === "silent")
+                  message = "Sem som nas amostras";
+                if (movie.audioCheck === "missing")
+                  message = "Arquivo sem faixa de áudio";
+              }
+              report(message);
+            },
+            () => {
+              load(true);
+              fail("");
+            },
+            pending,
+            movie.addedAt,
+            !!room && movie.roomDirect === true && !movie.avi,
+          ),
+    [source, detached],
   );
   useEffect(() => {
     const v = ref.current;
@@ -278,7 +282,7 @@ export default function Player({
   const gate = useRef(null),
     remotePlaying = useRef(false);
   const [waitingForFilm, setWaitingForFilm] = use(null);
-  const [detached, setDetached] = use(false);
+
   const sentAt = useRef(-Infinity);
   const [bufferingScene, setBufferingScene] = use(false);
   function startTogether() {
@@ -466,13 +470,17 @@ export default function Player({
     ];
     function checkFrame(event) {
       // Conte a proteção desde o fim da busca, inclusive em um arquivo remoto lento.
+      if (event?.type === "emptied") {
+        joining = true;
+        alignEntry = null;
+      }
       if (event?.type === "seeked") {
         lastSeek = performance.now();
         if (!gate.current && remotePlaying.current) probeNow?.();
       }
       const pending = gate.current;
       if (!pending) {
-        if (v.readyState >= 3 && !v.seeking) load(false);
+        if (v.readyState >= 3 && !v.seeking && !alignEntry) load(false);
         setBufferingScene(v.paused && !prepared(v, v.currentTime));
         applyClock();
         if (
@@ -485,9 +493,9 @@ export default function Player({
             alignEntry.target + (performance.now() - alignEntry.at) / 1000;
           const ahead = buffered(v),
             lag = target - v.currentTime;
-          if (lag > 0.25 && ahead <= lag + 0.4 && lag < 5 && !v.ended) return;
+          if (lag > 0.25 && ahead <= lag + 0.4 && lag < 3 && !v.ended) return;
           alignEntry = null;
-          if (lag > 0.25 && ahead > lag + 0.4) v.currentTime = target;
+          if (lag > 0.25) v.currentTime = Math.min(target, v.duration);
           playSynced();
         }
         return;
@@ -698,6 +706,12 @@ export default function Player({
           host.current = false;
           remotePlaying.current = false;
           v.pause();
+          if (removed || replaced) {
+            clearTimeout(resumeTimer.current);
+            clearInterval(interval);
+            v.removeAttribute("src");
+            v.load();
+          }
           updateSession(null);
           people(0);
         };
@@ -727,6 +741,7 @@ export default function Player({
       window.removeEventListener("pageshow", wake);
       clearTimeout(watchdog);
       retry?.dispose();
+      clearTimeout(resumeTimer.current);
       if (sock.current) {
         sock.current.onmessage = sock.current.onclose = null;
         sock.current.close(4000);
@@ -842,7 +857,14 @@ export default function Player({
   useEffect(() => {
     setSlow(false);
     if (!needsMedia) return;
-    const timer = setTimeout(() => setSlow(true), 16000);
+    const timer = setTimeout(() => {
+      const v = ref.current;
+      if (!attempt && v?.hasAttribute("src") && !v.readyState && !v.error) {
+        retry();
+        return;
+      }
+      setSlow(true);
+    }, 16000);
     return () => clearTimeout(timer);
   }, [needsMedia, attempt]);
   useEffect(() => {

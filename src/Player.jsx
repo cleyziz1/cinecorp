@@ -277,6 +277,11 @@ export default function Player({
         JSON.stringify({ time: v.currentTime, paused: v.paused }),
       );
   }
+  const invite = room.startsWith("public-")
+    ? session?.publicKey
+      ? location.origin + "/#" + movie.id + "/" + session.publicKey
+      : ""
+    : location.href;
   const canControl = host.current || !!session?.shared;
   function delegate(time, paused) {
     if (!host.current && session?.shared && sock.current?.readyState === 1)
@@ -357,12 +362,13 @@ export default function Player({
           if (data.next) {
             clearTimeout(transition);
             transition = setTimeout(
-              () => switchFilm(data.next),
+              () => switchFilm(data.next, data.nextRoom),
               data.host ? 0 : 1100,
             );
             return;
           }
           if (data.session) {
+            ws.wasAdmitted = true;
             updateSession(data.session);
             if (data.activity || !("host" in data)) return;
           }
@@ -385,14 +391,17 @@ export default function Player({
         };
         ws.onclose = (event) => {
           if (sock.current !== ws) return;
-          const waiting = retry.schedule(event.code);
+          const unavailable = room.startsWith("public-") && !ws.wasAdmitted;
+          const waiting = !unavailable && retry.schedule(event.code);
           disconnected(event.code !== 4001);
           notice(
-            event.code === 4001
-              ? "Você saiu da sala. Reprodução individual."
-              : waiting
-                ? "Reconectando à sala…"
-                : "Sala desconectada. Reprodução individual.",
+            unavailable
+              ? "Sala indisponível ou lotada. Volte a Assistir junto."
+              : event.code === 4001
+                ? "Você saiu da sala. Reprodução individual."
+                : waiting
+                  ? "Reconectando à sala…"
+                  : "Sala desconectada. Reprodução individual.",
           );
           host.current = true;
           updateSession(null);
@@ -698,9 +707,11 @@ export default function Player({
         ) : (
           room && (
             <button
+              disabled={!invite}
+              title={invite ? "Copiar convite" : "Entrada pública indisponível"}
               onClick={() =>
                 navigator.clipboard
-                  .writeText(location.href)
+                  .writeText(invite)
                   .then(() => notice("Convite copiado"))
               }
             >
@@ -708,7 +719,7 @@ export default function Player({
               {count
                 ? `${count} · ${host.current ? "Controle" : "Espectador"}`
                 : "Conectando…"}{" "}
-              <Copy />
+              {invite && <Copy />}
             </button>
           )
         )}

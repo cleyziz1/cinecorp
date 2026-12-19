@@ -1717,3 +1717,68 @@ test("Tendências respeitam a cota reservada ao processamento e excluem entradas
   assert.deepEqual(await api.weekly(), []);
   assert.equal(count, 1);
 });
+
+test(
+  "Salas de filmes usam entradas públicas revogáveis e convites privados",
+  { timeout: 10000 },
+  async (t) => {
+    const server = await createApp(":memory:", {
+      fetch: async () => {
+        throw Error("offline");
+      },
+    });
+    const base = await server.listen({ host: "127.0.0.1", port: 0 });
+    const sockets = [];
+    t.after(async () => {
+      for (const s of sockets) s.close();
+      await server.close();
+    });
+    const list = async () => (await server.inject("/api/film-rooms")).json();
+    const join = async (key) => {
+      const ws = new WebSocket(
+        base.replace("http:", "ws:") + "/api/room/" + films[0].id + "/" + key,
+      );
+      await new Promise((resolve, reject) => {
+        ws.onopen = resolve;
+        ws.onerror = reject;
+      });
+      sockets.push(ws);
+      return ws;
+    };
+    const wait = async (fn) => {
+      for (let n = 0; n < 60; n++) {
+        if (await fn()) return;
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      assert.fail("Estado esperado não chegou");
+    };
+    const invite = crypto.randomUUID(),
+      host = await join(invite);
+    const send = (ws, kind, value) =>
+      ws.send(JSON.stringify({ action: { kind, value } }));
+    assert.deepEqual(await list(), []);
+    send(host, "public", true);
+    await wait(async () => (await list()).length);
+    const [entry] = await list();
+    assert.deepEqual(Object.keys(entry).sort(), ["count", "key", "movie"]);
+    assert(!JSON.stringify(entry).includes(invite));
+    const guest = await join(entry.key);
+    await wait(async () => (await list())[0]?.count === 2);
+    send(guest, "public", false);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual(await list(), [{ ...entry, count: 2 }]);
+    send(host, "public", false);
+    await wait(async () => !(await list()).length);
+    const stale = await join(entry.key);
+    await wait(() => stale.readyState === 3);
+    assert.equal(guest.readyState, 1);
+    await join(invite);
+    await new Promise((r) => setTimeout(r, 300));
+    send(host, "public", true);
+    await wait(async () => (await list())[0]?.count === 3);
+    assert.notEqual((await list())[0].key, entry.key);
+    await new Promise((r) => setTimeout(r, 300));
+    send(host, "lock", true);
+    await wait(async () => !(await list()).length);
+  },
+);

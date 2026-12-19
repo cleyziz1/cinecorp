@@ -422,6 +422,20 @@ export function Extras({
             {room && session && (
               <>
                 <h3>Sessão · {session.ready} prontos</h3>
+                <small>
+                  {session.locked
+                    ? "Novas entradas bloqueadas"
+                    : session.public
+                      ? "Sala pública · Qualquer pessoa pode entrar por Assistir junto."
+                      : "Sala privada · Entrada por convite."}
+                </small>
+                {host && !session.locked && (
+                  <button onClick={() => action("public", !session.public)}>
+                    {session.public
+                      ? "Tornar sala privada"
+                      : "Tornar sala pública"}
+                  </button>
+                )}
                 <form
                   className="utility"
                   onSubmit={(e) => {
@@ -568,7 +582,13 @@ export function Extras({
                   <button
                     key={id}
                     onClick={() =>
-                      copy(location.origin + "/#" + id + "/" + room)
+                      copy(
+                        location.origin +
+                          "/#" +
+                          id +
+                          "/" +
+                          (session.nextRoom || room),
+                      )
                     }
                   >
                     {i + 1}. {title(id)} · Copiar convite

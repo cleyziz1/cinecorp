@@ -265,6 +265,49 @@ export class Room extends DurableObject {
     const saved = ws.deserializeAttachment();
     return saved?.order ?? saved;
   }
+  // Diretório interno. Só o alias descartável sai pela API pública.
+  filmEntries() {
+    return (this.ctx.storage.kv.get("listings") || []).filter(
+      (r) => r.until > Date.now(),
+    );
+  }
+  recordFilm(id, key, count) {
+    const entries = this.filmEntries().filter((r) => r.id !== id);
+    if (key) entries.unshift({ id, key, count, until: Date.now() + 120000 });
+    this.ctx.storage.kv.put("listings", entries.slice(0, 500));
+  }
+  listFilms() {
+    return this.filmEntries().map(({ id, key, count }) => ({
+      movie: id.slice(0, 12),
+      key,
+      count,
+    }));
+  }
+  resolveFilm(movie, key) {
+    return this.filmEntries().find(
+      (r) => r.id.startsWith(movie) && r.key === key,
+    )?.id;
+  }
+  refreshFilm() {
+    const peers = this.peers();
+    const key = peers[0]?.deserializeAttachment()?.film?.listing;
+    const db = this.ctx.storage.kv;
+    const id =
+      db.get("listedFilm") || peers[0]?.deserializeAttachment()?.film?.roomName;
+    if (!id || (!key && !db.get("listedFilm"))) return;
+    if (key) {
+      db.put("filmPartition", true);
+      db.put("listedFilm", id);
+    } else db.delete("listedFilm");
+    this.ctx.waitUntil(
+      this.ctx.exports.Room.getByName("film-directory-v1").recordFilm(
+        id,
+        key,
+        peers.length,
+      ),
+    );
+    if (key) this.ctx.storage.setAlarm(Date.now() + 60000);
+  }
   social(peers) {
     return filmSession(
       peers,
@@ -287,6 +330,7 @@ export class Room extends DurableObject {
     );
   }
   async alarm() {
+    if (this.ctx.storage.kv.get("filmPartition")) return this.refreshFilm();
     const dir = (this.directory ??= new Directory(this.ctx.storage, this.env));
     let more = false;
     try {
@@ -363,6 +407,13 @@ export class Room extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
     const peers = this.peers();
+    const [, , , movie, key] = new URL(request.url).pathname.split("/");
+    const viaListing = key.startsWith("public-");
+    if (viaListing && peers[0]?.deserializeAttachment()?.film?.listing !== key)
+      return bad("Sala indisponível", 404);
+    const roomName = viaListing
+      ? peers[0].deserializeAttachment().film.roomName
+      : movie + key;
     if (peers[0]?.deserializeAttachment()?.film?.locked)
       return bad("Sala fechada", 403);
     if (peers.length >= 12) return bad("Sala cheia", 409);
@@ -370,9 +421,14 @@ export class Room extends DurableObject {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({
       order: peers.length ? this.order(peers.at(-1)) + 1 : 1,
-      film: { memberId: crypto.randomUUID() },
+      film: {
+        roomName,
+        nextRoom: peers[0]?.deserializeAttachment()?.film?.nextRoom,
+        memberId: crypto.randomUUID(),
+      },
     });
     this.announce();
+    this.refreshFilm();
     return new Response(null, { status: 101, webSocket: client });
   }
   webSocketClose(ws, code, reason) {
@@ -388,6 +444,7 @@ export class Room extends DurableObject {
     if (ws.deserializeAttachment()?.role)
       return this.publicRoom(ws).disconnect(ws);
     this.announce();
+    this.refreshFilm();
   }
   webSocketError(ws) {
     if (ws.deserializeAttachment()?.anime)
@@ -424,7 +481,11 @@ export class Room extends DurableObject {
     try {
       const message = JSON.parse(raw);
       if (message.action) {
-        this.social(peers).update(ws, message.action);
+        if (
+          this.social(peers).update(ws, message.action) &&
+          ["public", "lock", "transfer"].includes(message.action.kind)
+        )
+          this.refreshFilm();
         return;
       }
       if (
@@ -545,14 +606,36 @@ export default {
       allowedOrigin(origin, r.headers.get("Origin"))
     )
       return ctx.exports.Room.getByName("public-live-v1").fetch(r);
+    if (pathname === "/api/film-rooms" && r.method === "GET") {
+      const list =
+        await ctx.exports.Room.getByName("film-directory-v1").listFilms();
+      return json(
+        list,
+        200,
+        r.headers.has("Origin")
+          ? {
+              "Access-Control-Allow-Origin": r.headers.get("Origin"),
+              Vary: "Origin",
+            }
+          : {},
+      );
+    }
     if (
       op === "room" &&
       (await known(ctx, key)) &&
-      /^[a-f0-9-]{36}$/.test(room) &&
+      /^(public-)?[a-f0-9-]{36}$/.test(room) &&
       r.headers.get("Upgrade") === "websocket" &&
       allowedOrigin(origin, r.headers.get("Origin"))
-    )
-      return ctx.exports.Room.getByName(key + room).fetch(r);
+    ) {
+      const id = room.startsWith("public-")
+        ? await ctx.exports.Room.getByName("film-directory-v1").resolveFilm(
+            key,
+            room,
+          )
+        : key + room;
+      if (!id) return bad("Sala indisponível", 404);
+      return ctx.exports.Room.getByName(id).fetch(r);
+    }
     if (
       !["register", "login", "save", "me", "logout"].includes(op) ||
       r.method !== (op === "me" ? "GET" : "POST")

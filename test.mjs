@@ -1814,6 +1814,20 @@ test("Latência da sala descarta picos e limita compensações inválidas", () =
 });
 
 import { prepared } from "./src/filmSync.js";
+test("Oppenheimer no Brave inicia com o primeiro quadro em 43 ms", () => {
+  const video = {
+    readyState: 4,
+    currentTime: 0,
+    duration: 10889.408,
+    buffered: { length: 1, start: () => 0.043, end: () => 2.754 },
+  };
+  assert(prepared(video, 0));
+  video.buffered.end = () => 1.51;
+  assert(!prepared(video, 0));
+  video.buffered.end = () => 3;
+  video.buffered.start = () => 0.2;
+  assert(!prepared(video, 0));
+});
 test("Só libera o play com o trecho da cena certa disponível", () => {
   const v = {
     readyState: 4,
@@ -1920,4 +1934,49 @@ test("Exibe a cena depois de uma busca lenta antes de avançar de novo", () => {
     filmCorrection(video, { ...packet, paused: true }, 0, 30).seek,
     19,
   );
+});
+
+import { warmRoomVideo } from "./src/filmSync.js";
+test("Sala pré-carrega sem trocar a mídia e aguarda o último plano", () => {
+  for (const size of [1, 2]) {
+    const peers = Array.from({ length: size }, () => ({
+      state: {},
+      send(raw) {
+        this.last = JSON.parse(raw);
+      },
+    }));
+    const room = filmSession(
+      peers,
+      (p) => p.state,
+      (p, s) => (p.state = s),
+    );
+    for (const peer of peers) {
+      const video = {
+        hasAttribute: (key) => key in video,
+        currentTime: 12,
+        duration: 90,
+        readyState: 3,
+        buffered: { length: 1, start: () => 12.043, end: () => 14 },
+      };
+      assert(warmRoomVideo(video, "/filme"));
+      assert.equal(video.preload, "auto");
+      assert(!warmRoomVideo(video, "/outra"));
+      assert.equal(video.src, "/filme");
+      if (peer !== peers.at(-1)) delete video.cinePlanPending;
+      peer.video = video;
+    }
+    room.playback(peers[0], { prepare: true, time: 12 });
+    const bufferedFor = peers[0].last.prepare;
+    for (const peer of peers)
+      room.playback(peer, { bufferedFor, ready: prepared(peer.video, 12) });
+    assert.equal(peers[0].last.lead, 0);
+    assert.equal(peers[0].last.ready, size - 1);
+    const last = peers.at(-1);
+    delete last.video.cinePlanPending;
+    room.playback(last, { bufferedFor, ready: prepared(last.video, 12) });
+    for (const peer of peers) {
+      assert.equal(peer.last.lead, 500);
+      assert.equal(peer.last.time, 12);
+    }
+  }
 });

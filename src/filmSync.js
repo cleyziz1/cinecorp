@@ -38,15 +38,26 @@ export function buffered(v) {
   if (v)
     for (let i = 0; i < v.buffered.length; i++)
       if (
-        v.buffered.start(i) <= v.currentTime &&
+        // O primeiro quadro do MKV pode começar alguns ms após o relógio.
+        v.buffered.start(i) <= v.currentTime + 0.05 &&
         v.currentTime <= v.buffered.end(i)
       )
-        return v.buffered.end(i) - v.currentTime;
+        return v.buffered.end(i) - Math.max(v.currentTime, v.buffered.start(i));
   return 0;
+}
+
+// Use o próprio player para preservar os bytes baixados até o Play.
+export function warmRoomVideo(video, url) {
+  if (video.hasAttribute("src")) return false;
+  video.cinePlanPending = true;
+  video.preload = "auto";
+  video.src = url;
+  return true;
 }
 
 export function prepared(video, time) {
   return (
+    !video.cinePlanPending &&
     video.readyState >= 3 &&
     !video.seeking &&
     !video.error &&

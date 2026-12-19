@@ -241,6 +241,7 @@ export class Directory {
       ...row,
       movie: {
         ...movie,
+        roomDirect: !movie.avi && !row.compat,
         ...(result ? { audioCheck: result } : { probeAudio: true }),
       },
     };

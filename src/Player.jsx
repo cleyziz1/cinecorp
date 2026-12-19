@@ -250,6 +250,7 @@ export default function Player({
         },
         pending,
         movie.addedAt,
+        !!room && movie.roomDirect === true && !movie.avi,
       ),
     [source],
   );
@@ -276,6 +277,7 @@ export default function Player({
   const gate = useRef(null),
     remotePlaying = useRef(false);
   const [waitingForFilm, setWaitingForFilm] = use(null);
+  const [bufferingScene, setBufferingScene] = use(false);
   function startTogether() {
     const v = ref.current;
     if (!v || gate.current) return;
@@ -376,6 +378,7 @@ export default function Player({
     }
     function applyClock() {
       if (!latest || !v.readyState || v.seeking || gate.current) return;
+      if (v.cinePlanPending && !latest.paused) return;
       const data = latest;
       latest = null;
       if (!data.paused) data.time += (performance.now() - data.received) / 1000;
@@ -407,6 +410,7 @@ export default function Player({
       else if (v.paused) playSynced();
     }
     const frameEvents = [
+      "cine-plan",
       "loadedmetadata",
       "loadeddata",
       "canplay",
@@ -421,6 +425,7 @@ export default function Player({
       if (event?.type === "seeked") lastSeek = performance.now();
       const pending = gate.current;
       if (!pending) {
+        setBufferingScene(v.paused && !prepared(v, v.currentTime));
         applyClock();
         return;
       }
@@ -452,6 +457,7 @@ export default function Player({
         startTimer = setTimeout(
           () => {
             clearGate();
+            joining = false;
             remotePlaying.current = true;
             playSynced();
           },
@@ -571,7 +577,10 @@ export default function Player({
       };
       reconnect.current();
       // Em alguns navegadores o buffer avança sem um novo evento canplay.
-      interval = setInterval(() => (gate.current ? checkFrame() : sync()), 750);
+      interval = setInterval(() => {
+        if (gate.current || v.paused) checkFrame();
+        if (!gate.current) sync();
+      }, 750);
       for (const event of frameEvents) v.addEventListener(event, checkFrame);
     }
     reveal();
@@ -691,16 +700,17 @@ export default function Player({
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   });
+  const sceneLoading = loading || (bufferingScene && !playing);
   useEffect(() => {
     if (!room || !count) return;
     const t = setTimeout(() => {
       if (sock.current?.readyState === 1)
         sock.current.send(
-          JSON.stringify({ action: { kind: "loading", value: loading } }),
+          JSON.stringify({ action: { kind: "loading", value: sceneLoading } }),
         );
     }, 700);
     return () => clearTimeout(t);
-  }, [loading, room, count]);
+  }, [sceneLoading, room, count]);
   const [previewing, preview] = use(false);
   const [adjusting, holdVolume] = use(false);
   const hidden =
@@ -896,9 +906,9 @@ export default function Player({
           )
         )}
       </div>
-      {room && loading && !waitingForFilm && !error && !converting && (
+      {room && sceneLoading && !waitingForFilm && !error && !converting && (
         <div className="signal" role="status">
-          Carregando a cena da sala…
+          {loading ? "Carregando a cena da sala…" : "Preparando o trecho…"}
         </div>
       )}
       {waitingForFilm && (

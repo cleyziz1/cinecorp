@@ -8,7 +8,7 @@ import {
   relayAnime,
 } from "./anime-room.js";
 import { lookupAnime } from "./anime-catalog.mjs";
-import { filmSession, filmTransit } from "./film-session.js";
+import { filmSession } from "./film-session.js";
 import { liveRoom, liveGrace } from "./live-room.js";
 import { validAvatar as valid, updateProfile } from "./src/settings.js";
 import Fastify from "fastify";
@@ -460,17 +460,20 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
           announce();
         },
       );
-    const announce = () =>
+    const announce = (joined) => {
       peers.forEach((p) =>
         p.send(
           JSON.stringify({
             host: p === peers.values().next().value,
             session: social().snapshot(),
+            preparing: !!peers.values().next().value?.filmState.gate,
             count: peers.size,
           }),
         ),
       );
-    announce();
+      social().roster(joined);
+    };
+    announce(ws);
     ws.on("message", (raw) => {
       if (raw.length > 1024) return ws.close(1008);
       try {
@@ -478,23 +481,7 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
         if (Number.isFinite(message.filmPing))
           return ws.send(JSON.stringify({ filmPong: message.filmPing }));
         if (message.action) return social().update(ws, message.action);
-        if (
-          !peers.has(ws) ||
-          (peers.values().next().value !== ws &&
-            !peers.values().next().value?.filmState?.shared)
-        )
-          return;
-        const { time, paused } = message;
-        if (
-          Number.isFinite(time) &&
-          time >= 0 &&
-          time < 86400 &&
-          typeof paused === "boolean"
-        )
-          peers.forEach((p) => {
-            if (p !== ws)
-              p.send(JSON.stringify({ time, paused, ...filmTransit(message) }));
-          });
+        social().playback(ws, message);
       } catch {}
     });
     ws.on("close", () => {

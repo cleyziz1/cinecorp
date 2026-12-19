@@ -1,24 +1,16 @@
+import { buffered } from "./filmSync";
 import { useSound } from "./Sound";
 import { portrait } from "./settings";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { captions, indexCaptions } from "./captions";
 const clock = (t) =>
   new Date(Math.max(0, t || 0) * 1000).toISOString().slice(11, 19);
-function buffered(v) {
-  if (v)
-    for (let i = 0; i < v.buffered.length; i++)
-      if (
-        v.buffered.start(i) <= v.currentTime &&
-        v.currentTime <= v.buffered.end(i)
-      )
-        return v.buffered.end(i) - v.currentTime;
-  return 0;
-}
 export function Extras({
   movie,
   panel,
   show,
   video,
+  startTogether,
   picture,
   setPicture,
   language,
@@ -54,8 +46,7 @@ export function Extras({
       setCountdown(Math.max(0, seconds));
       if (seconds > 0)
         timer = setTimeout(step, Math.min(250, end - Date.now()));
-      else if (host)
-        video.current?.play().catch(() => tell("Clique para reproduzir."));
+      else if (host) startTogether();
     }
     step();
     return () => clearTimeout(timer);

@@ -1814,6 +1814,20 @@ test("Latência da sala descarta picos e limita compensações inválidas", () =
 });
 
 import { prepared } from "./src/filmSync.js";
+test("Oppenheimer no Brave inicia com o primeiro quadro em 43 ms", () => {
+  const video = {
+    readyState: 4,
+    currentTime: 0,
+    duration: 10889.408,
+    buffered: { length: 1, start: () => 0.043, end: () => 2.754 },
+  };
+  assert(prepared(video, 0));
+  video.buffered.end = () => 1.51;
+  assert(!prepared(video, 0));
+  video.buffered.end = () => 3;
+  video.buffered.start = () => 0.2;
+  assert(!prepared(video, 0));
+});
 test("Só libera o play com o trecho da cena certa disponível", () => {
   const v = {
     readyState: 4,
@@ -1942,7 +1956,7 @@ test("Sala pré-carrega sem trocar a mídia e aguarda o último plano", () => {
         currentTime: 12,
         duration: 90,
         readyState: 3,
-        buffered: { length: 1, start: () => 12, end: () => 14 },
+        buffered: { length: 1, start: () => 12.043, end: () => 14 },
       };
       assert(warmRoomVideo(video, "/filme"));
       assert.equal(video.preload, "auto");

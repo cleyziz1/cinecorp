@@ -38,10 +38,11 @@ export function buffered(v) {
   if (v)
     for (let i = 0; i < v.buffered.length; i++)
       if (
-        v.buffered.start(i) <= v.currentTime &&
+        // O primeiro quadro do MKV pode começar alguns ms após o relógio.
+        v.buffered.start(i) <= v.currentTime + 0.05 &&
         v.currentTime <= v.buffered.end(i)
       )
-        return v.buffered.end(i) - v.currentTime;
+        return v.buffered.end(i) - Math.max(v.currentTime, v.buffered.start(i));
   return 0;
 }
 

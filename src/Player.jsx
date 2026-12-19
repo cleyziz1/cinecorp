@@ -1,4 +1,4 @@
-import { filmCorrection, filmLatency } from "./filmSync";
+import { filmCorrection, filmLatency, prepared } from "./filmSync";
 import { retryRoom } from "./retryRoom";
 import { useViewing } from "./Pulse";
 import { Extras } from "./Extras";
@@ -146,7 +146,8 @@ export default function Player({
     load(true);
     recovery.current = v.currentTime || lastTime.current || start || 0;
     v.load();
-    if (!room || host.current) v.play().catch(() => display(true));
+    if (!gate.current && (!room || host.current))
+      v.play().catch(() => display(true));
   }
   useEffect(() => {
     const online = () => {
@@ -272,7 +273,22 @@ export default function Player({
     timer.current = setTimeout(() => display(false), 3000);
   }
   const latency = useRef(filmLatency());
+  const gate = useRef(null),
+    remotePlaying = useRef(false);
+  const [waitingForFilm, setWaitingForFilm] = use(null);
+  function startTogether() {
+    const v = ref.current;
+    if (!v || gate.current) return;
+    if (sock.current?.readyState === 1 && (host.current || session?.shared)) {
+      sock.current.send(
+        JSON.stringify({ prepare: true, time: v.ended ? 0 : v.currentTime }),
+      );
+    } else if (!room || host.current || remotePlaying.current) {
+      v.play().catch(() => display(true));
+    } else hint("Aguardando o anfitrião iniciar o filme.");
+  }
   function sync() {
+    if (gate.current) return;
     const v = ref.current;
     if (v && v.readyState && host.current && sock.current?.readyState === 1)
       sock.current.send(
@@ -297,17 +313,19 @@ export default function Player({
   }
   function toggle() {
     const v = ref.current;
-    if (v.paused)
-      v.play()
-        .then(() => delegate(v.currentTime, false))
-        .catch(() => display(true));
+    if (gate.current) {
+      if (canControl && !gate.current.lead && sock.current?.readyState === 1)
+        sock.current.send(JSON.stringify({ cancelStart: true }));
+      return;
+    }
+    if (v.paused) startTogether();
     else if (canControl) {
       v.pause();
       delegate(v.currentTime, true);
     }
   }
   function seek(t) {
-    if (canControl && duration) {
+    if (canControl && duration && !gate.current) {
       ref.current.currentTime = Math.max(0, Math.min(duration, t));
       delegate(ref.current.currentTime, ref.current.paused);
     }
@@ -340,7 +358,105 @@ export default function Player({
     const progress = setInterval(save, 10000);
     window.addEventListener("pagehide", save);
     let transition;
-    let interval, probeInterval, resetRate, retry;
+    let interval,
+      probeInterval,
+      resetRate,
+      retry,
+      startTimer,
+      latest,
+      lastSeek = -Infinity;
+    let joining = true;
+    function clearGate() {
+      clearTimeout(startTimer);
+      gate.current = null;
+      setWaitingForFilm(null);
+    }
+    function playSynced() {
+      v.play().catch(() => notice("Toque em reproduzir para acompanhar."));
+    }
+    function applyClock() {
+      if (!latest || !v.readyState || v.seeking || gate.current) return;
+      const data = latest;
+      latest = null;
+      if (!data.paused) data.time += (performance.now() - data.received) / 1000;
+      const now = performance.now();
+      const correction = filmCorrection(
+        v,
+        data,
+        latency.current.seconds,
+        now - lastSeek,
+      );
+      if (joining && !data.paused && Math.abs(v.currentTime - data.time) > 0.08)
+        correction.seek = Math.min(
+          v.duration || Infinity,
+          data.time + latency.current.seconds + (data.transit || 0),
+        );
+      joining = false;
+      if (Number.isFinite(correction.seek)) {
+        v.currentTime = correction.seek;
+        lastSeek = now;
+      }
+      const rate = host.current ? 1 : correction.rate;
+      if (Math.abs(v.playbackRate - rate) > 0.001) v.playbackRate = rate;
+      clearTimeout(resetRate);
+      if (rate !== 1)
+        resetRate = setTimeout(() => {
+          v.playbackRate = 1;
+        }, 1800);
+      if (data.paused) v.pause();
+      else if (v.paused) playSynced();
+    }
+    const frameEvents = [
+      "loadedmetadata",
+      "loadeddata",
+      "canplay",
+      "seeked",
+      "progress",
+      "waiting",
+      "emptied",
+      "error",
+    ];
+    function checkFrame() {
+      const pending = gate.current;
+      if (!pending) {
+        applyClock();
+        return;
+      }
+      if (pending.lead || sock.current?.readyState !== 1) return;
+      if (
+        v.readyState &&
+        !v.seeking &&
+        Math.abs(v.currentTime - pending.time) >= 0.1
+      )
+        v.currentTime = pending.time;
+      const ready = prepared(v, pending.time);
+      if (pending.reported === ready) return;
+      pending.reported = ready;
+      sock.current.send(
+        JSON.stringify({ bufferedFor: pending.prepare, ready }),
+      );
+    }
+    function prepare(data) {
+      latest = null;
+      if (gate.current?.prepare !== data.prepare) {
+        clearTimeout(startTimer);
+        gate.current = { ...data };
+        v.pause();
+        v.playbackRate = 1;
+      }
+      setWaitingForFilm(data);
+      if (data.lead) {
+        gate.current.lead = data.lead;
+        startTimer = setTimeout(
+          () => {
+            clearGate();
+            remotePlaying.current = true;
+            playSynced();
+          },
+          Math.max(0, data.lead - latency.current.seconds * 1000),
+        );
+      } else checkFrame();
+    }
     if (room) {
       retry = retryRoom(
         () => reconnect.current(),
@@ -359,7 +475,10 @@ export default function Player({
             "/" +
             room,
         ));
-        let lastSeek = -Infinity;
+        joining = true;
+        latest = null;
+        lastSeek = -Infinity;
+        remotePlaying.current = false;
         latency.current = filmLatency();
         const probe = () => {
           if (ws.readyState === 1)
@@ -379,6 +498,10 @@ export default function Player({
             latency.current.sample(performance.now() - data.filmPong);
             return;
           }
+          if (data.prepare) {
+            prepare(data);
+            return;
+          }
           if (data.next) {
             clearTimeout(transition);
             transition = setTimeout(
@@ -395,39 +518,28 @@ export default function Player({
           if ("host" in data) {
             retry.reset();
             host.current = data.host;
-            if (data.host) v.playbackRate = 1;
+            if (!data.preparing && gate.current && !gate.current.lead)
+              clearGate();
+            if (data.host) {
+              v.playbackRate = 1;
+              latest = null;
+            }
             people(data.count);
             sync();
             return;
           }
           if (!Number.isFinite(data.time) || typeof data.paused !== "boolean")
             return;
-          const now = performance.now();
-          const correction = filmCorrection(
-            v,
-            data,
-            latency.current.seconds,
-            now - lastSeek,
-          );
-          if (Number.isFinite(correction.seek)) {
-            v.currentTime = correction.seek;
-            lastSeek = now;
-          }
-          const rate = host.current ? 1 : correction.rate;
-          if (Math.abs(v.playbackRate - rate) > 0.001) v.playbackRate = rate;
-          clearTimeout(resetRate);
-          if (rate !== 1)
-            resetRate = setTimeout(() => {
-              v.playbackRate = 1;
-            }, 1800);
-          if (data.paused) v.pause();
-          else if (v.paused && v.readyState)
-            v.play().catch(() =>
-              notice("Toque em reproduzir para acompanhar."),
-            );
+          if (data.cancelStart) clearGate();
+          if (gate.current) return;
+          remotePlaying.current = !data.paused;
+          latest = { ...data, received: performance.now() };
+          applyClock();
         };
         ws.onclose = (event) => {
           if (sock.current !== ws) return;
+          clearGate();
+          latest = null;
           clearTimeout(resetRate);
           clearInterval(probeInterval);
           v.playbackRate = 1;
@@ -449,7 +561,9 @@ export default function Player({
         };
       };
       reconnect.current();
-      interval = setInterval(sync, 750);
+      // Em alguns navegadores o buffer avança sem um novo evento canplay.
+      interval = setInterval(() => (gate.current ? checkFrame() : sync()), 750);
+      for (const event of frameEvents) v.addEventListener(event, checkFrame);
     }
     reveal();
     return () => {
@@ -458,6 +572,8 @@ export default function Player({
       v.removeEventListener("ended", save);
       window.removeEventListener("pagehide", save);
       clearTimeout(resetRate);
+      clearTimeout(startTimer);
+      for (const event of frameEvents) v.removeEventListener(event, checkFrame);
       clearInterval(progress);
       clearInterval(interval);
       clearInterval(probeInterval);
@@ -613,6 +729,7 @@ export default function Player({
       )}
       <video
         ref={ref}
+        preload={room ? "auto" : undefined}
         crossOrigin="anonymous"
         onResize={(e) =>
           dimensions([e.target.videoWidth, e.target.videoHeight])
@@ -645,6 +762,9 @@ export default function Player({
           finish(false);
           load(false);
           play(true);
+          notice((text) =>
+            text === "Toque em reproduzir para acompanhar." ? "" : text,
+          );
           sync();
         }}
         onPause={() => {
@@ -697,6 +817,7 @@ export default function Player({
         {...{
           movie,
           video: ref,
+          startTogether,
           picture,
           setPicture,
           language,
@@ -766,6 +887,22 @@ export default function Player({
           )
         )}
       </div>
+      {room && loading && !waitingForFilm && !error && !converting && (
+        <div className="signal" role="status">
+          Carregando a cena da sala…
+        </div>
+      )}
+      {waitingForFilm && (
+        <div className="signal" role="status">
+          {waitingForFilm.lead
+            ? "Iniciando juntos…"
+            : "Carregando a cena · " +
+              waitingForFilm.ready +
+              " de " +
+              waitingForFilm.total +
+              " prontos"}
+        </div>
+      )}
       {converting ? (
         <center>{converting}</center>
       ) : error ? (
@@ -781,10 +918,11 @@ export default function Player({
             Tentar de novo
           </button>
         </center>
-      ) : loading ? (
+      ) : loading || waitingForFilm ? (
         <LoaderCircle className="spin" size={46} />
       ) : (
         !playing &&
+        (!room || canControl || remotePlaying.current) &&
         !(ended && !room && next) && (
           <button className="big" aria-label="Reproduzir" onClick={toggle}>
             <Play fill="white" />
@@ -800,22 +938,27 @@ export default function Player({
           src={endpoint + "/api/play/" + source + "/storyboard.jpg"}
           time={time}
           duration={duration}
-          disabled={!canControl}
+          disabled={!canControl || !!waitingForFilm}
           seek={seek}
           clock={clock}
           preview={preview}
         />
         <div className="flex">
           <button
-            aria-label={playing ? "Pausar" : "Tocar"}
+            aria-label={
+              waitingForFilm ? "Cancelar espera" : playing ? "Pausar" : "Tocar"
+            }
             onClick={toggle}
-            disabled={!canControl && playing}
+            disabled={
+              !!waitingForFilm?.lead ||
+              (!canControl && (playing || !!waitingForFilm))
+            }
           >
-            {playing ? <Pause /> : <Play />}
+            {playing || waitingForFilm ? <Pause /> : <Play />}
           </button>
           <button
             aria-label="Voltar 10 segundos"
-            disabled={!canControl}
+            disabled={!canControl || !!waitingForFilm}
             onClick={() => seek(time - 10)}
           >
             <RotateCcw />

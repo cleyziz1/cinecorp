@@ -94,3 +94,82 @@ test("filme mantém o vídeo, recompõe a sala e transfere o controle", async ()
     await app.close();
   }
 });
+
+test("espera a mídia do convidado e mostra a cena em entradas tardias", async () => {
+  const { app, base } = await startServer();
+  const browser = await launch();
+  const url = base + "/#" + films[6].id + "/" + crypto.randomUUID();
+  let release;
+  const blocked = new Promise((resolve) => {
+    release = resolve;
+  });
+  async function enter(delay = false) {
+    const p = await page(browser);
+    if (delay)
+      await p.route("**/api/play/*", async (route) => {
+        await blocked;
+        await route.fallback();
+      });
+    await p.goto(url, { waitUntil: "domcontentloaded" });
+    await p.getByRole("button", { name: "Entrar na sala" }).click();
+    await p.locator(".player video").evaluate((v) => (v.muted = true));
+    return p;
+  }
+  try {
+    const host = await enter();
+    await host.waitForFunction(
+      () => document.querySelector(".player video").readyState >= 3,
+    );
+    const video = host.locator(".player video");
+    await video.evaluate((v) => (v.currentTime = 12));
+    await host.waitForFunction(
+      () => !document.querySelector(".player video").seeking,
+    );
+    const guest = await enter(true);
+    await host.getByText(/2 · Controle/).waitFor({ state: "attached" });
+    const play = host.getByLabel("Reproduzir", { exact: true });
+    await play.click();
+    await host.getByText(/1 de 2 prontos/).waitFor();
+    assert(
+      await video.evaluate(
+        (v) => v.paused && Math.abs(v.currentTime - 12) < 0.1,
+      ),
+    );
+    release();
+    await guest.waitForFunction(
+      () => document.querySelector(".player video").currentTime > 12.3,
+    );
+    assert(await video.evaluate((v) => !v.paused));
+    await video.evaluate((v) => {
+      v.pause();
+      v.currentTime = 22;
+    });
+    await host.waitForFunction(
+      () => !document.querySelector(".player video").seeking,
+    );
+    const paused = await enter();
+    await paused.waitForFunction(() => {
+      const v = document.querySelector(".player video");
+      return (
+        v.paused &&
+        v.readyState >= 2 &&
+        !v.seeking &&
+        Math.abs(v.currentTime - 22) < 0.1
+      );
+    });
+    await play.click();
+    await paused.waitForFunction(
+      () => document.querySelector(".player video").currentTime > 22.5,
+    );
+    const live = await enter();
+    await live.waitForFunction(() => {
+      const v = document.querySelector(".player video");
+      return !v.paused && v.readyState >= 2 && v.currentTime > 22.5;
+    });
+    assert(await video.evaluate((v) => !v.paused));
+  } finally {
+    release();
+    await browser.close();
+    await app.close();
+  }
+});

@@ -33,3 +33,25 @@ export function filmCorrection(video, packet, latency, sinceSeek) {
   if (gap <= 0.055 || video.readyState < 3 || video.paused) return normal;
   return { rate: 1 + Math.max(-0.05, Math.min(0.05, drift * 0.4)) };
 }
+
+export function buffered(v) {
+  if (v)
+    for (let i = 0; i < v.buffered.length; i++)
+      if (
+        v.buffered.start(i) <= v.currentTime &&
+        v.currentTime <= v.buffered.end(i)
+      )
+        return v.buffered.end(i) - v.currentTime;
+  return 0;
+}
+
+export function prepared(video, time) {
+  return (
+    video.readyState >= 3 &&
+    !video.seeking &&
+    !video.error &&
+    Math.abs(video.currentTime - time) < 0.1 &&
+    buffered(video) >=
+      Math.min(1.5, Math.max(0, video.duration - video.currentTime - 0.05))
+  );
+}

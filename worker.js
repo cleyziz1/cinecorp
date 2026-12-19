@@ -8,7 +8,7 @@ import {
   relayAnime,
 } from "./anime-room.js";
 import { upload } from "./drive.mjs";
-import { filmSession, filmTransit } from "./film-session.js";
+import { filmSession } from "./film-session.js";
 import { liveRoom, liveGrace } from "./live-room.js";
 import { DurableObject } from "cloudflare:workers";
 import { Directory, index, stream } from "./reader.mjs";
@@ -322,12 +322,20 @@ export class Room extends DurableObject {
       },
     );
   }
-  announce() {
+  announce(joined) {
     const peers = this.peers();
     const session = this.social(peers).snapshot();
     peers.forEach((p, i) =>
-      p.send(JSON.stringify({ host: i === 0, count: peers.length, session })),
+      p.send(
+        JSON.stringify({
+          host: i === 0,
+          count: peers.length,
+          session,
+          preparing: !!peers[0].deserializeAttachment().film?.gate,
+        }),
+      ),
     );
+    this.social(peers).roster(joined);
   }
   async alarm() {
     if (this.ctx.storage.kv.get("filmPartition")) return this.refreshFilm();
@@ -427,7 +435,7 @@ export class Room extends DurableObject {
         memberId: crypto.randomUUID(),
       },
     });
-    this.announce();
+    this.announce(server);
     this.refreshFilm();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -490,23 +498,7 @@ export class Room extends DurableObject {
           this.refreshFilm();
         return;
       }
-      if (
-        !peers.includes(ws) ||
-        (ws !== peers[0] && !peers[0]?.deserializeAttachment()?.film?.shared)
-      )
-        return;
-      const { time, paused } = message;
-      if (
-        Number.isFinite(time) &&
-        time >= 0 &&
-        time < 86400 &&
-        typeof paused === "boolean"
-      )
-        peers
-          .filter((p) => p !== ws)
-          .forEach((p) =>
-            p.send(JSON.stringify({ time, paused, ...filmTransit(message) })),
-          );
+      this.social(peers).playback(ws, message);
     } catch {}
   }
 }

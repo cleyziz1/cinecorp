@@ -1812,3 +1812,99 @@ test("Latência da sala descarta picos e limita compensações inválidas", () =
     assert.deepEqual(filmTransit({ transit }), {});
   assert.deepEqual(filmTransit({ transit: 0.06 }), { transit: 0.06 });
 });
+
+import { prepared } from "./src/filmSync.js";
+test("Só libera o play com o trecho da cena certa disponível", () => {
+  const v = {
+    readyState: 4,
+    currentTime: 8,
+    duration: 40,
+    buffered: { length: 1, start: () => 7, end: () => 10 },
+  };
+  assert(prepared(v, 8));
+  assert(!prepared(v, 11));
+  v.seeking = true;
+  assert(!prepared(v, 8));
+  v.seeking = false;
+  v.readyState = 2;
+  assert(!prepared(v, 8));
+  v.readyState = 4;
+  v.buffered.end = () => 8.1;
+  assert(!prepared(v, 8));
+  v.duration = 8.1;
+  assert(prepared(v, 8));
+});
+test("Início em grupo revalida presença, cancelamento e geração antes da largada", () => {
+  const peer = () => ({
+    state: { memberId: crypto.randomUUID() },
+    send(raw) {
+      this.last = JSON.parse(raw);
+    },
+  });
+  const a = peer(),
+    b = peer(),
+    c = peer(),
+    peers = [a, b];
+  const room = filmSession(
+    peers,
+    (p) => p.state,
+    (p, s) => (p.state = s),
+  );
+  const play = { prepare: true, time: 17 };
+  room.playback(b, play);
+  assert(!a.last);
+  room.playback(a, play);
+  const first = a.last.prepare;
+  room.playback(b, { cancelStart: true });
+  assert.equal(a.state.gate.id, first);
+  room.playback(a, { cancelStart: true });
+  assert(b.last.cancelStart);
+  room.playback(a, play);
+  const ack = { bufferedFor: a.last.prepare, ready: true };
+  room.playback(a, { bufferedFor: first, ready: true });
+  assert.equal(a.last.ready, 0);
+  room.playback(a, ack);
+  assert.equal(b.last.ready, 1);
+  peers.push(c);
+  room.roster(c);
+  assert.equal(c.last.total, 3);
+  room.playback(a, { ...ack, ready: false });
+  assert.equal(b.last.ready, 0);
+  room.playback(b, ack);
+  room.playback(a, ack);
+  assert.equal(b.last.lead, 0);
+  room.playback(a, { time: 98, paused: false });
+  assert.equal(b.last.time, 17);
+  peers.pop();
+  room.roster();
+  assert.equal(a.last.lead, 500);
+  assert.deepEqual(a.last, b.last);
+  assert.equal(a.state.gate, null);
+});
+test("Entrada recupera a cena pausada ou projeta o relógio em andamento sem pausar a sala", () => {
+  const a = {
+      state: {},
+      send() {
+        assert.fail("não deve interromper o anfitrião");
+      },
+    },
+    b = {
+      state: {},
+      send(raw) {
+        this.last = JSON.parse(raw);
+      },
+    };
+  const peers = [a],
+    room = filmSession(
+      peers,
+      (p) => p.state,
+      (p, s) => (p.state = s),
+    );
+  for (const paused of [true, false]) {
+    room.playback(a, { time: 45, paused }, 1000);
+    peers.push(b);
+    room.roster(b, 1500);
+    assert.deepEqual(b.last, { time: paused ? 45 : 45.5, paused });
+    peers.pop();
+  }
+});

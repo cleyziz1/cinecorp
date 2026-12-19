@@ -1,4 +1,4 @@
-// Sinais efêmeros de filmes, sem acesso ao relógio ou ao banco de contas.
+// Estado efêmero da sessão, mantido nos participantes conectados.
 export function filmSession(peers, read, write, promote) {
   const snapshot = () => {
     const votes = new Map(),
@@ -72,6 +72,8 @@ export function filmSession(peers, read, write, promote) {
       if (!promote) return false;
       write(target, {
         ...read(target),
+        clock: s.clock,
+        gate: s.gate,
         nextRoom: s.nextRoom,
         listing: s.listing,
         locked: !!s.locked,
@@ -80,6 +82,8 @@ export function filmSession(peers, read, write, promote) {
       });
       write(peer, {
         ...s,
+        clock: null,
+        gate: null,
         listing: null,
         locked: false,
         shared: false,
@@ -202,7 +206,83 @@ export function filmSession(peers, read, write, promote) {
       );
     return true;
   }
-  return { snapshot, update };
+
+  // A geração muda a cada play. Confirmações antigas não liberam outra cena.
+  const send = (p, data) => p.send(JSON.stringify(data));
+  function roster(joined, now = Date.now()) {
+    if (!peers.length) return;
+    const leader = read(peers[0]);
+    const gate = leader.gate;
+    if (!gate) {
+      if (joined && leader.clock) {
+        const { time, paused, at, transit } = leader.clock;
+        send(joined, {
+          time: time + (paused ? 0 : Math.max(0, now - at) / 1000),
+          paused,
+          transit,
+        });
+      }
+      return;
+    }
+    const ready = peers.filter((p) => read(p).bufferedFor === gate.id).length;
+    const complete = ready === peers.length;
+    if (complete) {
+      write(peers[0], {
+        ...leader,
+        gate: null,
+        clock: { time: gate.time, paused: false, at: now + 500 },
+      });
+    }
+    for (const p of peers)
+      send(p, {
+        prepare: gate.id,
+        time: gate.time,
+        ready,
+        total: peers.length,
+        lead: complete ? 500 : 0,
+      });
+  }
+  function playback(peer, packet, now = Date.now()) {
+    if (!peers.includes(peer)) return;
+    const leader = read(peers[0]);
+    const { gate } = leader;
+    if (packet.bufferedFor) {
+      if (
+        !gate ||
+        packet.bufferedFor !== gate.id ||
+        typeof packet.ready !== "boolean"
+      )
+        return;
+      const state = read(peer);
+      if ((state.bufferedFor === gate.id) === packet.ready) return;
+      write(peer, { ...state, bufferedFor: packet.ready ? gate.id : null });
+      roster(null, now);
+      return;
+    }
+    if (peer !== peers[0] && !leader.shared) return;
+    if (packet.cancelStart && gate) {
+      write(peers[0], { ...leader, gate: null });
+      for (const p of peers)
+        send(p, { cancelStart: true, time: gate.time, paused: true });
+      return;
+    }
+    const { time, paused } = packet;
+    if (gate || !Number.isFinite(time) || time < 0 || time >= 86400) return;
+    if (packet.prepare === true) {
+      write(peers[0], {
+        ...leader,
+        gate: { id: crypto.randomUUID(), time },
+        clock: { time, paused: true, at: now },
+      });
+      roster(null, now);
+      return;
+    }
+    if (typeof paused !== "boolean") return;
+    const clock = { time, paused, ...filmTransit(packet) };
+    write(peers[0], { ...leader, clock: { ...clock, at: now } });
+    for (const p of peers) if (p !== peer) send(p, clock);
+  }
+  return { snapshot, update, roster, playback };
 }
 
 // A amostra de trânsito nunca autoriza controle da sala.

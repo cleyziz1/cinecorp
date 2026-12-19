@@ -11,6 +11,7 @@ export function Extras({
   show,
   video,
   startTogether,
+  pauseRoom,
   picture,
   setPicture,
   language,
@@ -241,7 +242,7 @@ export function Extras({
                 style={portrait(m.avatar)}
               />
               {m.name}
-              {i === 0 ? " · Controle" : ""}
+              {i === 0 && !session.reconnecting ? " · Controle" : ""}
               {m.loading ? " · Carregando" : m.ready ? " ✓" : ""}{" "}
               {m.reactionUntil > Math.max(stamp, Date.now()) ? m.reaction : ""}
             </span>
@@ -453,7 +454,7 @@ export function Extras({
                     <button
                       onClick={() => {
                         if (send({ kind: "countdown", value: !countdown })) {
-                          video.current.pause();
+                          pauseRoom();
                         } else tell("Aguarde um instante.");
                       }}
                     >
@@ -594,7 +595,7 @@ export function Extras({
                           value: session.until > now ? 0 : 5,
                         })
                       ) {
-                        if (!(session.until > now)) video.current.pause();
+                        if (!(session.until > now)) pauseRoom();
                       } else tell("Aguarde um instante e tente novamente.");
                     }}
                   >

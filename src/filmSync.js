@@ -23,11 +23,10 @@ export function filmCorrection(video, packet, latency, sinceSeek) {
   const normal = { rate: 1 };
   if (!video.readyState || video.seeking) return normal;
   if (stopped) return gap > 0.05 ? { rate: 1, seek: target } : normal;
-  // Evita reiniciar o carregamento em conexões lentas.
+  // Só uma mudança deliberada ou um desvio grande justifica descartar o quadro.
   if (
-    gap > 0.4 &&
-    (sinceSeek >= 2500 || (gap > 4 && sinceSeek >= 800)) &&
-    (video.readyState >= 3 || (gap > 1.25 && sinceSeek >= 10000))
+    (packet.jump && gap > 0.1) ||
+    (gap > 2 && sinceSeek >= 12000 && video.readyState >= 3)
   )
     return { rate: 1, seek: target };
   if (gap <= 0.055 || video.readyState < 3 || video.paused) return normal;

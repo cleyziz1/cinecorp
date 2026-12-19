@@ -8,7 +8,7 @@ import {
   relayAnime,
 } from "./anime-room.js";
 import { upload } from "./drive.mjs";
-import { filmSession } from "./film-session.js";
+import { filmSession, filmAdmission, filmDeparture } from "./film-session.js";
 import { liveRoom, liveGrace } from "./live-room.js";
 import { DurableObject } from "cloudflare:workers";
 import { Directory, index, stream } from "./reader.mjs";
@@ -258,7 +258,7 @@ export class Room extends DurableObject {
   peers() {
     return this.ctx
       .getWebSockets()
-      .filter((s) => s.readyState === 1)
+      .filter((s) => s.readyState === 1 && !s.deserializeAttachment()?.retired)
       .sort((a, b) => this.order(a) - this.order(b));
   }
   order(ws) {
@@ -328,9 +328,10 @@ export class Room extends DurableObject {
     peers.forEach((p, i) =>
       p.send(
         JSON.stringify({
-          host: i === 0,
+          host: i === 0 && !session.reconnecting,
           count: peers.length,
           session,
+          hasClock: !!peers[0].deserializeAttachment().film?.clock,
           preparing: !!peers[0].deserializeAttachment().film?.gate,
         }),
       ),
@@ -422,22 +423,57 @@ export class Room extends DurableObject {
     const roomName = viaListing
       ? peers[0].deserializeAttachment().film.roomName
       : movie + key;
-    if (peers[0]?.deserializeAttachment()?.film?.locked)
-      return bad("Sala fechada", 403);
-    if (peers.length >= 12) return bad("Sala cheia", 409);
+    const seat = filmAdmission(
+      peers,
+      (p) => p.deserializeAttachment().film,
+      (p, film) => p.serializeAttachment({ order: this.order(p), film }),
+      request.headers.get("Sec-WebSocket-Protocol"),
+    );
+    if (!seat)
+      return peers[0]?.deserializeAttachment()?.film?.locked
+        ? bad("Sala fechada", 403)
+        : bad("Sala cheia", 409);
     const [client, server] = Object.values(new WebSocketPair());
+    const order = seat.old
+      ? this.order(seat.old)
+      : !peers.length
+        ? 1
+        : seat.index === 0
+          ? this.order(peers[0]) - 1
+          : this.order(peers.at(-1)) + 1;
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({
-      order: peers.length ? this.order(peers.at(-1)) + 1 : 1,
-      film: {
-        roomName,
-        nextRoom: peers[0]?.deserializeAttachment()?.film?.nextRoom,
-        memberId: crypto.randomUUID(),
-      },
-    });
+    server.serializeAttachment({ order, film: { ...seat.state, roomName } });
+    if (seat.old) {
+      seat.old.serializeAttachment({ retired: true });
+      seat.old.close(4003, "Sessão retomada");
+    }
     this.announce(server);
     this.refreshFilm();
-    return new Response(null, { status: 101, webSocket: client });
+    return new Response(null, {
+      status: 101,
+      webSocket: client,
+      headers: seat.state.ticket
+        ? { "Sec-WebSocket-Protocol": seat.state.ticket }
+        : {},
+    });
+  }
+  filmLost(ws, code) {
+    const saved = ws.deserializeAttachment();
+    if (!saved?.film) return;
+    ws.serializeAttachment({ retired: true });
+    const next = this.peers()[0];
+    if (next && saved.order < this.order(next)) {
+      next.serializeAttachment({
+        order: this.order(next),
+        film: filmDeparture(
+          saved.film,
+          next.deserializeAttachment().film,
+          code,
+        ),
+      });
+    }
+    this.announce();
+    this.refreshFilm();
   }
   webSocketClose(ws, code, reason) {
     if (code !== 1006) ws.close(1000);
@@ -451,8 +487,7 @@ export class Room extends DurableObject {
       );
     if (ws.deserializeAttachment()?.role)
       return this.publicRoom(ws).disconnect(ws);
-    this.announce();
-    this.refreshFilm();
+    this.filmLost(ws, code);
   }
   webSocketError(ws) {
     if (ws.deserializeAttachment()?.anime)
@@ -463,6 +498,7 @@ export class Room extends DurableObject {
         this.animeGrace,
       );
     if (ws.deserializeAttachment()?.role) this.publicRoom(ws).disconnect(ws);
+    else this.filmLost(ws, 1006);
   }
   webSocketMessage(ws, raw) {
     if (ws.deserializeAttachment()?.monitor) {
@@ -489,7 +525,7 @@ export class Room extends DurableObject {
     try {
       const message = JSON.parse(raw);
       if (Number.isFinite(message.filmPing))
-        return ws.send(JSON.stringify({ filmPong: message.filmPing }));
+        return this.social(peers).ping(ws, message);
       if (message.action) {
         if (
           this.social(peers).update(ws, message.action) &&

@@ -1783,14 +1783,144 @@ test(
   },
 );
 
+test(
+  "Reconexão substitui a conexão antiga, preserva controle e relógio",
+  { timeout: 5000 },
+  async (t) => {
+    const server = await createApp(":memory:", {
+      fetch: async () => {
+        throw Error("offline");
+      },
+    });
+    const base = await server.listen({ host: "127.0.0.1", port: 0 });
+    const url =
+      base.replace("http:", "ws:") +
+      "/api/room/" +
+      films[0].id +
+      "/" +
+      crypto.randomUUID();
+    const sockets = [];
+    t.after(async () => {
+      for (const ws of sockets) ws.close();
+      await server.close();
+    });
+    async function join(token) {
+      const ws = new WebSocket(url, "film." + token);
+      sockets.push(ws);
+      await new Promise((resolve, reject) => {
+        ws.onmessage = (e) => {
+          const m = JSON.parse(e.data);
+          if (m.session) ws.info = m;
+          if (Number.isFinite(m.time)) ws.clock = m;
+          resolve();
+        };
+        ws.onerror = reject;
+      });
+      return ws;
+    }
+    const id = crypto.randomUUID(),
+      a = await join(id);
+    a.send(JSON.stringify({ time: 5905, paused: false }));
+    const b = await join(crypto.randomUUID());
+    const back = await join(id);
+    assert.equal(back.info.count, 2);
+    assert(back.info.host);
+    assert.equal(back.info.session.members[0].id, a.info.session.members[0].id);
+    assert(!JSON.stringify(back.info).includes(id));
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(a.readyState, 3);
+    assert(back.clock.time >= 5905);
+    back.close(4002);
+    await new Promise((r) => setTimeout(r, 80));
+    assert(!b.info.host);
+    assert(b.info.session.reconnecting);
+    const again = await join(id);
+    assert(again.info.host);
+    assert.equal(again.info.count, 2);
+    await new Promise((r) => setTimeout(r, 80));
+    assert(!b.info.host);
+    assert(again.clock.time >= 5905);
+  },
+);
+test("Pausa do anfitrião atrasado usa a posição da sala sem rebobinar", () => {
+  const peers = [0, 1].map(() => ({
+    state: {},
+    send(raw) {
+      this.last = JSON.parse(raw);
+    },
+  }));
+  const [a, b] = peers;
+  const room = filmSession(
+    peers,
+    (p) => p.state,
+    (p, s) => (p.state = s),
+  );
+  room.playback(a, { time: 5905, paused: false }, 0);
+  room.playback(a, { time: 5906, paused: true, pauseRoom: true }, 3000);
+  assert.equal(a.last.time, 5908);
+  assert.equal(b.last.time, 5908);
+  room.playback(a, { time: 5800, paused: true, jump: true }, 4000);
+  assert.equal(b.last.time, 5800);
+});
+test("Uma aba suspensa não bloqueia a cena e retoma pelo relógio da sala", () => {
+  const peers = [0, 1].map(() => ({
+    state: {},
+    send(raw) {
+      this.last = JSON.parse(raw);
+    },
+  }));
+  const [a, b] = peers;
+  const room = filmSession(
+    peers,
+    (p) => p.state,
+    (p, s) => (p.state = s),
+  );
+  room.playback(a, { prepare: true, time: 5905 }, 0);
+  const id = a.last.prepare;
+  room.ping(a, { filmPing: 1, sample: true }, 13000);
+  assert.equal(a.state.gate.id, id);
+  room.playback(a, { bufferedFor: id, ready: true }, 13500);
+  assert.equal(a.last.lead, 500);
+  room.ping(b, { filmPing: 2, sample: true }, 20000);
+  assert.equal(b.last.time, 5911);
+  assert.equal(b.last.paused, false);
+  room.playback(b, { paused: true, time: 0 }, 21000);
+  assert.equal(a.state.clock.time, 5905);
+});
+test("Reserva do controle expira sem perder o relógio e a sala fechada rejeita terceiros", () => {
+  const ticket = "film." + crypto.randomUUID();
+  const next = {
+    state: filmDeparture(
+      { ticket, locked: true, clock: { time: 5, paused: true, at: 0 } },
+      {},
+      4002,
+    ),
+    send(raw) {
+      this.last = JSON.parse(raw);
+    },
+  };
+  const args = [[next], (p) => p.state, (p, s) => (p.state = s)];
+  const room = filmSession(...args);
+  assert.equal(filmAdmission(...args, "film." + crypto.randomUUID()), null);
+  room.playback(next, { time: 9, paused: true });
+  assert.equal(next.state.clock.time, 5);
+  room.ping(next, { filmPing: 1 }, next.state.returnHost.until + 1);
+  assert(next.last.host);
+  assert.equal(filmAdmission(...args, ticket), null);
+  room.playback(next, { time: 9, paused: true });
+  assert.equal(next.state.clock.time, 9);
+});
+import { filmAdmission, filmDeparture } from "./film-session.js";
 import { filmLatency, filmCorrection } from "./src/filmSync.js";
 import { filmTransit } from "./film-session.js";
-test("Corrige 16 quadros de atraso sem reiniciar uma busca em curso", () => {
+test("Compensa 16 quadros por velocidade sem repetir a cena", () => {
   const video = { readyState: 4, currentTime: 20 - 16 / 30, duration: 100 };
   const packet = { time: 20, paused: false, transit: 0.04 };
   const correct = (elapsed = 3000) =>
     filmCorrection(video, packet, 0.06, elapsed);
-  assert(Math.abs(correct().seek - 20.1) < 1e-6);
+  assert.deepEqual(correct(), { rate: 1.05 });
+  video.currentTime = 20.8;
+  assert.deepEqual(correct(), { rate: 0.95 });
   assert.equal(correct(500).seek, undefined);
   video.seeking = true;
   assert.deepEqual(correct(), { rate: 1 });
@@ -1929,7 +2059,8 @@ test("Exibe a cena depois de uma busca lenta antes de avançar de novo", () => {
   assert.equal(filmCorrection(video, packet, 0, 6000).seek, undefined);
   video.readyState = 4;
   assert.equal(filmCorrection(video, packet, 0, 30).seek, undefined);
-  assert.equal(filmCorrection(video, packet, 0, 900).seek, 19);
+  assert.equal(filmCorrection(video, packet, 0, 900).seek, undefined);
+  assert.equal(filmCorrection(video, packet, 0, 15000).seek, 19);
   assert.equal(
     filmCorrection(video, { ...packet, paused: true }, 0, 30).seek,
     19,

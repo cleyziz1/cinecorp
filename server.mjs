@@ -8,7 +8,7 @@ import {
   relayAnime,
 } from "./anime-room.js";
 import { lookupAnime } from "./anime-catalog.mjs";
-import { filmSession } from "./film-session.js";
+import { filmSession, filmAdmission, filmDeparture } from "./film-session.js";
 import { liveRoom, liveGrace } from "./live-room.js";
 import { validAvatar as valid, updateProfile } from "./src/settings.js";
 import Fastify from "fastify";
@@ -437,14 +437,22 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     if (!id) return ws.close(4004);
 
     const peers = rooms.get(id) || new Set();
-    if (peers.values().next().value?.filmState?.locked) return ws.close(1008);
-    if (peers.size >= 12) return ws.close();
+    const list = [...peers];
+    const seat = filmAdmission(
+      list,
+      (p) => p.filmState,
+      (p, s) => {
+        p.filmState = s;
+      },
+      ws.protocol,
+    );
+    if (!seat) return ws.close(1008);
     rooms.set(id, peers);
-    ws.filmState = {
-      nextRoom: peers.values().next().value?.filmState.nextRoom,
-      memberId: crypto.randomUUID(),
-    };
-    peers.add(ws);
+    ws.filmState = seat.state;
+    list.splice(seat.index, seat.old ? 1 : 0, ws);
+    peers.clear();
+    list.forEach((p) => peers.add(p));
+    seat.old?.close(4003, "Sessão retomada");
     const social = () =>
       filmSession(
         [...peers],
@@ -464,8 +472,9 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       peers.forEach((p) =>
         p.send(
           JSON.stringify({
-            host: p === peers.values().next().value,
+            host: p === peers.values().next().value && !p.filmState.returnHost,
             session: social().snapshot(),
+            hasClock: !!peers.values().next().value?.filmState.clock,
             preparing: !!peers.values().next().value?.filmState.gate,
             count: peers.size,
           }),
@@ -479,13 +488,19 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       try {
         const message = JSON.parse(raw);
         if (Number.isFinite(message.filmPing))
-          return ws.send(JSON.stringify({ filmPong: message.filmPing }));
+          return social().ping(ws, message);
         if (message.action) return social().update(ws, message.action);
         social().playback(ws, message);
       } catch {}
     });
-    ws.on("close", () => {
+    ws.on("close", (code) => {
+      if (!peers.has(ws)) return;
+      const leader = peers.values().next().value === ws;
       peers.delete(ws);
+      if (leader && peers.size) {
+        const next = peers.values().next().value;
+        next.filmState = filmDeparture(ws.filmState, next.filmState, code);
+      }
       if (!peers.size) rooms.delete(id);
       else announce();
     });

@@ -1,4 +1,4 @@
-import { filmCorrection, filmLatency, prepared } from "./filmSync";
+import { filmCorrection, filmLatency, prepared, buffered } from "./filmSync";
 import { retryRoom } from "./retryRoom";
 import { useViewing } from "./Pulse";
 import { Extras } from "./Extras";
@@ -51,6 +51,7 @@ export default function Player({
       ? []
       : movie.versions.filter((v) => /^[a-f0-9]{12}$/.test(v?.key));
   const [source, chooseSource] = use(movie.id);
+  const [detached, setDetached] = use(false);
   const tried = useRef(new Set([movie.id]));
   const [pictureOpen, setPictureOpen] = use(false);
   const pictureButton = useRef();
@@ -143,11 +144,12 @@ export default function Player({
     if (!v) return;
     clearTimeout(resumeTimer.current);
     fail("");
+    setSlow(false);
+    setAttempt((n) => n + 1);
     load(true);
     recovery.current = v.currentTime || lastTime.current || start || 0;
     v.load();
-    if (!gate.current && (!room || host.current))
-      v.play().catch(() => display(true));
+    if (!room) v.play().catch(() => display(true));
   }
   useEffect(() => {
     const online = () => {
@@ -221,38 +223,41 @@ export default function Player({
   }, [language]);
   useEffect(
     () =>
-      prepareMovie(
-        ref.current,
-        endpoint,
-        source,
-        (message) => {
-          if (source === movie.id) {
-            if (
-              movie.audioCheck === "pt" &&
-              (!message ||
-                message === "Áudio do arquivo · idioma não identificado")
-            )
-              message = "Português";
-            if (
-              movie.audioCheck === "review" &&
-              (!message || message === "Português")
-            )
-              message = "Idioma não confirmado";
-            if (movie.audioCheck === "silent") message = "Sem som nas amostras";
-            if (movie.audioCheck === "missing")
-              message = "Arquivo sem faixa de áudio";
-          }
-          report(message);
-        },
-        () => {
-          load(true);
-          fail("");
-        },
-        pending,
-        movie.addedAt,
-        !!room && movie.roomDirect === true && !movie.avi,
-      ),
-    [source],
+      detached
+        ? undefined
+        : prepareMovie(
+            ref.current,
+            endpoint,
+            source,
+            (message) => {
+              if (source === movie.id) {
+                if (
+                  movie.audioCheck === "pt" &&
+                  (!message ||
+                    message === "Áudio do arquivo · idioma não identificado")
+                )
+                  message = "Português";
+                if (
+                  movie.audioCheck === "review" &&
+                  (!message || message === "Português")
+                )
+                  message = "Idioma não confirmado";
+                if (movie.audioCheck === "silent")
+                  message = "Sem som nas amostras";
+                if (movie.audioCheck === "missing")
+                  message = "Arquivo sem faixa de áudio";
+              }
+              report(message);
+            },
+            () => {
+              load(true);
+              fail("");
+            },
+            pending,
+            movie.addedAt,
+            !!room && movie.roomDirect === true && !movie.avi,
+          ),
+    [source, detached],
   );
   useEffect(() => {
     const v = ref.current;
@@ -277,29 +282,38 @@ export default function Player({
   const gate = useRef(null),
     remotePlaying = useRef(false);
   const [waitingForFilm, setWaitingForFilm] = use(null);
+
+  const sentAt = useRef(-Infinity);
   const [bufferingScene, setBufferingScene] = use(false);
   function startTogether() {
     const v = ref.current;
     if (!v || gate.current) return;
+    if (
+      room &&
+      remotePlaying.current &&
+      v.paused &&
+      sock.current?.readyState === 1
+    ) {
+      v.play().catch(() => display(true));
+      return;
+    }
     if (sock.current?.readyState === 1 && (host.current || session?.shared)) {
       sock.current.send(
         JSON.stringify({ prepare: true, time: v.ended ? 0 : v.currentTime }),
       );
-    } else if (!room || host.current || remotePlaying.current) {
+    } else if (
+      !room ||
+      (sock.current?.readyState === 1 && remotePlaying.current)
+    ) {
       v.play().catch(() => display(true));
     } else hint("Aguardando o anfitrião iniciar o filme.");
   }
-  function sync() {
-    if (gate.current) return;
+  function pauseRoom() {
     const v = ref.current;
-    if (v && v.readyState && host.current && sock.current?.readyState === 1)
-      sock.current.send(
-        JSON.stringify({
-          time: v.currentTime,
-          paused: v.paused || v.readyState < 3,
-          transit: latency.current.seconds,
-        }),
-      );
+    if (!v) return;
+    remotePlaying.current = false;
+    v.pause();
+    delegate(v.currentTime, true, false, true);
   }
   const invite = room.startsWith("public-")
     ? session?.publicKey
@@ -307,11 +321,19 @@ export default function Player({
       : ""
     : location.href;
   const canControl = host.current || !!session?.shared;
-  function delegate(time, paused) {
-    if (!host.current && session?.shared && sock.current?.readyState === 1)
+  function delegate(time, paused, jump = false, pauseRoom = false) {
+    if (canControl && sock.current?.readyState === 1) {
+      sentAt.current = performance.now();
       sock.current.send(
-        JSON.stringify({ time, paused, transit: latency.current.seconds }),
+        JSON.stringify({
+          time,
+          paused,
+          jump,
+          pauseRoom,
+          transit: latency.current.seconds,
+        }),
       );
+    }
   }
   function toggle() {
     const v = ref.current;
@@ -322,14 +344,13 @@ export default function Player({
     }
     if (v.paused) startTogether();
     else if (canControl) {
-      v.pause();
-      delegate(v.currentTime, true);
+      pauseRoom();
     }
   }
   function seek(t) {
     if (canControl && duration && !gate.current) {
       ref.current.currentTime = Math.max(0, Math.min(duration, t));
-      delegate(ref.current.currentTime, ref.current.paused);
+      delegate(ref.current.currentTime, ref.current.paused, true);
     }
   }
   function full() {
@@ -367,9 +388,21 @@ export default function Player({
       startTimer,
       latest,
       lastSeek = -Infinity;
-    let joining = true;
+    let alignEntry,
+      joining = true,
+      probeNow,
+      watchdog,
+      recovering = false;
+    function wake() {
+      clearTimeout(watchdog);
+      watchdog = null;
+      if (document.hidden) return;
+      if (sock.current?.readyState === 1) probeNow?.();
+      else if (recovering && navigator.onLine) reconnect.current();
+    }
     function clearGate() {
       clearTimeout(startTimer);
+
       gate.current = null;
       setWaitingForFilm(null);
     }
@@ -378,7 +411,15 @@ export default function Player({
     }
     function applyClock() {
       if (!latest || !v.readyState || v.seeking || gate.current) return;
+      if (latest.sampledFor < sentAt.current) {
+        latest = null;
+        return;
+      }
       if (v.cinePlanPending && !latest.paused) return;
+      if (!latest.paused && v.ended && !latest.jump) {
+        latest = null;
+        return;
+      }
       const data = latest;
       latest = null;
       if (!data.paused) data.time += (performance.now() - data.received) / 1000;
@@ -389,25 +430,32 @@ export default function Player({
         latency.current.seconds,
         now - lastSeek,
       );
-      if (joining && !data.paused && Math.abs(v.currentTime - data.time) > 0.08)
+      if (joining && !data.paused && Math.abs(v.currentTime - data.time) > 0.5)
         correction.seek = Math.min(
           v.duration || Infinity,
           data.time + latency.current.seconds + (data.transit || 0),
         );
+      const entering = joining && !data.paused;
       joining = false;
       if (Number.isFinite(correction.seek)) {
+        if (entering && v.paused) {
+          // Após a primeira busca, compense uma vez o tempo gasto baixando o trecho.
+          alignEntry = { target: correction.seek, at: now };
+        } else alignEntry = null;
         v.currentTime = correction.seek;
         lastSeek = now;
       }
-      const rate = host.current ? 1 : correction.rate;
+      const rate = correction.rate;
       if (Math.abs(v.playbackRate - rate) > 0.001) v.playbackRate = rate;
       clearTimeout(resetRate);
       if (rate !== 1)
         resetRate = setTimeout(() => {
           v.playbackRate = 1;
         }, 1800);
-      if (data.paused) v.pause();
-      else if (v.paused) playSynced();
+      if (data.paused) {
+        alignEntry = null;
+        v.pause();
+      } else if (!alignEntry && v.paused && !v.ended) playSynced();
     }
     const frameEvents = [
       "cine-plan",
@@ -422,11 +470,34 @@ export default function Player({
     ];
     function checkFrame(event) {
       // Conte a proteção desde o fim da busca, inclusive em um arquivo remoto lento.
-      if (event?.type === "seeked") lastSeek = performance.now();
+      if (event?.type === "emptied") {
+        joining = true;
+        alignEntry = null;
+      }
+      if (event?.type === "seeked") {
+        lastSeek = performance.now();
+        if (!gate.current && remotePlaying.current) probeNow?.();
+      }
       const pending = gate.current;
       if (!pending) {
+        if (v.readyState >= 3 && !v.seeking && !alignEntry) load(false);
         setBufferingScene(v.paused && !prepared(v, v.currentTime));
         applyClock();
+        if (
+          alignEntry &&
+          remotePlaying.current &&
+          v.readyState >= 3 &&
+          !v.seeking
+        ) {
+          const target =
+            alignEntry.target + (performance.now() - alignEntry.at) / 1000;
+          const ahead = buffered(v),
+            lag = target - v.currentTime;
+          if (lag > 0.25 && ahead <= lag + 0.4 && lag < 3 && !v.ended) return;
+          alignEntry = null;
+          if (lag > 0.25) v.currentTime = Math.min(target, v.duration);
+          playSynced();
+        }
         return;
       }
       if (pending.lead || sock.current?.readyState !== 1) return;
@@ -437,6 +508,9 @@ export default function Player({
       )
         v.currentTime = pending.time;
       const ready = prepared(v, pending.time);
+      setBufferingScene(!ready);
+      if (ready) load(false);
+
       if (pending.reported === ready) return;
       pending.reported = ready;
       sock.current.send(
@@ -444,6 +518,7 @@ export default function Player({
       );
     }
     function prepare(data) {
+      alignEntry = null;
       latest = null;
       if (gate.current?.prepare !== data.prepare) {
         clearTimeout(startTimer);
@@ -457,21 +532,36 @@ export default function Player({
         startTimer = setTimeout(
           () => {
             clearGate();
-            joining = false;
+            joining = !prepared(v, data.time);
             remotePlaying.current = true;
-            playSynced();
+            if (!joining) playSynced();
+            else probeNow?.();
           },
           Math.max(0, data.lead - latency.current.seconds * 1000),
         );
       } else checkFrame();
     }
     if (room) {
+      const storageKey = "cinecorp.film." + movie.id + "." + room;
+      let ticket = "film." + crypto.randomUUID();
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (/^film\.[a-f0-9-]{36}$/.test(saved)) ticket = saved;
+        else localStorage.setItem(storageKey, ticket);
+      } catch {}
+      document.addEventListener("visibilitychange", wake);
+      window.addEventListener("pageshow", wake);
       retry = retryRoom(
         () => reconnect.current(),
         () => sock.current,
       );
       reconnect.current = () => {
         if (sock.current && sock.current.readyState < 2) return;
+
+        clearInterval(probeInterval);
+        clearTimeout(watchdog);
+        watchdog = null;
+        recovering = false;
         disconnected(false);
         notice("");
         host.current = false;
@@ -482,6 +572,7 @@ export default function Player({
             movie.id +
             "/" +
             room,
+          ticket,
         ));
         joining = true;
         latest = null;
@@ -489,21 +580,36 @@ export default function Player({
         remotePlaying.current = false;
         latency.current = filmLatency();
         let extraProbes = 2;
-        const probe = () => {
-          if (ws.readyState === 1)
-            ws.send(JSON.stringify({ filmPing: performance.now() }));
-        };
+        const probe = (probeNow = () => {
+          if (ws !== sock.current || ws.readyState !== 1) return;
+          ws.send(
+            JSON.stringify({ filmPing: performance.now(), sample: true }),
+          );
+          if (!watchdog && !document.hidden)
+            watchdog = setTimeout(() => {
+              watchdog = null;
+              if (
+                ws === sock.current &&
+                !document.hidden &&
+                ws.readyState === 1
+              )
+                ws.close(4002);
+            }, 12000);
+        });
         ws.onopen = () => {
           probe();
-          probeInterval = setInterval(probe, 10000);
+          probeInterval = setInterval(probe, 1500);
           if (identity)
             ws.send(
               JSON.stringify({ action: { kind: "profile", value: identity } }),
             );
         };
         ws.onmessage = (e) => {
+          if (sock.current !== ws) return;
           const data = JSON.parse(e.data);
           if (Number.isFinite(data.filmPong)) {
+            clearTimeout(watchdog);
+            watchdog = null;
             latency.current.sample(performance.now() - data.filmPong);
             // Uma única ida e volta na abertura pode incluir a fila de conexão.
             if (extraProbes > 0) {
@@ -526,7 +632,6 @@ export default function Player({
             return;
           }
           if (data.session) {
-            ws.wasAdmitted = true;
             updateSession(data.session);
             if (data.activity || !("host" in data)) return;
           }
@@ -535,15 +640,32 @@ export default function Player({
             host.current = data.host;
             if (!data.preparing && gate.current && !gate.current.lead)
               clearGate();
-            if (data.host) {
-              v.playbackRate = 1;
-              latest = null;
-            }
+            if (data.hasClock) recovery.current = 0;
+            if (
+              data.host &&
+              !ws.wasHost &&
+              !data.preparing &&
+              !data.hasClock &&
+              v.paused
+            )
+              ws.send(
+                JSON.stringify({
+                  time: v.readyState ? v.currentTime : recovery.current || 0,
+                  paused: true,
+                }),
+              );
+            ws.wasHost = data.host;
             people(data.count);
-            sync();
+
             return;
           }
           if (!Number.isFinite(data.time) || typeof data.paused !== "boolean")
+            return;
+          if (
+            Number.isFinite(data.sampledFor) &&
+            (data.sampledFor < sentAt.current ||
+              performance.now() - data.sampledFor > 1500)
+          )
             return;
           if (data.cancelStart) clearGate();
           if (gate.current) return;
@@ -554,23 +676,42 @@ export default function Player({
         ws.onclose = (event) => {
           if (sock.current !== ws) return;
           clearGate();
+          alignEntry = null;
           latest = null;
           clearTimeout(resetRate);
           clearInterval(probeInterval);
           v.playbackRate = 1;
-          const unavailable = room.startsWith("public-") && !ws.wasAdmitted;
-          const waiting = !unavailable && retry.schedule(event.code);
-          disconnected(event.code !== 4001);
+          clearTimeout(watchdog);
+          watchdog = null;
+          const replaced = event.code === 4003;
+          const removed = event.code === 4001;
+          const denied = event.code === 1008 || event.code === 4004;
+          const waiting =
+            !replaced &&
+            !removed &&
+            !denied &&
+            retry.schedule(event.code === 1000 ? 4002 : event.code);
+          recovering = waiting;
+          setDetached(removed || replaced);
+          disconnected(!removed && !replaced);
           notice(
-            unavailable
-              ? "Sala indisponível ou lotada. Volte a Assistir junto."
-              : event.code === 4001
-                ? "Você saiu da sala. Reprodução individual."
+            replaced
+              ? "Sala retomada em outra aba."
+              : removed
+                ? "Você saiu da sala."
                 : waiting
                   ? "Reconectando à sala…"
-                  : "Sala desconectada. Reprodução individual.",
+                  : "Sala indisponível.",
           );
-          host.current = true;
+          host.current = false;
+          remotePlaying.current = false;
+          v.pause();
+          if (removed || replaced) {
+            clearTimeout(resumeTimer.current);
+            clearInterval(interval);
+            v.removeAttribute("src");
+            v.load();
+          }
           updateSession(null);
           people(0);
         };
@@ -578,8 +719,8 @@ export default function Player({
       reconnect.current();
       // Em alguns navegadores o buffer avança sem um novo evento canplay.
       interval = setInterval(() => {
-        if (gate.current || v.paused) checkFrame();
-        if (!gate.current) sync();
+        if (gate.current || v.paused || alignEntry) checkFrame();
+        if (!gate.current && latest) applyClock();
       }, 750);
       for (const event of frameEvents) v.addEventListener(event, checkFrame);
     }
@@ -596,10 +737,14 @@ export default function Player({
       clearInterval(interval);
       clearInterval(probeInterval);
       clearTimeout(transition);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("pageshow", wake);
+      clearTimeout(watchdog);
       retry?.dispose();
+      clearTimeout(resumeTimer.current);
       if (sock.current) {
         sock.current.onmessage = sock.current.onclose = null;
-        sock.current.close();
+        sock.current.close(4000);
       }
       v.pause();
       v.removeAttribute("src");
@@ -701,6 +846,27 @@ export default function Player({
     return () => window.removeEventListener("keydown", keys);
   });
   const sceneLoading = loading || (bufferingScene && !playing);
+  const [slow, setSlow] = use(false),
+    [attempt, setAttempt] = use(0);
+  const needsMedia =
+    !!room &&
+    !error &&
+    !converting &&
+    !detached &&
+    (loading || (!!waitingForFilm && bufferingScene));
+  useEffect(() => {
+    setSlow(false);
+    if (!needsMedia) return;
+    const timer = setTimeout(() => {
+      const v = ref.current;
+      if (!attempt && v?.hasAttribute("src") && !v.readyState && !v.error) {
+        retry();
+        return;
+      }
+      setSlow(true);
+    }, 16000);
+    return () => clearTimeout(timer);
+  }, [needsMedia, attempt]);
   useEffect(() => {
     if (!room || !count) return;
     const t = setTimeout(() => {
@@ -776,7 +942,10 @@ export default function Player({
         }}
         onWaiting={() => load(true)}
         onCanPlay={() => load(false)}
-        onEnded={() => finish(true)}
+        onEnded={() => {
+          finish(true);
+          if (host.current) delegate(ref.current.duration, true);
+        }}
         onPlaying={() => {
           finish(false);
           load(false);
@@ -784,13 +953,8 @@ export default function Player({
           notice((text) =>
             text === "Toque em reproduzir para acompanhar." ? "" : text,
           );
-          sync();
         }}
-        onPause={() => {
-          play(false);
-          sync();
-        }}
-        onSeeked={sync}
+        onPause={() => play(false)}
         onTimeUpdate={(e) => {
           if (e.target.currentTime) lastTime.current = e.target.currentTime;
           set(e.target.currentTime);
@@ -837,6 +1001,7 @@ export default function Player({
           movie,
           video: ref,
           startTogether,
+          pauseRoom,
           picture,
           setPicture,
           language,
@@ -884,7 +1049,9 @@ export default function Player({
             ))}
           </select>
         )}
-        {offline ? (
+        {detached ? (
+          <span>Sessão encerrada nesta aba</span>
+        ) : offline ? (
           <button onClick={() => reconnect.current()}>Reconectar à sala</button>
         ) : (
           room && (
@@ -906,12 +1073,17 @@ export default function Player({
           )
         )}
       </div>
-      {room && sceneLoading && !waitingForFilm && !error && !converting && (
-        <div className="signal" role="status">
-          {loading ? "Carregando a cena da sala…" : "Preparando o trecho…"}
-        </div>
-      )}
-      {waitingForFilm && (
+      {room &&
+        !detached &&
+        sceneLoading &&
+        !waitingForFilm &&
+        !error &&
+        !converting && (
+          <div className="signal" role="status">
+            {loading ? "Carregando a cena da sala…" : "Preparando o trecho…"}
+          </div>
+        )}
+      {waitingForFilm && !error && !converting && (
         <div className="signal" role="status">
           {waitingForFilm.lead
             ? "Iniciando juntos…"
@@ -922,11 +1094,18 @@ export default function Player({
               " prontos"}
         </div>
       )}
-      {converting ? (
-        <center>{converting}</center>
-      ) : error ? (
+      {detached ? (
         <center>
-          {error}
+          {message}
+          <button className="primary" onClick={close}>
+            Voltar aos filmes
+          </button>
+        </center>
+      ) : converting ? (
+        <center>{converting}</center>
+      ) : error || (slow && needsMedia) ? (
+        <center>
+          {error || "A cena está demorando para carregar."}
           <button
             className="primary"
             onClick={() => {

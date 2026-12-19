@@ -1,5 +1,65 @@
+// O protocolo guarda a chave de retorno fora do convite e do perfil público.
+const leadership = [
+  "clock",
+  "gate",
+  "listing",
+  "locked",
+  "shared",
+  "until",
+  "startAt",
+  "nextRoom",
+  "returnHost",
+];
+function moveLeadership(from, to) {
+  for (const field of leadership) {
+    to[field] = from[field];
+    delete from[field];
+  }
+}
+export function filmAdmission(peers, read, write, protocol) {
+  const ticket = /^film\.[a-f0-9-]{36}$/.test(protocol) ? protocol : null;
+  const old = ticket && peers.find((p) => read(p).ticket === ticket);
+  const first = peers[0] && read(peers[0]);
+  const resume =
+    ticket &&
+    first?.returnHost?.ticket === ticket &&
+    first.returnHost.until > Date.now();
+  if (
+    !old &&
+    !resume &&
+    (first?.locked || peers.length >= (first?.returnHost ? 11 : 12))
+  )
+    return null;
+  const state = old
+    ? { ...read(old) }
+    : { ticket, nextRoom: first?.nextRoom, memberId: crypto.randomUUID() };
+  delete state.bufferedFor;
+  if (resume) {
+    state.memberId = first.returnHost.memberId;
+    delete first.returnHost;
+    moveLeadership(first, state);
+    write(peers[0], first);
+  }
+  return {
+    old,
+    state,
+    index: old ? peers.indexOf(old) : resume ? 0 : peers.length,
+  };
+}
+export function filmDeparture(state, successor, code) {
+  const next = { ...successor };
+  moveLeadership({ ...state }, next);
+  if (code !== 4000 && state.ticket && !(next.returnHost?.until > Date.now()))
+    next.returnHost = {
+      ticket: state.ticket,
+      memberId: state.memberId,
+      until: Date.now() + 90000,
+    };
+  return next;
+}
 // Estado efêmero da sessão, mantido nos participantes conectados.
 export function filmSession(peers, read, write, promote) {
+  const reserved = () => !!(peers.length && read(peers[0])?.returnHost);
   const snapshot = () => {
     const votes = new Map(),
       scores = [],
@@ -16,6 +76,7 @@ export function filmSession(peers, read, write, promote) {
       if (peer === peers[0] && s.until > Date.now()) until = s.until;
     }
     return {
+      reconnecting: reserved(),
       members: peers.map((p, i) => {
         const s = read(p) || {};
         return {
@@ -49,6 +110,20 @@ export function filmSession(peers, read, write, promote) {
       return false;
     const { kind, value } = action;
     const s = { ...read(peer) };
+    if (
+      peer === peers[0] &&
+      reserved() &&
+      ![
+        "loading",
+        "profile",
+        "reaction",
+        "vote",
+        "suggestion",
+        "score",
+        "ready",
+      ].includes(kind)
+    )
+      return false;
     if (kind === "loading") {
       if (
         typeof value !== "boolean" ||
@@ -72,6 +147,8 @@ export function filmSession(peers, read, write, promote) {
       if (!promote) return false;
       write(target, {
         ...read(target),
+        returnHost: null,
+        startAt: s.startAt,
         clock: s.clock,
         gate: s.gate,
         nextRoom: s.nextRoom,
@@ -82,6 +159,8 @@ export function filmSession(peers, read, write, promote) {
       });
       write(peer, {
         ...s,
+        returnHost: null,
+        startAt: 0,
         clock: null,
         gate: null,
         listing: null,
@@ -198,7 +277,7 @@ export function filmSession(peers, read, write, promote) {
     for (const p of peers)
       p.send(
         JSON.stringify({
-          host: p === peers[0],
+          host: p === peers[0] && !reserved(),
           count: peers.length,
           session,
           activity: true,
@@ -209,7 +288,7 @@ export function filmSession(peers, read, write, promote) {
 
   // A geração muda a cada play. Confirmações antigas não liberam outra cena.
   const send = (p, data) => p.send(JSON.stringify(data));
-  function roster(joined, now = Date.now()) {
+  function roster(joined, now = Date.now(), sampledFor) {
     if (!peers.length) return;
     const leader = read(peers[0]);
     const gate = leader.gate;
@@ -220,12 +299,14 @@ export function filmSession(peers, read, write, promote) {
           time: time + (paused ? 0 : Math.max(0, now - at) / 1000),
           paused,
           transit,
+          sampledFor,
         });
       }
       return;
     }
     const ready = peers.filter((p) => read(p).bufferedFor === gate.id).length;
-    const complete = ready === peers.length;
+    const complete =
+      ready === peers.length || (now >= gate.deadline && ready > 0);
     if (complete) {
       write(peers[0], {
         ...leader,
@@ -259,7 +340,7 @@ export function filmSession(peers, read, write, promote) {
       roster(null, now);
       return;
     }
-    if (peer !== peers[0] && !leader.shared) return;
+    if ((peer !== peers[0] || reserved()) && !leader.shared) return;
     if (packet.cancelStart && gate) {
       write(peers[0], { ...leader, gate: null });
       for (const p of peers)
@@ -268,21 +349,61 @@ export function filmSession(peers, read, write, promote) {
     }
     const { time, paused } = packet;
     if (gate || !Number.isFinite(time) || time < 0 || time >= 86400) return;
-    if (packet.prepare === true) {
+    if (packet.prepare === true || (packet.jump === true && paused === false)) {
       write(peers[0], {
         ...leader,
-        gate: { id: crypto.randomUUID(), time },
+        gate: { id: crypto.randomUUID(), time, deadline: now + 12000 },
         clock: { time, paused: true, at: now },
       });
       roster(null, now);
       return;
     }
     if (typeof paused !== "boolean") return;
-    const clock = { time, paused, ...filmTransit(packet) };
+    const pauseHere =
+      paused &&
+      packet.pauseRoom === true &&
+      leader.clock &&
+      !leader.clock.paused;
+    const clock = {
+      time: pauseHere
+        ? leader.clock.time +
+          Math.max(0, now - leader.clock.at) / 1000 +
+          (leader.clock.transit || 0)
+        : time,
+      paused,
+      ...filmTransit(packet),
+      ...(packet.jump === true ? { jump: true } : {}),
+    };
     write(peers[0], { ...leader, clock: { ...clock, at: now } });
-    for (const p of peers) if (p !== peer) send(p, clock);
+    for (const p of peers) if (p !== peer || pauseHere) send(p, clock);
   }
-  return { snapshot, update, roster, playback };
+  function ping(peer, packet, now = Date.now()) {
+    if (!peers.includes(peer)) return;
+    send(peer, { filmPong: packet.filmPing });
+    const leader = read(peers[0]);
+    if (leader.returnHost?.until <= now) {
+      write(peers[0], { ...leader, returnHost: null });
+      const session = snapshot();
+      for (const p of peers)
+        send(p, {
+          session,
+          host: p === peers[0],
+          count: peers.length,
+          hasClock: !!leader.clock,
+          preparing: !!leader.gate,
+        });
+    }
+    if (!packet.sample) return;
+    const { clock, gate } = read(peers[0]);
+    if (gate) {
+      if (
+        now >= gate.deadline &&
+        peers.some((p) => read(p).bufferedFor === gate.id)
+      )
+        roster(null, now);
+    } else if (clock && clock.at <= now) roster(peer, now, packet.filmPing);
+  }
+  return { snapshot, update, roster, playback, ping };
 }
 
 // A amostra de trânsito nunca autoriza controle da sala.

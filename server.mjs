@@ -8,7 +8,7 @@ import {
   relayAnime,
 } from "./anime-room.js";
 import { lookupAnime } from "./anime-catalog.mjs";
-import { filmSession } from "./film-session.js";
+import { filmSession, filmTransit } from "./film-session.js";
 import { liveRoom, liveGrace } from "./live-room.js";
 import { validAvatar as valid, updateProfile } from "./src/settings.js";
 import Fastify from "fastify";
@@ -475,6 +475,8 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       if (raw.length > 1024) return ws.close(1008);
       try {
         const message = JSON.parse(raw);
+        if (Number.isFinite(message.filmPing))
+          return ws.send(JSON.stringify({ filmPong: message.filmPing }));
         if (message.action) return social().update(ws, message.action);
         if (
           !peers.has(ws) ||
@@ -490,7 +492,8 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
           typeof paused === "boolean"
         )
           peers.forEach((p) => {
-            if (p !== ws) p.send(JSON.stringify({ time, paused }));
+            if (p !== ws)
+              p.send(JSON.stringify({ time, paused, ...filmTransit(message) }));
           });
       } catch {}
     });

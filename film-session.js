@@ -204,3 +204,12 @@ export function filmSession(peers, read, write, promote) {
   }
   return { snapshot, update };
 }
+
+// A amostra de trânsito nunca autoriza controle da sala.
+export function filmTransit(message) {
+  return Number.isFinite(message.transit) &&
+    message.transit >= 0 &&
+    message.transit <= 0.5
+    ? { transit: message.transit }
+    : {};
+}

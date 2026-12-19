@@ -8,7 +8,7 @@ import {
   relayAnime,
 } from "./anime-room.js";
 import { upload } from "./drive.mjs";
-import { filmSession } from "./film-session.js";
+import { filmSession, filmTransit } from "./film-session.js";
 import { liveRoom, liveGrace } from "./live-room.js";
 import { DurableObject } from "cloudflare:workers";
 import { Directory, index, stream } from "./reader.mjs";
@@ -480,6 +480,8 @@ export class Room extends DurableObject {
     const peers = this.peers();
     try {
       const message = JSON.parse(raw);
+      if (Number.isFinite(message.filmPing))
+        return ws.send(JSON.stringify({ filmPong: message.filmPing }));
       if (message.action) {
         if (
           this.social(peers).update(ws, message.action) &&
@@ -502,7 +504,9 @@ export class Room extends DurableObject {
       )
         peers
           .filter((p) => p !== ws)
-          .forEach((p) => p.send(JSON.stringify({ time, paused })));
+          .forEach((p) =>
+            p.send(JSON.stringify({ time, paused, ...filmTransit(message) })),
+          );
     } catch {}
   }
 }

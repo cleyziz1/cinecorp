@@ -1,3 +1,4 @@
+import { filmCorrection, filmLatency } from "./filmSync";
 import { retryRoom } from "./retryRoom";
 import { useViewing } from "./Pulse";
 import { Extras } from "./Extras";
@@ -270,11 +271,16 @@ export default function Player({
     clearTimeout(timer.current);
     timer.current = setTimeout(() => display(false), 3000);
   }
+  const latency = useRef(filmLatency());
   function sync() {
     const v = ref.current;
     if (v && v.readyState && host.current && sock.current?.readyState === 1)
       sock.current.send(
-        JSON.stringify({ time: v.currentTime, paused: v.paused }),
+        JSON.stringify({
+          time: v.currentTime,
+          paused: v.paused || v.readyState < 3,
+          transit: latency.current.seconds,
+        }),
       );
   }
   const invite = room.startsWith("public-")
@@ -285,7 +291,9 @@ export default function Player({
   const canControl = host.current || !!session?.shared;
   function delegate(time, paused) {
     if (!host.current && session?.shared && sock.current?.readyState === 1)
-      sock.current.send(JSON.stringify({ time, paused }));
+      sock.current.send(
+        JSON.stringify({ time, paused, transit: latency.current.seconds }),
+      );
   }
   function toggle() {
     const v = ref.current;
@@ -332,7 +340,7 @@ export default function Player({
     const progress = setInterval(save, 10000);
     window.addEventListener("pagehide", save);
     let transition;
-    let interval, retry;
+    let interval, probeInterval, resetRate, retry;
     if (room) {
       retry = retryRoom(
         () => reconnect.current(),
@@ -351,7 +359,15 @@ export default function Player({
             "/" +
             room,
         ));
+        let lastSeek = -Infinity;
+        latency.current = filmLatency();
+        const probe = () => {
+          if (ws.readyState === 1)
+            ws.send(JSON.stringify({ filmPing: performance.now() }));
+        };
         ws.onopen = () => {
+          probe();
+          probeInterval = setInterval(probe, 10000);
           if (identity)
             ws.send(
               JSON.stringify({ action: { kind: "profile", value: identity } }),
@@ -359,6 +375,10 @@ export default function Player({
         };
         ws.onmessage = (e) => {
           const data = JSON.parse(e.data);
+          if (Number.isFinite(data.filmPong)) {
+            latency.current.sample(performance.now() - data.filmPong);
+            return;
+          }
           if (data.next) {
             clearTimeout(transition);
             transition = setTimeout(
@@ -375,14 +395,31 @@ export default function Player({
           if ("host" in data) {
             retry.reset();
             host.current = data.host;
+            if (data.host) v.playbackRate = 1;
             people(data.count);
             sync();
             return;
           }
           if (!Number.isFinite(data.time) || typeof data.paused !== "boolean")
             return;
-          if (Math.abs(v.currentTime - data.time) > 1.25 && v.readyState)
-            v.currentTime = data.time;
+          const now = performance.now();
+          const correction = filmCorrection(
+            v,
+            data,
+            latency.current.seconds,
+            now - lastSeek,
+          );
+          if (Number.isFinite(correction.seek)) {
+            v.currentTime = correction.seek;
+            lastSeek = now;
+          }
+          const rate = host.current ? 1 : correction.rate;
+          if (Math.abs(v.playbackRate - rate) > 0.001) v.playbackRate = rate;
+          clearTimeout(resetRate);
+          if (rate !== 1)
+            resetRate = setTimeout(() => {
+              v.playbackRate = 1;
+            }, 1800);
           if (data.paused) v.pause();
           else if (v.paused && v.readyState)
             v.play().catch(() =>
@@ -391,6 +428,9 @@ export default function Player({
         };
         ws.onclose = (event) => {
           if (sock.current !== ws) return;
+          clearTimeout(resetRate);
+          clearInterval(probeInterval);
+          v.playbackRate = 1;
           const unavailable = room.startsWith("public-") && !ws.wasAdmitted;
           const waiting = !unavailable && retry.schedule(event.code);
           disconnected(event.code !== 4001);
@@ -409,7 +449,7 @@ export default function Player({
         };
       };
       reconnect.current();
-      interval = setInterval(sync, 2000);
+      interval = setInterval(sync, 750);
     }
     reveal();
     return () => {
@@ -417,8 +457,10 @@ export default function Player({
       save();
       v.removeEventListener("ended", save);
       window.removeEventListener("pagehide", save);
+      clearTimeout(resetRate);
       clearInterval(progress);
       clearInterval(interval);
+      clearInterval(probeInterval);
       clearTimeout(transition);
       retry?.dispose();
       if (sock.current) {

@@ -1782,3 +1782,33 @@ test(
     await wait(async () => !(await list()).length);
   },
 );
+
+import { filmLatency, filmCorrection } from "./src/filmSync.js";
+import { filmTransit } from "./film-session.js";
+test("Corrige 16 quadros de atraso sem reiniciar uma busca em curso", () => {
+  const video = { readyState: 4, currentTime: 20 - 16 / 30, duration: 100 };
+  const packet = { time: 20, paused: false, transit: 0.04 };
+  const correct = (elapsed = 3000) =>
+    filmCorrection(video, packet, 0.06, elapsed);
+  assert(Math.abs(correct().seek - 20.1) < 1e-6);
+  assert.equal(correct(500).seek, undefined);
+  video.seeking = true;
+  assert.deepEqual(correct(), { rate: 1 });
+  video.seeking = false;
+  video.currentTime = 19.9;
+  assert.equal(correct().rate, 1.05);
+  video.currentTime = 20.3;
+  assert.equal(correct().rate, 0.95);
+  video.currentTime = 20.08;
+  assert.deepEqual(correct(), { rate: 1 });
+  packet.paused = true;
+  assert.deepEqual(correct(), { rate: 1, seek: 20 });
+});
+test("Latência da sala descarta picos e limita compensações inválidas", () => {
+  const latency = filmLatency();
+  for (const ms of [NaN, -1, 2000, 80, 360]) latency.sample(ms);
+  assert.equal(latency.seconds, 0.04);
+  for (const transit of [1, NaN, -1, "0.2"])
+    assert.deepEqual(filmTransit({ transit }), {});
+  assert.deepEqual(filmTransit({ transit: 0.06 }), { transit: 0.06 });
+});

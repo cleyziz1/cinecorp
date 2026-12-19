@@ -197,3 +197,11 @@ A cada duas horas o workflow avi.yml verifica filmes novos e substituídos após
 Em Testar arquivos, o administrador vê os casos pendentes, sem faixa, com silêncio nas amostras ou idioma inconclusivo. Falhas técnicas ficam na fila. Apenas o workflow autorizado por OIDC grava o diagnóstico. O terceiro campo opcional de audioHints.json indica a fonte testada em português na auditoria inicial, vinculada ao addedAt. O resultado automático tem precedência. A verificação não altera o vídeo ou cria dublagens.
 
 Na barra do player, Qualidade e nitidez mostra as dimensões reais do vídeo recebido. Original conserva toda a resolução, inclusive em formatos de cinema com altura intermediária. Reduzir a resolução de exibição não reduz o tráfego.
+
+### Salas públicas de filmes
+
+Em **Assistir junto**, escolha um filme, clique em **Assistir junto** na ficha e entre na sala. A primeira pessoa a entrar é anfitriã. A sala começa privada. Em **Opções e sessão**, use **Tornar sala pública** para exibir o filme e a ocupação na aba **Assistir junto**. Até 12 pessoas podem participar. A lista atualiza a cada oito segundos enquanto a aba está visível.
+
+**Tornar sala privada** retira o cartão e invalida a entrada pública. Quem já entrou continua na sessão. O convite original continua funcionando. **Bloquear novas entradas** também impede convites e, ao liberar, a sala continua privada. Transferir a função de anfitrião mantém a visibilidade. Se o anfitrião sair sem transferir, a sala volta a ser privada.
+
+Fastify e Worker aceitam a ação WebSocket de anfitrião `{"kind":"public","value":true}` ou `false` dentro de `action`. O campo `session.public` confirma a visibilidade. `GET /api/film-rooms` lista somente `movie`, `count` e uma `key` temporária com prefixo `public-`. A rota WebSocket existente revalida essa chave na sala. O Worker renova o registro a cada minuto e o descarta após dois minutos sem renovação. A fila usa um convite separado para o próximo filme após a primeira publicação.

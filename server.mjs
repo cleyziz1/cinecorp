@@ -405,20 +405,45 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     });
   });
   const rooms = new Map();
+  function publicFilms() {
+    const entries = [];
+    for (const [id, peers] of rooms) {
+      const host = peers.values().next().value;
+      if (host?.readyState === 1 && host.filmState.listing)
+        entries.push({
+          movie: id.slice(0, 12),
+          key: host.filmState.listing,
+          count: peers.size,
+          id,
+        });
+    }
+    return entries;
+  }
+  app.get("/api/film-rooms", async () =>
+    publicFilms().map(({ movie, key, count }) => ({ movie, key, count })),
+  );
   app.get("/api/room/:movie/:key", { websocket: true }, async (ws, req) => {
     const { movie, key } = req.params;
     if (
       !(await catalog.lookup(source, movie)) ||
       ws.readyState !== 1 ||
-      !/^[-a-f0-9]{36}$/.test(key)
+      !/^(public-)?[-a-f0-9]{36}$/.test(key)
     )
       return ws.close();
-    const id = movie + key;
+    const viaListing = key.startsWith("public-");
+    const id = viaListing
+      ? publicFilms().find((r) => r.movie === movie && r.key === key)?.id
+      : movie + key;
+    if (!id) return ws.close(4004);
+
     const peers = rooms.get(id) || new Set();
     if (peers.values().next().value?.filmState?.locked) return ws.close(1008);
     if (peers.size >= 12) return ws.close();
     rooms.set(id, peers);
-    ws.filmState = { memberId: crypto.randomUUID() };
+    ws.filmState = {
+      nextRoom: peers.values().next().value?.filmState.nextRoom,
+      memberId: crypto.randomUUID(),
+    };
     peers.add(ws);
     const social = () =>
       filmSession(

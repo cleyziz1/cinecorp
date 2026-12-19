@@ -33,6 +33,9 @@ export function filmSession(peers, read, write, promote) {
           ? read(peers[0]).startAt
           : 0,
       shared: !!(peers.length && read(peers[0])?.shared),
+      nextRoom: peers.length ? read(peers[0])?.nextRoom : undefined,
+      publicKey: peers.length ? read(peers[0])?.listing : undefined,
+      public: !!(peers.length && read(peers[0])?.listing),
       locked: peers.length > 0 && !!read(peers[0])?.locked,
       votes: [...votes].sort((a, b) => b[1] - a[1]),
       queue,
@@ -69,11 +72,20 @@ export function filmSession(peers, read, write, promote) {
       if (!promote) return false;
       write(target, {
         ...read(target),
+        nextRoom: s.nextRoom,
+        listing: s.listing,
         locked: !!s.locked,
         shared: !!s.shared,
         until: s.until || 0,
       });
-      write(peer, { ...s, locked: false, shared: false, until: 0, sent: now });
+      write(peer, {
+        ...s,
+        listing: null,
+        locked: false,
+        shared: false,
+        until: 0,
+        sent: now,
+      });
       promote(target);
       return true;
     }
@@ -84,12 +96,14 @@ export function filmSession(peers, read, write, promote) {
       snapshot().queue.includes(value)
     ) {
       write(peer, { ...s, sent: now });
+      const nextRoom = s.nextRoom;
       for (const p of peers)
         p.send(
           JSON.stringify({
             host: p === peers[0],
             count: peers.length,
             next: value,
+            nextRoom,
           }),
         );
       return true;
@@ -124,9 +138,23 @@ export function filmSession(peers, read, write, promote) {
       kind === "lock" &&
       peer === peers[0] &&
       typeof value === "boolean"
-    )
+    ) {
       s.locked = value;
-    else if (kind === "loading" && typeof value === "boolean")
+      if (value) s.listing = null;
+    } else if (
+      kind === "public" &&
+      peer === peers[0] &&
+      typeof value === "boolean" &&
+      !s.locked
+    ) {
+      // A fila precisa de um convite comum sem revelar a chave privada atual.
+      if (value && !s.nextRoom) {
+        s.nextRoom = crypto.randomUUID();
+        for (const guest of peers.slice(1))
+          write(guest, { ...read(guest), nextRoom: s.nextRoom });
+      }
+      s.listing = value ? s.listing || "public-" + crypto.randomUUID() : null;
+    } else if (kind === "loading" && typeof value === "boolean")
       s.loading = value;
     else if (
       kind === "reaction" &&

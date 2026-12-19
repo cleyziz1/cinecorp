@@ -1,3 +1,4 @@
+import { mediaOrigin } from "./settings";
 import { forgetLiveHost } from "./liveConnection";
 import Trailer, { trailerId } from "./Trailer";
 import { Pulse } from "./Pulse";
@@ -239,6 +240,68 @@ const oscars = new Map([
   ["14980b749f57", 1998],
   ["71a93dbf7703", 2003],
 ]);
+function FilmLobby({ byId, join }) {
+  const [rooms, setRooms] = use([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer;
+    async function refresh() {
+      if (!document.hidden) {
+        try {
+          const response = await fetch(
+            mediaOrigin(location.origin) + "/api/film-rooms",
+            { cache: "no-store", signal: controller.signal },
+          );
+          if (!response.ok) throw Error();
+          const rows = await response.json();
+          setRooms(rows.filter((r) => /^public-[a-f0-9-]{36}$/.test(r.key)));
+        } catch {
+          if (!controller.signal.aborted) setRooms(null);
+        }
+      }
+      if (!controller.signal.aborted) timer = setTimeout(refresh, 8000);
+    }
+    refresh();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, []);
+  return (
+    <>
+      {rooms?.map(({ movie, key, count }) => {
+        const m = byId.get(movie);
+        return (
+          m && (
+            <section key={key} className="roomBanner">
+              {(m.backdrop || m.poster) && (
+                <img alt="" src={m.backdrop || m.poster} />
+              )}
+              <div>
+                <b>
+                  <UsersRound size={16} /> Sala pública · {count}/12
+                </b>
+                <strong>{m.title}</strong>
+              </div>
+              <button
+                className="primary"
+                disabled={count >= 12}
+                onClick={() => join(m, key)}
+              >
+                {count >= 12 ? "Lotada" : "Entrar"}
+              </button>
+            </section>
+          )
+        );
+      })}
+      {!rooms && <p>Não foi possível atualizar as salas públicas.</p>}
+      <p>
+        Escolha um filme e clique em “Assistir junto” para criar uma sala
+        privada. Para torná-la pública, use “Opções e sessão” no player.
+      </p>
+    </>
+  );
+}
 function App() {
   const [webItems, replaceWeb] = use([]);
   const [target, setTarget] = use("");
@@ -299,7 +362,7 @@ function App() {
   const { reportIssue, playbackSignal, popular } = usePresence(
     monitor,
     modal === "play",
-    location.hash ? room : "",
+    location.hash && !room.startsWith("public-") ? room : "",
   );
   const film = byId.get(selected.id) || selected;
   const [shelf, patch, warning] = useShelf(user);
@@ -491,7 +554,7 @@ function App() {
       open("info", movie);
       return;
     }
-    if (movie && /^[a-f0-9-]{36}$/.test(key)) {
+    if (movie && /^(public-)?[a-f0-9-]{36}$/.test(key)) {
       entry.current = null;
       select(movie);
       setRoom(key);
@@ -979,11 +1042,16 @@ function App() {
               open,
             }}
           />
-          {page === "Assistir junto" && (
-            <p>
-              Escolha um filme e compartilhe o convite. Quem entrar primeiro
-              controla a sessão.
-            </p>
+          {page === "Assistir junto" && !modal && (
+            <FilmLobby
+              byId={byId}
+              join={(m, key) => {
+                setRoom(key);
+                history.replaceState(null, "", "/#" + m.id + "/" + key);
+                preparePlan(m);
+                open("play", m);
+              }}
+            />
           )}
           <datalist id="suggestions">
             {query &&
@@ -1135,10 +1203,15 @@ function App() {
         <Player
           key={film.id + ":" + (user?.id ?? "guest")}
           movie={film}
-          switchFilm={(id) => {
+          switchFilm={(id, nextRoom) => {
             const m = byId.get(id);
             if (m && m.id !== film.id) {
-              history.replaceState(null, "", "/#" + id + "/" + room);
+              if (nextRoom) setRoom(nextRoom);
+              history.replaceState(
+                null,
+                "",
+                "/#" + id + "/" + (nextRoom || room),
+              );
               open("play", m);
             }
           }}

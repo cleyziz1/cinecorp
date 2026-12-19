@@ -26,8 +26,8 @@ export function filmCorrection(video, packet, latency, sinceSeek) {
   // Evita reiniciar o carregamento em conexões lentas.
   if (
     gap > 0.4 &&
-    (sinceSeek >= 2500 || gap > 4) &&
-    (video.readyState >= 3 || gap > 1.25)
+    (sinceSeek >= 2500 || (gap > 4 && sinceSeek >= 800)) &&
+    (video.readyState >= 3 || (gap > 1.25 && sinceSeek >= 10000))
   )
     return { rate: 1, seek: target };
   if (gap <= 0.055 || video.readyState < 3 || video.paused) return normal;

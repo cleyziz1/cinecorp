@@ -208,6 +208,8 @@ Fastify e Worker aceitam a ação WebSocket de anfitrião `{"kind":"public","val
 
 ### Início sincronizado e entrada no meio do filme
 
+Ao entrar na sala, mesmo sozinho, o player começa a baixar o vídeo em paralelo à consulta de áudio quando o catálogo indica `roomDirect: true`. O navegador decide o volume de pré-carregamento. Arquivos AVI, versões compatíveis e catálogos antigos seguem a consulta de formato antes do download. A confirmação da cena aguarda o resultado da consulta ou o tratamento de falha. O contador “Estou pronto” registra a escolha de cada pessoa.
+
 Ao tocar em **Reproduzir** ou retomar o filme, a sala aguarda todos os participantes conectados carregarem a mesma cena e até 1,5 segundo de vídeo à frente. O contador é automático, independente do botão **Estou pronto**. O anfitrião pode cancelar a espera pelo botão de pausa. Não há liberação por tempo esgotado. Se alguém sair, a sala recalcula a contagem. Abas de versões anteriores precisam ser atualizadas para confirmar o carregamento.
 
 O servidor aceita `prepare` com `time` e `cancelStart` de quem tem controle. Cada conexão confirma o identificador da tentativa em `bufferedFor` com `ready`. Ao concluir, o servidor envia `lead` de 500 ms para todos agendarem a reprodução descontando a latência estimada. O relógio fica em memória na sessão. Ao entrar durante uma pausa, o player busca o quadro indicado assim que recebe os metadados. Durante a reprodução, acompanha o tempo atual sem reiniciar o filme para os demais. O navegador pode exigir um toque para liberar som ou reprodução.

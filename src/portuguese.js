@@ -1,3 +1,4 @@
+import { warmRoomVideo } from "./filmSync.js";
 import { getPlan } from "./playbackPlan.js";
 import { nativePortuguese } from "./audioChoice";
 import hints from "./audioHints.json";
@@ -128,6 +129,7 @@ export function prepareMovie(
   reset,
   pending,
   addedAt,
+  warm = false,
 ) {
   const route = "/api/play/" + id,
     url = endpoint + route;
@@ -179,6 +181,7 @@ export function prepareMovie(
   };
   video.addEventListener("loadedmetadata", native);
   video.audioTracks?.addEventListener("addtrack", native);
+  let warming = warm && warmRoomVideo(video, url);
   async function check() {
     let plan;
     try {
@@ -214,12 +217,17 @@ export function prepareMovie(
     }
     if (
       !video.hasAttribute("src") ||
-      (video.error && plan.compat && !attempted)
+      ((warming || video.error) && plan.compat && !attempted)
     ) {
       attempted = plan.compat;
       reset();
       video.src = attempted ? url + "/compat.mp4" : url;
       if (!detach) inspect();
+    } else if (warming && !detach) inspect();
+    if (warming) {
+      warming = false;
+      delete video.cinePlanPending;
+      video.dispatchEvent(new Event("cine-plan"));
     }
     if (plan.videoPending || plan.status === "pending" || plan.retry)
       timer = setTimeout(check, 60000);
@@ -227,6 +235,7 @@ export function prepareMovie(
   check();
   return () => {
     cancelled = true;
+    if (warming) delete video.cinePlanPending;
     cancelLocal();
     clearTimeout(timer);
     video.removeEventListener("loadedmetadata", native);

@@ -45,8 +45,18 @@ export function buffered(v) {
   return 0;
 }
 
+// Use o próprio player para preservar os bytes baixados até o Play.
+export function warmRoomVideo(video, url) {
+  if (video.hasAttribute("src")) return false;
+  video.cinePlanPending = true;
+  video.preload = "auto";
+  video.src = url;
+  return true;
+}
+
 export function prepared(video, time) {
   return (
+    !video.cinePlanPending &&
     video.readyState >= 3 &&
     !video.seeking &&
     !video.error &&

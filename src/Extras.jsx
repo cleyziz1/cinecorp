@@ -412,7 +412,7 @@ export function Extras({
             )}
             {room && session && (
               <>
-                <h3>Sessão · {session.ready} prontos</h3>
+                <h3>“Estou pronto” · {session.ready}</h3>
                 <small>
                   {session.locked
                     ? "Novas entradas bloqueadas"

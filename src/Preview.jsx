@@ -281,15 +281,6 @@ function Preview({
         ) : (
           <span className="missing-cover">{movie.title}</span>
         )}
-        {active && movie.backdrop && !failed.includes(movie.backdrop) && (
-          <img
-            className="coverBackdrop"
-            src={movie.backdrop}
-            alt=""
-            decoding="async"
-            aria-hidden="true"
-          />
-        )}
         {active && canStream && (
           <video
             ref={videoRef}

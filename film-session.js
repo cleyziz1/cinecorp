@@ -193,6 +193,30 @@ export function filmSession(peers, read, write, promote) {
     }
     if (
       peer === peers[0] &&
+      kind === "episode" &&
+      typeof value === "string" &&
+      /^[a-f0-9]{12}$/.test(value)
+    ) {
+      const nextRoom = s.nextRoom || crypto.randomUUID();
+      s.nextRoom = nextRoom;
+      write(peer, { ...s, sent: now });
+      for (const p of peers) {
+        if (p !== peer) {
+          write(p, { ...read(p), nextRoom });
+        }
+        p.send(
+          JSON.stringify({
+            host: p === peers[0],
+            count: peers.length,
+            next: value,
+            nextRoom,
+          }),
+        );
+      }
+      return true;
+    }
+    if (
+      peer === peers[0] &&
       kind === "countdown" &&
       typeof value === "boolean"
     ) {

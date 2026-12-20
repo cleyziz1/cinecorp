@@ -1620,6 +1620,12 @@ function App() {
           options={shelf.options || {}}
           patch={patch}
           films={films}
+          episodes={
+            film?.isAnime && film.animeId
+              ? (animesData.animes || []).find((a) => a.id === film.animeId)
+                  ?.episodes || []
+              : []
+          }
           next={next}
           advance={() => {
             if (next) open("play", next);

@@ -40,11 +40,56 @@ export default function Player({
   options,
   patch,
   films,
+  episodes = [],
   next,
   advance,
   close,
 }) {
   const frame = useRef();
+  const [audioTracks, setAudioTracks] = use([]);
+  const [activeAudio, setActiveAudio] = use(0);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    const onTracks = (e) => {
+      if (Array.isArray(e.detail?.tracks)) {
+        setAudioTracks(e.detail.tracks);
+        setActiveAudio(e.detail.activeIndex ?? 0);
+      }
+    };
+    v.addEventListener("cine-audio-tracks", onTracks);
+    return () => v.removeEventListener("cine-audio-tracks", onTracks);
+  }, [movie.id]);
+  const epIndex = episodes.findIndex((e) => e.id === movie.id);
+  const nextEp =
+    epIndex >= 0 && epIndex + 1 < episodes.length ? episodes[epIndex + 1] : null;
+  function jumpToEpisode(targetId) {
+    if (!targetId || targetId === movie.id) return;
+    if (room) {
+      if (host.current) {
+        send({ action: { kind: "episode", value: targetId } });
+      }
+    } else {
+      switchFilm?.(targetId, "");
+    }
+  }
+  function selectAudioTrack(idx) {
+    const v = ref.current;
+    if (!v) return;
+    const chosen = audioTracks[idx];
+    setActiveAudio(idx);
+    try {
+      if (chosen?.name?.startsWith("Português")) {
+        localStorage.setItem("cinecorp.audioPref", "pt");
+      } else if (
+        chosen?.name?.includes("Original") ||
+        /^(ja|jp|jpn|zh|zho|chi|cmn|ko|kor)/i.test(chosen?.language || "")
+      ) {
+        localStorage.setItem("cinecorp.audioPref", "original");
+      }
+    } catch {}
+    v.dispatchEvent(new CustomEvent("cine-audio-pref", { detail: idx }));
+  }
   const versions =
     room || !Array.isArray(movie.versions)
       ? []
@@ -1098,6 +1143,62 @@ export default function Player({
           <ArrowLeft />
         </button>
         <b>{movie.title}</b>
+        {episodes.length > 1 && (!room || host.current) && (
+          <>
+            <select
+              className="copySelect"
+              aria-label="Escolher episódio"
+              value={movie.id}
+              onFocus={() => setChoosing(true)}
+              onBlur={() => setChoosing(false)}
+              onChange={(e) => jumpToEpisode(e.target.value)}
+            >
+              {[...new Set(episodes.map((e) => e.season || 1))]
+                .sort((a, b) => a - b)
+                .map((s) => (
+                  <optgroup key={s} label={`Temporada ${s}`}>
+                    {episodes
+                      .filter((ep) => (ep.season || 1) === s)
+                      .map((ep) => (
+                        <option key={ep.id} value={ep.id}>
+                          T{ep.season || 1}·E{String(ep.episode).padStart(2, "0")}
+                          {ep.episodeTitle ? " · " + ep.episodeTitle : ""}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+            </select>
+            {nextEp && (
+              <button
+                className="copySelect"
+                title={
+                  room
+                    ? "Avançar todos na mesma sala para o próximo episódio"
+                    : "Ir para o próximo episódio"
+                }
+                onClick={() => jumpToEpisode(nextEp.id)}
+              >
+                Próx. Ep. {nextEp.episode} →
+              </button>
+            )}
+          </>
+        )}
+        {audioTracks.length > 1 && (
+          <select
+            className="copySelect"
+            aria-label="Idioma do áudio"
+            value={activeAudio}
+            onFocus={() => setChoosing(true)}
+            onBlur={() => setChoosing(false)}
+            onChange={(e) => selectAudioTrack(Number(e.target.value))}
+          >
+            {audioTracks.map((t) => (
+              <option key={t.index} value={t.index}>
+                Áudio: {t.name}
+              </option>
+            ))}
+          </select>
+        )}
         {versions.length > 1 && (
           <select
             className="copySelect"

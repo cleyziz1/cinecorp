@@ -54,9 +54,9 @@ export function cleanAnimeTitle(raw) {
 export function detectSeasonNumber(name) {
   const s = String(name || "").trim();
   const patterns = [
-    /(?:temporada|season|temp|s)\s*0*(\d{1,2})\b/i,
+    /(?:temporada|season|temp|parte|part|cour)\s*0*(\d{1,2})\b/i,
     /\b0*(\d{1,2})\s*(?:ª|a|st|nd|rd|th)?\s*(?:temporada|season)\b/i,
-    /\bt0*(\d{1,2})\b/i,
+    /\b[st]0*(\d{1,2})\b/i,
   ];
   for (const re of patterns) {
     const m = re.exec(s);

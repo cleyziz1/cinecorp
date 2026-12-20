@@ -358,19 +358,24 @@ export default function Animes({
           </div>
         </section>
 
-        {(selected.seasons?.length || 0) > 1 && (
+        {(selected.seasons?.length || 0) > 0 && (
           <div className="animeSeasonTabs" role="tablist" aria-label="Temporadas">
-            {selected.seasons.map((s) => (
-              <button
-                key={s}
-                role="tab"
-                aria-selected={season === s}
-                className={season === s ? "active" : ""}
-                onClick={() => setSeason(s)}
-              >
-                Temporada {s}
-              </button>
-            ))}
+            {selected.seasons.map((s) => {
+              const count = (selected.episodes || []).filter(
+                (ep) => ep.season === s,
+              ).length;
+              return (
+                <button
+                  key={s}
+                  role="tab"
+                  aria-selected={season === s}
+                  className={season === s ? "active" : ""}
+                  onClick={() => setSeason(s)}
+                >
+                  Temporada {s} · {count} {count === 1 ? "ep." : "eps."}
+                </button>
+              );
+            })}
           </div>
         )}
 

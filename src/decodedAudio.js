@@ -1,11 +1,21 @@
 import { Input, UrlSource, ALL_FORMATS, AudioBufferSink } from "mediabunny";
-import { portugueseTrack } from "./audioChoice";
+import {
+  portugueseTrack,
+  chooseAudioTrack,
+  trackDisplayName,
+} from "./audioChoice";
 let decoder;
 const dolby = (c) => c === "ac3" || c === "eac3";
 
 // When the browser cannot switch tracks, decode only the selected audio locally.
 // Keep a short scheduling window and cancel queued sound on seek, pause or teardown.
-export function localAudio(video, url, report, known) {
+export function localAudio(
+  video,
+  url,
+  report,
+  known,
+  { preferred = "pt", onTracks } = {},
+) {
   const controller = new AbortController(),
     signal = controller.signal;
   const on = (event, fn) => video.addEventListener(event, fn, { signal });
@@ -208,17 +218,40 @@ export function localAudio(video, url, report, known) {
       }),
     );
     if (signal.aborted) return;
-    const target = portugueseTrack(options);
+    const isExplicit = typeof preferred === "number" || preferred === "original";
+    const target = isExplicit
+      ? chooseAudioTrack(options, preferred)
+      : portugueseTrack(options);
     selected = !!target;
     const choice = target || options[0];
+    const selectedIndex = Math.max(0, options.indexOf(choice));
+    onTracks?.(
+      options.map((t, i) => ({
+        index: i,
+        name: trackDisplayName(t, i),
+        language: t.language || "",
+        codec: t.codec || "",
+      })),
+      selectedIndex,
+    );
     if (
       !choice ||
-      (!dolby(choice.codec) &&
+      (!isExplicit &&
+        !dolby(choice.codec) &&
         (!target ||
           options.length === 1 ||
           (choice === options[0] && choice.main)))
     ) {
-      if (target) report("Português");
+      if (choice) report(trackDisplayName(choice, selectedIndex));
+      stop();
+      return;
+    }
+    if (
+      isExplicit &&
+      !dolby(choice.codec) &&
+      (options.length === 1 || (choice === options[0] && choice.main))
+    ) {
+      report(trackDisplayName(choice, selectedIndex));
       stop();
       return;
     }

@@ -10,6 +10,11 @@ import {
 } from "../anime-drive.mjs";
 import { Directory, stream } from "../reader.mjs";
 import { filmAdmission, filmDeparture, filmSession } from "../film-session.js";
+import {
+  originalAnimeTrack,
+  trackDisplayName,
+  chooseAudioTrack,
+} from "../src/audioChoice.js";
 
 test("extractFolderId accepts valid Drive URLs and IDs, rejects unsafe inputs", () => {
   assert.equal(
@@ -360,4 +365,57 @@ test("Directory handles anime lookup and cover allowlist safely", async () => {
   assert.equal(removed.animes.length, 0);
   const missingEp = await (await dir.respond(epId)).json();
   assert.equal(missingEp, null);
+});
+
+test("Host can advance all viewers to next anime episode inside the same room", () => {
+  const host = { id: "h", state: null, sent: [], send(m) { this.sent.push(JSON.parse(m)); } };
+  const guest = { id: "g", state: null, sent: [], send(m) { this.sent.push(JSON.parse(m)); } };
+  const get = (p) => p.state;
+  const set = (p, film) => { p.state = film; };
+  set(host, filmAdmission([], get, set, "film." + crypto.randomUUID()).state);
+  set(guest, filmAdmission([host], get, set, "film." + crypto.randomUUID()).state);
+
+  const nextEpId = "635a076a864e";
+  const social = filmSession([host, guest], get, set, () => {});
+  assert.equal(social.update(host, { kind: "episode", value: nextEpId }), true);
+
+  const hMsg = host.sent.at(-1);
+  const gMsg = guest.sent.at(-1);
+  assert.equal(hMsg.next, nextEpId);
+  assert.equal(gMsg.next, nextEpId);
+  assert.ok(hMsg.nextRoom);
+  assert.equal(hMsg.nextRoom, gMsg.nextRoom);
+  assert.equal(hMsg.host, true);
+  assert.equal(gMsg.host, false);
+
+  // Convidado não pode forçar troca de episódio
+  assert.equal(social.update(guest, { kind: "episode", value: "584f150beea4" }), false);
+});
+
+test("Audio choice detects Portuguese dub and JP/ZH/KO original anime tracks", () => {
+  const jpTracks = [
+    { language: "por", label: "Portuguese (Brazil)", main: true },
+    { language: "jpn", label: "Japanese" },
+    { language: "eng", label: "English" },
+  ];
+  assert.equal(trackDisplayName(jpTracks[0], 0), "Português (Dublado)");
+  assert.equal(trackDisplayName(jpTracks[1], 1), "Japonês (Original)");
+  assert.equal(originalAnimeTrack(jpTracks).language, "jpn");
+  assert.equal(chooseAudioTrack(jpTracks, "pt").language, "por");
+  assert.equal(chooseAudioTrack(jpTracks, "original").language, "jpn");
+  assert.equal(chooseAudioTrack(jpTracks, 2).language, "eng");
+
+  const zhTracks = [
+    { language: "pt-BR", label: "Dublado" },
+    { language: "zh", label: "Mandarin" },
+  ];
+  assert.equal(trackDisplayName(zhTracks[1], 1), "Chinês (Original)");
+  assert.equal(originalAnimeTrack(zhTracks).language, "zh");
+
+  const koTracks = [
+    { language: "pt-BR", label: "Dublado" },
+    { language: "kor", label: "Korean" },
+  ];
+  assert.equal(trackDisplayName(koTracks[1], 1), "Coreano (Original)");
+  assert.equal(originalAnimeTrack(koTracks).language, "kor");
 });

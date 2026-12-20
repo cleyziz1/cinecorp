@@ -153,16 +153,30 @@ export function prepareMovie(
     }
     return false;
   };
+  let preferredAudio = "pt";
+  try {
+    const saved = localStorage.getItem("cinecorp.audioPref");
+    if (saved === "original" || saved === "pt") preferredAudio = saved;
+  } catch {}
+  const onAudioPref = (e) => {
+    const next = e.detail;
+    if (next === "pt" || next === "original" || typeof next === "number") {
+      preferredAudio = next;
+      inspect(true);
+    }
+  };
+  video.addEventListener("cine-audio-pref", onAudioPref);
   const inspect = async (force = false) => {
-    if (cancelled || native() || !video.src) return;
-    if (!force && hint === "native") {
+    if (cancelled || (!force && preferredAudio === "pt" && native()) || !video.src)
+      return;
+    if (!force && hint === "native" && preferredAudio === "pt") {
       report(labels.native);
       return;
     }
     if (!force && hint === "single") return;
     cancelLocal();
     const seq = generation;
-    if (hint === "decode") {
+    if (hint === "decode" || typeof preferredAudio === "number" || preferredAudio === "original") {
       video.muted = true;
       release = () => {
         video.muted = false;
@@ -171,7 +185,16 @@ export function prepareMovie(
     try {
       const { localAudio } = await import("./decodedAudio");
       if (seq !== generation || cancelled || detach) return;
-      release = localAudio(video, video.src, report, hint === "decode");
+      release = localAudio(video, video.src, report, hint === "decode", {
+        preferred: preferredAudio,
+        onTracks: (tracks, activeIndex) => {
+          video.dispatchEvent(
+            new CustomEvent("cine-audio-tracks", {
+              detail: { tracks, activeIndex },
+            }),
+          );
+        },
+      });
     } catch {
       if (!cancelled && seq === generation) {
         cancelLocal();
@@ -243,6 +266,7 @@ export function prepareMovie(
     cancelLocal();
     clearTimeout(timer);
     video.removeEventListener("loadedmetadata", native);
+    video.removeEventListener("cine-audio-pref", onAudioPref);
     video.audioTracks?.removeEventListener("addtrack", native);
     detach?.();
   };

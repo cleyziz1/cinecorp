@@ -65,7 +65,11 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     res
       .header("X-Content-Type-Options", "nosniff")
       .header("Referrer-Policy", "no-referrer")
-      .header("X-Frame-Options", "DENY");
+      .header("X-Frame-Options", "DENY")
+      .header(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=(), payment=()",
+      );
     if (req.url.startsWith("/api/")) res.header("Cache-Control", "no-store");
     if (
       (site
@@ -474,17 +478,21 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
         },
       );
     const announce = (joined) => {
-      peers.forEach((p) =>
-        p.send(
-          JSON.stringify({
-            host: p === peers.values().next().value && !p.filmState.returnHost,
-            session: social().snapshot(),
-            hasClock: !!peers.values().next().value?.filmState.clock,
-            preparing: !!peers.values().next().value?.filmState.gate,
-            count: peers.size,
-          }),
-        ),
-      );
+      peers.forEach((p) => {
+        try {
+          if (p.readyState === 1)
+            p.send(
+              JSON.stringify({
+                host:
+                  p === peers.values().next().value && !p.filmState.returnHost,
+                session: social().snapshot(),
+                hasClock: !!peers.values().next().value?.filmState.clock,
+                preparing: !!peers.values().next().value?.filmState.gate,
+                count: peers.size,
+              }),
+            );
+        } catch {}
+      });
       social().roster(joined);
     };
     announce(ws);

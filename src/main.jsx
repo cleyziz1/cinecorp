@@ -1354,17 +1354,24 @@ function App() {
               open,
             }}
           />
-          {page === "Assistir junto" && !modal && (
-            <FilmLobby
-              byId={byId}
-              join={(m, key) => {
-                setRoom(key);
-                history.replaceState(null, "", "/#" + m.id + "/" + key);
-                preparePlan(m);
-                open("play", m);
-              }}
-            />
-          )}
+          {page === "Assistir junto" &&
+            !modal &&
+            (user ? (
+              <FilmLobby
+                byId={byId}
+                join={(m, key) => {
+                  setRoom(key);
+                  history.replaceState(null, "", "/#" + m.id + "/" + key);
+                  preparePlan(m);
+                  open("play", m);
+                }}
+              />
+            ) : (
+              <p>
+                Entre ou crie uma conta para ver as salas públicas em andamento
+                e assistir junto com amigos.
+              </p>
+            ))}
           <datalist id="suggestions">
             {query &&
               visible

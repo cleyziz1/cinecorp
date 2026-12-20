@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { zipSync } from "fflate";
 import { cloudflare } from "@cloudflare/vite-plugin";
 export default ({ mode }) => ({
+  build: {
+    sourcemap: false,
+    minify: true,
+    cssMinify: true,
+  },
   plugins:
     mode === "localapp"
       ? [

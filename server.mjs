@@ -312,7 +312,12 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     }
     return { user: account(r.user) };
   });
-  for (const route of ["/api/catalog", "/api/play/:id", "/api/play/:id/:file"])
+  for (const route of [
+    "/api/catalog",
+    "/api/play/:id",
+    "/api/play/:id/:file",
+    "/api/play/:id/subtitle/:subId",
+  ])
     app.get(route, async (req, res) => {
       const controller = new AbortController();
       res.raw.on("close", () => controller.abort());

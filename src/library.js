@@ -101,7 +101,9 @@ export function browse(items, status, filters, query, genre) {
       mins = m.minutes || Math.round(s.duration / 60);
     return (
       (!genre || m.genres.includes(genre)) &&
-      (!filters.resolution || +s.height >= +filters.resolution) &&
+      (!filters.resolution ||
+        Math.max(+s.height || 0, +m.qualityHeight || 0) >=
+          +filters.resolution) &&
       (!filters.second || m.genres.includes(filters.second)) &&
       (!filters.audio || s.audio?.includes(filters.audio)) &&
       (!year || Number(m.year) >= +year) &&

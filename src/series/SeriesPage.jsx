@@ -35,7 +35,20 @@ const network = (notify) => {
 };
 const guest = (id) => id == null || id === "" || id === "guest";
 const minutes = (s) => Math.max(1, Math.round(s / 60)) + " min";
+const languageBadge = (show) => {
+  const langs = show.seasons.map((s) => String(s.language || "").toLowerCase());
+  const dub = langs.some((l) => l.includes("dub") || l.includes("portugu"));
+  const leg = langs.some((l) => l.includes("leg"));
+  if (dub && leg) return "DUB · LEG";
+  if (dub) return "DUB";
+  if (leg) return "LEG";
+  return "";
+};
 const count = (show) => show.seasons.reduce((n, s) => n + s.episodes.length, 0);
+const watchedInEpisodes = (episodes, data) =>
+  episodes.filter((ep) => data.episodes[ep.id]?.done).length;
+const watchedInShow = (show, data) =>
+  show.seasons.reduce((n, s) => n + watchedInEpisodes(s.episodes, data), 0);
 const only = (text) => {
   const found = text.trim() ? findShows(text) : [];
   return found.length === 1 ? found[0].id : null;
@@ -66,6 +79,7 @@ function Library({ profileId, query, onClose, markSource = null }) {
 
   const [text, search] = useState(wanted);
   const [kind, filter] = useState("");
+  const [sort, setSort] = useState("");
   const [opened, open] = useState(() => only(wanted));
   const [playing, play] = useState(null);
   const [asked, setAsked] = useState(wanted);
@@ -141,9 +155,20 @@ function Library({ profileId, query, onClose, markSource = null }) {
       </main>
     );
 
-  const found = findShows(text).filter((s) =>
-    kind === "favorites" ? data.favorites[s.id] : !kind || s.kind === kind,
-  );
+  const totalShows = library.length;
+  const totalEpisodes = library.reduce((n, s) => n + count(s), 0);
+  const favoriteCount = library.filter((s) => data.favorites[s.id]).length;
+  const found = findShows(text)
+    .filter((s) =>
+      kind === "favorites" ? data.favorites[s.id] : !kind || s.kind === kind,
+    )
+    .sort((a, b) => {
+      if (sort === "az") return a.title.localeCompare(b.title, "pt-BR");
+      if (sort === "episodes") return count(b) - count(a);
+      if (sort === "progress")
+        return watchedInShow(b, data) - watchedInShow(a, data);
+      return 0;
+    });
   const resume =
     text.trim() || kind ? [] : continueWatching(data, locate, nextEpisode);
   return (
@@ -156,6 +181,12 @@ function Library({ profileId, query, onClose, markSource = null }) {
           <h2 ref={heading} tabIndex={-1}>
             Séries
           </h2>
+          <p className="showSubtitle">
+            {totalShows} {totalShows === 1 ? "título" : "títulos"} ·{" "}
+            {totalEpisodes} episódios
+            {favoriteCount > 0 &&
+              ` · ${favoriteCount} ${favoriteCount === 1 ? "favorita" : "favoritas"}`}
+          </p>
         </div>
         {onClose && (
           <button className="secondary" onClick={onClose}>
@@ -189,6 +220,17 @@ function Library({ profileId, query, onClose, markSource = null }) {
             </button>
           ))}
         </div>
+        <select
+          className="seriesSort"
+          aria-label="Ordenar séries"
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+        >
+          <option value="">Ordem padrão</option>
+          <option value="az">A–Z</option>
+          <option value="episodes">Mais episódios</option>
+          <option value="progress">Mais assistidos</option>
+        </select>
       </div>
       {resume.length > 0 && (
         <section aria-labelledby="series-resume">
@@ -198,7 +240,10 @@ function Library({ profileId, query, onClose, markSource = null }) {
               const { episode, season } = locate(item.id);
               return (
                 <li key={item.show.id}>
-                  <button onClick={() => enter(item.show.id, item.id)}>
+                  <button
+                    className="showCard"
+                    onClick={() => enter(item.show.id, item.id)}
+                  >
                     <Cover image={episode.image} row={item.row} />
                     <b>{item.show.title}</b>
                     <small>
@@ -219,11 +264,24 @@ function Library({ profileId, query, onClose, markSource = null }) {
           : found.length + " títulos encontrados"}
       </p>
       {!found.length && (
-        <p>
-          {kind === "favorites" && !text.trim()
-            ? "Você ainda não tem favoritas. Abra uma série e use Favoritar."
-            : "Nenhum título encontrado. Tente outro nome ou escolha Tudo."}
-        </p>
+        <div className="seriesEmpty">
+          <p>
+            {kind === "favorites" && !text.trim()
+              ? "Você ainda não tem favoritas. Abra uma série e use Favoritar."
+              : "Nenhum título encontrado. Tente outro nome ou escolha Tudo."}
+          </p>
+          {(text.trim() || kind) && (
+            <button
+              className="secondary"
+              onClick={() => {
+                search("");
+                filter("");
+              }}
+            >
+              Limpar filtros
+            </button>
+          )}
+        </div>
       )}
       {[
         ["series", "Séries"],
@@ -233,28 +291,51 @@ function Library({ profileId, query, onClose, markSource = null }) {
         if (!items.length) return null;
         return (
           <section key={type} aria-labelledby={"group-" + type}>
-            <h3 id={"group-" + type}>{label}</h3>
+            <div className="seasonHead">
+              <h3 id={"group-" + type}>{label}</h3>
+              <span className="sectionCount">{items.length}</span>
+            </div>
             <ul className="showGrid">
-              {items.map((s) => (
-                <li key={s.id}>
-                  <button data-show={s.id} onClick={() => enter(s.id)}>
-                    <Cover image={s.seasons[0].episodes[0].image}>
-                      {data.favorites[s.id] && (
-                        <Heart
-                          size={20}
-                          fill="currentColor"
-                          role="img"
-                          aria-label="Favorita"
-                        />
-                      )}
-                    </Cover>
-                    <b>{s.title}</b>
-                    <small>
-                      {count(s)} episódios · {s.seasons[0].language}
-                    </small>
-                  </button>
-                </li>
-              ))}
+              {items.map((s) => {
+                const total = count(s);
+                const seen = watchedInShow(s, data);
+                const ratio = total > 0 ? Math.min(1, seen / total) : 0;
+                return (
+                  <li key={s.id}>
+                    <button
+                      className="showCard"
+                      data-show={s.id}
+                      onClick={() => enter(s.id)}
+                    >
+                      <Cover
+                        image={s.seasons[0].episodes[0].image}
+                        row={
+                          ratio > 0 ? { position: seen, duration: total } : null
+                        }
+                      >
+                        {languageBadge(s) && (
+                          <span className="langBadge">{languageBadge(s)}</span>
+                        )}
+                        {data.favorites[s.id] && (
+                          <Heart
+                            className="favMark"
+                            size={20}
+                            fill="currentColor"
+                            role="img"
+                            aria-label="Favorita"
+                          />
+                        )}
+                      </Cover>
+                      <b>{s.title}</b>
+                      <small>
+                        {total} episódios · {s.seasons[0].language}
+                        {seen > 0 &&
+                          ` · ${seen} ${seen === 1 ? "visto" : "vistos"}`}
+                      </small>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         );
@@ -276,10 +357,15 @@ function Cover({ image, row, children }) {
         onError={(e) => (e.currentTarget.style.visibility = "hidden")}
       />
       {children}
+      <span className="coverPlay" aria-hidden="true">
+        <Play size={22} fill="currentColor" />
+      </span>
       {row?.position > 0 && row.duration > 0 && (
         <i
           className="watchedBar"
-          style={{ transform: `scaleX(${row.position / row.duration})` }}
+          style={{
+            transform: `scaleX(${Math.min(1, row.position / row.duration)})`,
+          }}
         />
       )}
     </span>
@@ -305,6 +391,10 @@ function Show({
   const season = show.seasons[chosen];
   const player = useRef(null);
   const favorite = !!data.favorites[show.id];
+  const totalEpisodes = count(show);
+  const seenEpisodes = watchedInShow(show, data);
+  const pct =
+    totalEpisodes > 0 ? Math.round((seenEpisodes / totalEpisodes) * 100) : 0;
   function start(id) {
     choose(locate(id).si);
     play(id);
@@ -330,6 +420,14 @@ function Show({
             .join(" · ")}
         </p>
         {show.overview && <p>{show.overview}</p>}
+        <div className="showProgressWrap">
+          <div className="showProgressTrack" aria-hidden="true">
+            <i style={{ transform: `scaleX(${pct / 100})` }} />
+          </div>
+          <small>
+            {seenEpisodes} de {totalEpisodes} episódios vistos ({pct}%)
+          </small>
+        </div>
         <div className="showActions">
           {!playing && (
             <button className="primary" onClick={() => start(target)}>
@@ -375,7 +473,13 @@ function Show({
           ))}
         </div>
       )}
-      <h3>{season.label}</h3>
+      <div className="seasonHead">
+        <h3>{season.label}</h3>
+        <span className="sectionCount">
+          {watchedInEpisodes(season.episodes, data)} de {season.episodes.length}{" "}
+          vistos
+        </span>
+      </div>
       <ol className="episodeList">
         {season.episodes.map((episode) => {
           const row = data.episodes[episode.id];

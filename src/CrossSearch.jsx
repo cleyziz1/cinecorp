@@ -50,7 +50,7 @@ export default function CrossSearch({ query, items, openVideo, openSeries }) {
       )}
       {!!series.length && (
         <>
-          <h3>Séries</h3>
+          <h3>Séries · {series.length}</h3>
           {series.map((s) => (
             <button key={s.id} onClick={() => openSeries(s.title)}>
               {s.title}

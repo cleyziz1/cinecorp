@@ -87,6 +87,15 @@ export function Filters({ value, set, films, reset }) {
     ],
     ["stars", "Nota mínima", [6, 7, 8, 9].map((n) => [n, n + " ou mais"])],
     [
+      "resolution",
+      "Resolução",
+      [
+        [2160, "4K · 2160p"],
+        [1080, "Full HD · 1080p"],
+        [720, "HD · 720p"],
+      ],
+    ],
+    [
       "saga",
       "Coleções",
       [...new Set(films.map(collection).filter(Boolean))]

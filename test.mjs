@@ -1977,6 +1977,9 @@ test("Só libera o play com o trecho da cena certa disponível", () => {
   assert(!prepared(v, 8));
   v.duration = 8.1;
   assert(prepared(v, 8));
+  v.duration = NaN;
+  v.buffered.end = () => 10;
+  assert(prepared(v, 8));
 });
 test("Início em grupo revalida presença, cancelamento e geração antes da largada", () => {
   const peer = () => ({

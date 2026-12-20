@@ -1233,7 +1233,10 @@ function App() {
           room={location.hash ? room : ""}
           preferences={user?.preferences || defaults}
           start={
-            !shelf.options?.private && !restart && status(film).resume
+            !(location.hash && room) &&
+            !shelf.options?.private &&
+            !restart &&
+            status(film).resume
               ? status(film).position
               : 0
           }
@@ -1472,24 +1475,9 @@ function App() {
                 {settings && (
                   <div className="pref">
                     <h2>Reprodução</h2>
-                    <label>
-                      Qualidade padrão
-                      <select
-                        value={prefs.quality}
-                        onChange={(e) =>
-                          change({ ...prefs, quality: +e.target.value })
-                        }
-                      >
-                        {qualities.map((n) => (
-                          <option value={n} key={n}>
-                            {n ? "Até " + qualityName(n) : "Original"}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
                     <small>
-                      Limita a resolução exibida. O arquivo original continua
-                      sendo transmitido com o mesmo consumo de dados.
+                      Os filmes são sempre reproduzidos na qualidade original do
+                      arquivo disponível no catálogo.
                     </small>
                     <label>
                       Volume inicial · {prefs.volume}%

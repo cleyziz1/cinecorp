@@ -46,7 +46,7 @@ export function planCache(get, now = Date.now) {
 export const getPlan = planCache(async (id) => {
   const path = "/api/play/" + id + "/plan",
     origin = mediaOrigin(location.origin);
-  const signal = AbortSignal.timeout(14000);
+  const signal = AbortSignal.timeout(4500);
   let response;
   try {
     response = await fetch(origin + path, { signal });

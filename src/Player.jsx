@@ -8,7 +8,6 @@ import { renderMovie } from "./movieDetail";
 import { prepareMovie } from "./portuguese";
 import React, { useEffect, useRef, useState as use } from "react";
 import {
-  Settings2,
   Play,
   Pause,
   Volume2,
@@ -21,7 +20,7 @@ import {
   Copy,
   LoaderCircle,
 } from "lucide-react";
-import { mediaOrigin, speeds, displayLevels, qualityName } from "./settings";
+import { mediaOrigin, speeds } from "./settings";
 const endpoint = mediaOrigin(location.origin);
 const clock = (t) =>
   new Date((Number.isFinite(t) ? t : 0) * 1000)
@@ -53,8 +52,7 @@ export default function Player({
   const [source, chooseSource] = use(movie.id);
   const [detached, setDetached] = use(false);
   const tried = useRef(new Set([movie.id]));
-  const [pictureOpen, setPictureOpen] = use(false);
-  const pictureButton = useRef();
+  const [remaining, toggleRemaining] = use(false);
   const [choosing, setChoosing] = use(false);
   const preservePause = useRef(false);
   function changeSource(key, manual) {
@@ -178,8 +176,7 @@ export default function Player({
     return true;
   }
   const [[width, height], dimensions] = use([0, 0]);
-  const [requested, cap] = use(preferences.quality);
-  const limit = requested <= height ? requested : 0;
+  const limit = 0;
   const detailKey = aiMovies.has(movie.id)
     ? "cinecorp.movieDetail.barbie"
     : "cinecorp.movieDetail";
@@ -255,7 +252,7 @@ export default function Player({
             },
             pending,
             movie.addedAt,
-            !!room && movie.roomDirect === true && !movie.avi,
+            !movie.avi,
           ),
     [source, detached],
   );
@@ -473,6 +470,7 @@ export default function Player({
       if (event?.type === "emptied") {
         joining = true;
         alignEntry = null;
+        if (gate.current) delete gate.current.seeked;
       }
       if (event?.type === "seeked") {
         lastSeek = performance.now();
@@ -495,7 +493,10 @@ export default function Player({
             lag = target - v.currentTime;
           if (lag > 0.25 && ahead <= lag + 0.4 && lag < 3 && !v.ended) return;
           alignEntry = null;
-          if (lag > 0.25) v.currentTime = Math.min(target, v.duration);
+          if (lag > 0.25)
+            v.currentTime = Number.isFinite(v.duration)
+              ? Math.min(target, v.duration)
+              : target;
           playSynced();
         }
         return;
@@ -504,9 +505,13 @@ export default function Player({
       if (
         v.readyState &&
         !v.seeking &&
-        Math.abs(v.currentTime - pending.time) >= 0.1
-      )
+        Math.abs(v.currentTime - pending.time) >= 0.1 &&
+        pending.seeked !== pending.time
+      ) {
+        pending.seeked = pending.time;
         v.currentTime = pending.time;
+        return;
+      }
       const ready = prepared(v, pending.time);
       setBufferingScene(!ready);
       if (ready) load(false);
@@ -721,7 +726,7 @@ export default function Player({
       interval = setInterval(() => {
         if (gate.current || v.paused || alignEntry) checkFrame();
         if (!gate.current && latest) applyClock();
-      }, 750);
+      }, 300);
       for (const event of frameEvents) v.addEventListener(event, checkFrame);
     }
     reveal();
@@ -761,13 +766,6 @@ export default function Player({
         e.metaKey
       )
         return;
-      if (e.key === "Escape" && pictureOpen) {
-        e.preventDefault();
-        setChoosing(false);
-        setPictureOpen(false);
-        pictureButton.current?.focus();
-        return;
-      }
       if (e.key === "Escape" && panel) {
         e.preventDefault();
         show(false);
@@ -859,7 +857,14 @@ export default function Player({
     if (!needsMedia) return;
     const timer = setTimeout(() => {
       const v = ref.current;
-      if (!attempt && v?.hasAttribute("src") && !v.readyState && !v.error) {
+      if (
+        !attempt &&
+        v?.hasAttribute("src") &&
+        !v.readyState &&
+        !v.error &&
+        !v.cinePlanPending &&
+        v.networkState !== 2
+      ) {
         retry();
         return;
       }
@@ -882,7 +887,6 @@ export default function Player({
   const hidden =
     playing &&
     !choosing &&
-    !pictureOpen &&
     !adjusting &&
     !controls &&
     !error &&
@@ -899,13 +903,7 @@ export default function Player({
       style={picture}
       onFocus={reveal}
       onPointerMove={reveal}
-      onPointerDown={(e) => {
-        reveal();
-        if (!e.target.closest(".pictureTools") && pictureOpen) {
-          setPictureOpen(false);
-          setChoosing(false);
-        }
-      }}
+      onPointerDown={() => reveal()}
     >
       {signal && (
         <div className="signal" role="status">
@@ -914,7 +912,7 @@ export default function Player({
       )}
       <video
         ref={ref}
-        preload={room ? "auto" : undefined}
+        preload="auto"
         crossOrigin="anonymous"
         onResize={(e) =>
           dimensions([e.target.videoWidth, e.target.videoHeight])
@@ -926,7 +924,7 @@ export default function Player({
         onLoadedMetadata={(e) => {
           const v = e.target;
           dimensions([v.videoWidth, v.videoHeight]);
-          total(v.duration);
+          if (Number.isFinite(v.duration)) total(v.duration);
           if (
             (!room || host.current) &&
             recovery.current > 0 &&
@@ -1024,6 +1022,16 @@ export default function Player({
           duration,
           ended,
           rate: ref.current?.playbackRate,
+          endpoint,
+          source,
+          width,
+          height,
+          mode,
+          changeMode,
+          plan,
+          autoPlan,
+          aiFailed,
+          unavailable,
         }}
       />
       <div className="top">
@@ -1162,7 +1170,7 @@ export default function Player({
             <RotateCcw />
           </button>
           <button
-            disabled={!canControl}
+            disabled={!canControl || !!waitingForFilm}
             aria-label="Avançar 10 segundos"
             onClick={() => seek(time + 10)}
           >
@@ -1197,110 +1205,26 @@ export default function Player({
               />
             </div>
           </div>
-          <small>
-            {clock(time)} / {clock(duration)}
-          </small>
-          <div
-            className="pictureTools"
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget))
-                setPictureOpen(false);
-            }}
+          <button
+            type="button"
+            className="timeToggle"
+            aria-pressed={remaining}
+            title="Clique para alternar entre tempo total e restante"
+            onClick={() => toggleRemaining((x) => !x)}
           >
-            <button
-              type="button"
-              ref={pictureButton}
-              className="pictureButton"
-              aria-label="Qualidade e nitidez"
-              title="Qualidade e nitidez"
-              aria-expanded={pictureOpen}
-              onClick={() => setPictureOpen(!pictureOpen)}
+            {clock(time)} /{" "}
+            {remaining && duration > 0
+              ? "−" + clock(Math.max(0, duration - time))
+              : clock(duration)}
+          </button>
+          {width > 0 && height > 0 && (
+            <span
+              className="sourceBadge"
+              title={`Qualidade original do arquivo (${width} × ${height})`}
             >
-              <Settings2 size={21} />
-              <span>
-                {capped && !unavailable
-                  ? qualityName(limit)
-                  : width
-                    ? width + " × " + height
-                    : "Imagem"}
-              </span>
-            </button>
-            {pictureOpen && (
-              <div className="pictureSheet">
-                {width > 0 && (
-                  <div className="pictureMode">
-                    <span title="Resolução do vídeo recebido">
-                      Fonte ·{width} × {height}
-                      {plan?.ai && (
-                        <b className="aiResolution">
-                          {" "}
-                          → {plan.width} × {plan.height}
-                        </b>
-                      )}
-                    </span>
-                    {!unavailable && (
-                      <label>
-                        Qualidade
-                        <select
-                          aria-label="Qualidade do vídeo"
-                          title="Resolução de exibição. O consumo de dados não muda."
-                          value={limit}
-                          onFocus={() => setChoosing(true)}
-                          onBlur={() => setChoosing(false)}
-                          onChange={(e) => {
-                            cap(Number(e.target.value));
-                            reveal();
-                          }}
-                        >
-                          {displayLevels(height).map((n) => (
-                            <option key={n} value={n}>
-                              {n
-                                ? qualityName(n)
-                                : "Original · " + width + " × " + height}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                    {aiFailed && mode === "auto" && !unavailable && (
-                      <small>IA indisponível</small>
-                    )}
-                    {unavailable ? (
-                      <small>Imagem original · Filtro indisponível</small>
-                    ) : capped ? (
-                      <small>
-                        Exibição · {plan.width} × {plan.height}
-                      </small>
-                    ) : (
-                      <label>
-                        Nitidez
-                        <select
-                          aria-label="Nitidez"
-                          value={mode}
-                          onChange={(e) => {
-                            changeMode(e.target.value);
-                            reveal();
-                          }}
-                        >
-                          <option value="auto">
-                            Auto ·{" "}
-                            {autoPlan?.ai
-                              ? "IA"
-                              : autoPlan
-                                ? "Leve"
-                                : "Original"}
-                          </option>
-                          <option value="off">Original</option>
-                          <option value="light">Leve</option>
-                          <option value="strong">Forte</option>
-                        </select>
-                      </label>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+              {height >= 2160 ? "4K" : height >= 1440 ? "2K" : height + "p"}
+            </span>
+          )}
           <select
             aria-label="Velocidade"
             disabled={!!room}

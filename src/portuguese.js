@@ -182,6 +182,8 @@ export function prepareMovie(
   video.addEventListener("loadedmetadata", native);
   video.audioTracks?.addEventListener("addtrack", native);
   let warming = warm && warmRoomVideo(video, url);
+  if (warming && (hint === "sidecar" || hint === "decode")) video.muted = true;
+  if (warming && !detach && (hint === "decode" || !hint)) inspect();
   async function check() {
     let plan;
     try {
@@ -223,7 +225,9 @@ export function prepareMovie(
       reset();
       video.src = attempted ? url + "/compat.mp4" : url;
       if (!detach) inspect();
-    } else if (warming && !detach) inspect();
+    } else if (warming && !detach && !release) inspect();
+    if (!plan.audio && !detach && !release && video.muted && hint === "sidecar")
+      video.muted = false;
     if (warming) {
       warming = false;
       delete video.cinePlanPending;

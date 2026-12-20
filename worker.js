@@ -575,9 +575,10 @@ export default {
         key,
       ).catch(() => bad("Erro de conversão", 502));
     if ((op === "play" || op === "catalog") && r.method === "GET") {
-      const match = /^\/api\/play\/([a-f0-9]{12})(?:\/([\w.-]+))?$/.exec(
-        pathname,
-      );
+      const match =
+        /^\/api\/play\/([a-f0-9]{12})(?:\/([\w.-]+|subtitle\/[a-zA-Z0-9_-]{10,80}))?$/.exec(
+          pathname,
+        );
       let response;
       try {
         if (pathname === "/api/catalog") {

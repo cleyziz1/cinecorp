@@ -21,6 +21,7 @@ function trailerLabel(extra) {
 export function Editorial({ film, films, open, entry, patch }) {
   const [watch, start] = useState(false);
   const [note, set] = useState("");
+  const [person, selectPerson] = useState(null);
   const {
     director,
     cast = [],
@@ -59,8 +60,67 @@ export function Editorial({ film, films, open, entry, patch }) {
           {film.dimensions ? " · " + film.dimensions : " (pelo nome)"}
         </small>
       )}
-      {director && <small>Direção · {director}</small>}
-      {cast.length > 0 && <small>Elenco original · {cast.join(", ")}</small>}
+      {director && (
+        <small>
+          Direção ·{" "}
+          <button
+            type="button"
+            className="personLink"
+            onClick={() => selectPerson(person === director ? null : director)}
+          >
+            {director}
+          </button>
+        </small>
+      )}
+      {cast.length > 0 && (
+        <small>
+          Elenco ·{" "}
+          {cast.map((name, i) => (
+            <React.Fragment key={name}>
+              {i > 0 && ", "}
+              <button
+                type="button"
+                className="personLink"
+                onClick={() => selectPerson(person === name ? null : name)}
+              >
+                {name}
+              </button>
+            </React.Fragment>
+          ))}
+        </small>
+      )}
+      {person &&
+        (() => {
+          const works = films.filter(
+            (m) =>
+              m.extra?.director === person || m.extra?.cast?.includes(person),
+          );
+          return (
+            <div className="personPanel" role="region" aria-label={person}>
+              <div className="personHead">
+                <b>
+                  {person} · {works.length}{" "}
+                  {works.length === 1 ? "título" : "títulos"} na biblioteca
+                </b>
+                <button type="button" onClick={() => selectPerson(null)}>
+                  Fechar
+                </button>
+              </div>
+              <div className="personWorks">
+                {works.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={m.id === film.id}
+                    onClick={() => open("info", m)}
+                  >
+                    {m.title} · {m.year}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       {country && <small>{country}</small>}
       {/^https:\/\/(?:en\.wikipedia\.org|www\.dc\.com|awn\.com|www\.adorocinema\.com|www\.boxofficemojo\.com)\//.test(
         film.extra?.source,
@@ -117,20 +177,33 @@ export function Editorial({ film, films, open, entry, patch }) {
       ].map(
         ([title, list]) =>
           list?.length > (title === "Maratona" ? 1 : 0) && (
-            <details key={title}>
+            <details key={title} open={title === "Maratona"}>
               <summary>
                 {title} · {list.length} filmes ·{" "}
                 {list.reduce((n, m) => n + (+m.minutes || 0), 0)} min
               </summary>
-              {list.map((m) => (
-                <button
-                  key={m.id}
-                  disabled={m.id === film.id}
-                  onClick={() => open("info", m)}
-                >
-                  {m.title} · {m.year}
-                </button>
-              ))}
+              {list.map((m, i) => {
+                const currentIndex =
+                  title === "Maratona"
+                    ? list.findIndex((x) => x.id === film.id)
+                    : -1;
+                const isCurrent = m.id === film.id;
+                const isNext =
+                  title === "Maratona" &&
+                  currentIndex >= 0 &&
+                  i === currentIndex + 1;
+                return (
+                  <button
+                    key={m.id}
+                    disabled={isCurrent}
+                    onClick={() => open("info", m)}
+                  >
+                    {title === "Maratona" ? `${i + 1}. ` : ""}
+                    {m.title} · {m.year}
+                    {isCurrent ? " (Este filme)" : isNext ? " · Próximo" : ""}
+                  </button>
+                );
+              })}
             </details>
           ),
       )}

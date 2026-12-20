@@ -55,13 +55,15 @@ export function warmRoomVideo(video, url) {
 }
 
 export function prepared(video, time) {
+  const remaining = Number.isFinite(video.duration)
+    ? Math.max(0, video.duration - video.currentTime - 0.05)
+    : 1.5;
   return (
     !video.cinePlanPending &&
     video.readyState >= 3 &&
     !video.seeking &&
     !video.error &&
     Math.abs(video.currentTime - time) < 0.1 &&
-    buffered(video) >=
-      Math.min(1.5, Math.max(0, video.duration - video.currentTime - 0.05))
+    buffered(video) >= Math.min(1.5, remaining)
   );
 }

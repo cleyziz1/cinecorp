@@ -115,6 +115,69 @@ export async function scan(env, previous = {}) {
       }
     }),
   );
+  // Reconhece legendas .srt e .vtt na raiz da pasta ou em "_Legendas Cine Pompeia".
+  const subFolder = files.find(
+    (f) =>
+      f.name === "_Legendas Cine Pompeia" &&
+      f.mimeType === "application/vnd.google-apps.folder",
+  );
+  const subCandidates = [
+    ...files.filter((f) => /\.(srt|vtt)$/i.test(f.name)),
+    ...(subFolder
+      ? (await children(env, subFolder.id)).filter((f) =>
+          /\.(srt|vtt)$/i.test(f.name),
+        )
+      : []),
+  ];
+  if (subCandidates.length) {
+    const stem = (name) =>
+      String(name || "")
+        .replace(/\.[^.]+$/, "")
+        .replace(/[._-](pt[-_]?br|por|portugu[eê]s|eng|en|es|spa)$/i, "")
+        .toLowerCase()
+        .trim();
+    const byStem = new Map();
+    for (const f of originals) {
+      const key = stem(f.name);
+      if (key) byStem.set(key, f.id);
+    }
+    for (const f of subCandidates) {
+      const size = Number(f.size);
+      if (
+        !safe.test(f.id) ||
+        !size ||
+        size > 2e6 ||
+        f.capabilities?.canDownload === false
+      )
+        continue;
+      const base = f.name.replace(/\.(srt|vtt)$/i, "");
+      const directId = originals.find(
+        (v) => base === v.id || base.startsWith(v.id + "."),
+      )?.id;
+      const matchedId = directId || byStem.get(stem(f.name));
+      if (!matchedId) continue;
+      const record = assets.get(matchedId) || {};
+      const subs = record.subtitles || [];
+      if (!subs.some((s) => s.id === f.id)) {
+        const lang = /\.(pt[-_]?br|por|portugu[eê]s)\./i.test(f.name)
+          ? "Português"
+          : /\.(eng|en)\./i.test(f.name)
+            ? "Inglês"
+            : /\.(es|spa)\./i.test(f.name)
+              ? "Espanhol"
+              : "";
+        subs.push({
+          id: f.id,
+          name: f.name,
+          label: lang
+            ? `${lang} (${f.name.split(".").pop().toUpperCase()})`
+            : f.name,
+        });
+        record.subtitles = subs;
+        assets.set(matchedId, record);
+      }
+    }
+  }
   const next = await reconcile(
     originals.map((f) =>
       f.capabilities?.canDownload === false ? { ...f, size: 0 } : f,
@@ -414,7 +477,27 @@ export async function stream(env, row, asset, range, signal, read = get) {
       compat: !!compat,
       status: audio ? "prepared" : "unknown",
       audio: audio ? "audio-pt.m4a" : null,
+      subtitles: row.subtitles || [],
     });
+  if (asset === "subtitles") return json(row.subtitles || []);
+  if (asset?.startsWith("subtitle/")) {
+    const subId = asset.slice("subtitle/".length);
+    const allowed = (row.subtitles || []).find((s) => s.id === subId);
+    if (!allowed || !safe.test(subId)) return missing();
+    const r = await read(env, api + "/" + subId + "?alt=media", { signal });
+    if (!r.ok) {
+      await r.body?.cancel();
+      return missing();
+    }
+    return new Response(r.body, {
+      status: 200,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "x-content-type-options": "nosniff",
+        "cache-control": "private, max-age=300",
+      },
+    });
+  }
   const target = new Map([
     ...(movie.avi ? [["original", [file, row.format]]] : []),
     [undefined, [file, row.format]],

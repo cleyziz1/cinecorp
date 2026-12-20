@@ -1741,24 +1741,57 @@ class Recovery extends React.Component {
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  componentDidCatch(error, info) {
+    console.error("CineCorp render error:", error, info?.componentStack);
+  }
   render() {
     if (!this.state.failed) return this.props.children;
     return (
       <main
         role="alert"
-        style={{ maxWidth: 540, margin: "15vh auto", padding: 24 }}
+        style={{
+          maxWidth: 560,
+          margin: "16vh auto",
+          padding: "32px 24px",
+          textAlign: "center",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: 16,
+        }}
       >
-        <h1>Não foi possível exibir esta tela.</h1>
-        <p>Você pode tentar novamente ou voltar ao catálogo.</p>
-        <button
-          className="primary"
-          onClick={() => this.setState({ failed: false })}
+        <h1 style={{ margin: 0 }}>Não foi possível exibir esta tela.</h1>
+        <p style={{ margin: 0, color: "#b6b1c2" }}>
+          Você pode tentar novamente ou voltar ao catálogo.
+        </p>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 16,
+            marginTop: 8,
+          }}
         >
-          Tentar novamente
-        </button>{" "}
-        <a href="/" style={{ color: "inherit" }}>
-          Voltar ao catálogo
-        </a>
+          <button
+            className="primary"
+            onClick={() => this.setState({ failed: false })}
+          >
+            Tentar novamente
+          </button>
+          <a
+            href="/"
+            style={{
+              color: "#ffb09c",
+              fontWeight: 700,
+              textDecoration: "underline",
+              textUnderlineOffset: 4,
+            }}
+          >
+            Voltar ao catálogo
+          </a>
+        </div>
       </main>
     );
   }

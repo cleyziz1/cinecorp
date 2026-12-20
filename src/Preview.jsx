@@ -22,6 +22,15 @@ function sceneTime(duration, index) {
   if (duration < 60) return Math.min(duration * 0.5, target);
   return Math.max(30, Math.min(duration - 30, target));
 }
+function canSeekScene(v) {
+  return (
+    !!v &&
+    Number.isFinite(v.duration) &&
+    v.duration > 30 &&
+    !v.seeking &&
+    v.seekable?.length > 0
+  );
+}
 
 function Preview({
   movie,
@@ -57,7 +66,7 @@ function Preview({
       setSceneIdx((i) => {
         const next = (i + 1) % SCENE_POINTS.length;
         const v = portalVideo.current;
-        if (v && Number.isFinite(v.duration) && v.duration > 30) {
+        if (canSeekScene(v)) {
           try {
             v.currentTime = sceneTime(v.duration, next);
           } catch {}
@@ -164,7 +173,7 @@ function Preview({
         stallTimer = setTimeout(() => load(false), 4500);
         const plan = await getPlan(movie.id);
         if (abort.signal.aborted) return;
-        if (plan.converting) return load(false);
+        if (plan.converting || plan.drivePending) return load(false);
         const target = portalVideo.current;
         if (target)
           target.src = origin + route + (plan.compat ? "/compat.mp4" : "");
@@ -229,11 +238,7 @@ function Preview({
 
   const playPreviewVideo = (e) => {
     const v = e.currentTarget;
-    if (
-      Number.isFinite(v.duration) &&
-      v.duration > 30 &&
-      v.seekable?.length > 0
-    ) {
+    if (canSeekScene(v)) {
       try {
         v.currentTime = sceneTime(v.duration, 0);
       } catch {}
@@ -328,7 +333,7 @@ function Preview({
                   className={ready ? "ready" : ""}
                   muted
                   playsInline
-                  preload="auto"
+                  preload="metadata"
                   crossOrigin="anonymous"
                   aria-hidden="true"
                   onLoadedMetadata={playPreviewVideo}
@@ -446,7 +451,7 @@ export function ModalPreview({ movie }) {
   const jumpScene = (idx) => {
     setSceneIdx(idx);
     const v = videoRef.current;
-    if (v && Number.isFinite(v.duration) && v.duration > 30) {
+    if (canSeekScene(v)) {
       try {
         v.currentTime = sceneTime(v.duration, idx);
       } catch {}
@@ -468,7 +473,7 @@ export function ModalPreview({ movie }) {
       setSceneIdx((i) => {
         const next = (i + 1) % SCENE_POINTS.length;
         const v = videoRef.current;
-        if (v && Number.isFinite(v.duration) && v.duration > 30) {
+        if (canSeekScene(v)) {
           try {
             v.currentTime = sceneTime(v.duration, next);
           } catch {}
@@ -535,16 +540,12 @@ export function ModalPreview({ movie }) {
           muted={!sound}
           playsInline
           loop
-          preload="auto"
+          preload="metadata"
           crossOrigin="anonymous"
           aria-hidden="true"
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
-            if (
-              Number.isFinite(v.duration) &&
-              v.duration > 30 &&
-              v.seekable?.length > 0
-            ) {
+            if (canSeekScene(v)) {
               try {
                 v.currentTime = sceneTime(v.duration, 0);
               } catch {}

@@ -27,10 +27,11 @@ export function planCache(get, now = Date.now) {
           plan.converting ||
           plan.videoPending ||
           plan.drivePending ||
-          plan.retry ||
-          !["prepared", "native", "absent"].includes(plan.status)
+          plan.retry
         )
           discard();
+        else if (!["prepared", "native", "absent"].includes(plan.status))
+          entry.until = now() + 30000;
         else entry.until = now() + 120000;
         return plan;
       })

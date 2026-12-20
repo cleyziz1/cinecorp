@@ -204,9 +204,6 @@ export default function Player({
       document.removeEventListener("keydown", onKey);
     };
   }, [qualityOpen]);
-  useEffect(() => {
-    if (hidden) setQualityOpen(false);
-  }, [hidden]);
   const detailKey = aiMovies.has(movie.id)
     ? "cinecorp.movieDetail.barbie"
     : "cinecorp.movieDetail";
@@ -925,6 +922,9 @@ export default function Player({
     !error &&
     !previewing &&
     !panel;
+  useEffect(() => {
+    if (hidden) setQualityOpen(false);
+  }, [hidden]);
   return (
     <div
       ref={frame}
@@ -1333,7 +1333,9 @@ export default function Player({
           <select
             aria-label="Velocidade"
             disabled={!!room}
-            onChange={(e) => (ref.current.playbackRate = +e.target.value)}
+            onChange={(e) => {
+              if (ref.current) ref.current.playbackRate = +e.target.value;
+            }}
             defaultValue={room ? 1 : preferences.speed}
           >
             {speeds.map((n) => (

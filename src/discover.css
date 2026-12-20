@@ -221,17 +221,26 @@
 .bar .timeToggle:hover {
   background: #ffffff1a;
 }
-.bar .sourceBadge {
+.bar .sourceBadge,
+.bar .qualitySelect {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  padding: 3px 8px;
-  border-radius: 6px;
+  letter-spacing: 0.03em;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
   border: 1px solid #ffffff38;
-  color: #e8e5e5;
-  background: #ffffff12;
+  color: #f4f4f5;
+  background: #1c1c22;
   white-space: nowrap;
+  cursor: pointer;
+}
+.bar .qualitySelect:hover {
+  border-color: var(--accent);
+}
+.bar .qualitySelect + select {
+  margin-left: 0;
 }
 .extraBody :is(small, h3, label, details) {
   flex-basis: 100%;

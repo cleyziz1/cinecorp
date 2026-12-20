@@ -282,7 +282,7 @@ function SiteHeader({ page, go, open, user }) {
   const [scrolled, setScrolled] = use(false);
   useEffect(() => {
     const onScroll = () => {
-      const next = window.scrollY > 36;
+      const next = window.scrollY > 56;
       setScrolled((prev) => (prev === next ? prev : next));
     };
     onScroll();

@@ -186,7 +186,7 @@ export default function Player({
     return true;
   }
   const [[width, height], dimensions] = use([0, 0]);
-  const limit = 0;
+  const [limit, setLimit] = use(() => preferences.quality || 0);
   const detailKey = aiMovies.has(movie.id)
     ? "cinecorp.movieDetail.barbie"
     : "cinecorp.movieDetail";
@@ -1243,12 +1243,36 @@ export default function Player({
               : clock(duration)}
           </button>
           {width > 0 && height > 0 && (
-            <span
-              className="sourceBadge"
-              title={`Qualidade original do arquivo (${width} × ${height})`}
+            <select
+              className="qualitySelect"
+              aria-label="Qualidade do filme"
+              title={`Resolução original (${width} × ${height})`}
+              value={limit > 0 && limit < height ? limit : 0}
+              onChange={(e) => setLimit(+e.target.value)}
             >
-              {height >= 2160 ? "4K" : height >= 1440 ? "2K" : height + "p"}
-            </span>
+              <option value={0}>
+                {height >= 2160 || width >= 3800
+                  ? "4K"
+                  : height >= 1440 || width >= 2500
+                    ? "2K"
+                    : height >= 1080 || width >= 1880
+                      ? "Full HD"
+                      : height + "p"}
+              </option>
+              {[2160, 1440, 1080, 720, 480, 360]
+                .filter((q) => q < height)
+                .map((q) => (
+                  <option value={q} key={q}>
+                    {q >= 2160
+                      ? "4K"
+                      : q >= 1440
+                        ? "2K"
+                        : q >= 1080
+                          ? "Full HD"
+                          : q + "p"}
+                  </option>
+                ))}
+            </select>
           )}
           <select
             aria-label="Velocidade"

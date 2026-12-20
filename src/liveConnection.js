@@ -206,7 +206,7 @@ export function connectLive(url, clock, setRoom, notify, restore) {
   }
   function check() {
     const now = Date.now();
-    if (!ws) return;
+    if (!ws || document.hidden) return;
     if (
       !rejoining &&
       active?.role === "host" &&
@@ -252,7 +252,8 @@ export function connectLive(url, clock, setRoom, notify, restore) {
       window.removeEventListener("pagehide", offline);
       window.removeEventListener("pageshow", online);
       document.removeEventListener("visibilitychange", online);
-      leave();
+      // Não envia "leave" ao desmontar (troca de aba/rota/StrictMode); só o botão Sair encerra a sala.
+      reset();
       ws?.close();
     },
   };

@@ -100,6 +100,18 @@ export function liveRoom(sockets, read, write, grace) {
       return;
     }
     if (m.type === "leave" && role !== "lobby") {
+      if (role === "host") {
+        // Saída explícita do anfitrião encerra a sala para todos os espectadores.
+        grace?.clear();
+        for (const other of peers)
+          if (read(other)?.role === "guest") {
+            write(other, { role: "lobby" });
+            send(other, {
+              type: "error",
+              error: "O anfitrião encerrou a sala.",
+            });
+          }
+      }
       write(p, { role: "lobby" });
       announce();
       return;

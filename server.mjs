@@ -503,6 +503,17 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       const leader = peers.values().next().value === ws;
       peers.delete(ws);
       if (leader && peers.size) {
+        if (code === 4000) {
+          // Saída explícita do anfitrião encerra a sala para todos.
+          for (const p of [...peers]) {
+            peers.delete(p);
+            try {
+              p.close(4004, "O anfitrião encerrou a sala.");
+            } catch {}
+          }
+          rooms.delete(id);
+          return;
+        }
         const next = peers.values().next().value;
         next.filmState = filmDeparture(ws.filmState, next.filmState, code);
       }

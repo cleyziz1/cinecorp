@@ -690,28 +690,31 @@ export default function Player({
           watchdog = null;
           const replaced = event.code === 4003;
           const removed = event.code === 4001;
-          const denied = event.code === 1008 || event.code === 4004;
+          const closedByHost = event.code === 4004;
+          const denied = event.code === 1008 || closedByHost;
           const waiting =
             !replaced &&
             !removed &&
             !denied &&
             retry.schedule(event.code === 1000 ? 4002 : event.code);
           recovering = waiting;
-          setDetached(removed || replaced);
-          disconnected(!removed && !replaced);
+          setDetached(removed || replaced || closedByHost);
+          disconnected(!removed && !replaced && !closedByHost);
           notice(
             replaced
               ? "Sala retomada em outra aba."
               : removed
                 ? "Você saiu da sala."
-                : waiting
-                  ? "Reconectando à sala…"
-                  : "Sala indisponível.",
+                : closedByHost
+                  ? event.reason || "O anfitrião encerrou a sala."
+                  : waiting
+                    ? "Reconectando à sala…"
+                    : "Sala indisponível.",
           );
           host.current = false;
           remotePlaying.current = false;
           v.pause();
-          if (removed || replaced) {
+          if (removed || replaced || closedByHost) {
             clearTimeout(resumeTimer.current);
             clearInterval(interval);
             v.removeAttribute("src");

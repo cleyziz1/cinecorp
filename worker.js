@@ -461,8 +461,20 @@ export class Room extends DurableObject {
     const saved = ws.deserializeAttachment();
     if (!saved?.film) return;
     ws.serializeAttachment({ retired: true });
-    const next = this.peers()[0];
+    const remaining = this.peers();
+    const next = remaining[0];
     if (next && saved.order < this.order(next)) {
+      if (code === 4000) {
+        // Saída explícita do anfitrião encerra a sala para todos.
+        for (const p of remaining) {
+          p.serializeAttachment({ retired: true });
+          try {
+            p.close(4004, "O anfitrião encerrou a sala.");
+          } catch {}
+        }
+        this.refreshFilm();
+        return;
+      }
       next.serializeAttachment({
         order: this.order(next),
         film: filmDeparture(

@@ -113,10 +113,9 @@ export default function Preview({
     cancelStop();
     if (
       !disabled &&
-      e.pointerType === "mouse" &&
+      e.pointerType !== "touch" &&
       !navigator.connection?.saveData &&
-      matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)")
-        .matches
+      matchMedia("(hover: hover)").matches
     ) {
       preparePlan(movie);
       set(true);

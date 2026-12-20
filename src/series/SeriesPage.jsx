@@ -67,13 +67,27 @@ export default function SeriesPage({
             <section className="dsGrid" aria-label="Catálogo de séries">
               {visible.map(s => {
                 const ep = suggestion(s, status);
+                const epEntry = ep ? status(ep) : {};
                 const done = s.episodes.filter(e => status(e).done).length;
+                const partial = epEntry.done ? 0 : progress(epEntry) / 100;
+                const pct = s.episodes.length
+                  ? Math.min(100, Math.round(((done + partial) / s.episodes.length) * 100))
+                  : 0;
                 return <button className="dsCard" key={s.id} onClick={() => open(s.id)}>
                   <div className="dsArt">
                     <Image src={s.poster} fallback={s.backdrop} title={s.title}/>
                     {favorite(s) && <Heart size={18} fill="currentColor"/>}
-                    {status(ep).resume && <span>Continuar · {code(ep)}</span>}
-                    {done > 0 && <i style={{ width: (done / s.episodes.length * 100) + "%" }}/>}
+                    {epEntry.resume && (
+                      <span>
+                        Continuar · {code(ep)}
+                        {progress(epEntry) > 0 ? ` · ${progress(epEntry)}%` : ""}
+                      </span>
+                    )}
+                    {pct > 0 && (
+                      <div className="dsProgress" aria-hidden="true">
+                        <i className={done >= s.episodes.length ? "isDone" : ""} style={{ width: pct + "%" }}/>
+                      </div>
+                    )}
                   </div>
                   <strong>{s.title}</strong>
                   <small>{[s.year, amount(s.seasons.length,"temporada"), s.episodes.length + " ep."].filter(Boolean).join(" · ")}</small>
@@ -108,7 +122,11 @@ export default function SeriesPage({
               <button className="dsStill" aria-label={"Reproduzir " + code(ep)} onClick={() => play(ep)}>
                 <Image src={ep.still} fallback={selected.poster} title={ep.title}/>
                 <Play size={20} fill="currentColor"/>
-                {progress(entry) > 0 && <i style={{ width: progress(entry) + "%" }}/>}
+                {progress(entry) > 0 && (
+                  <div className="dsProgress" aria-hidden="true">
+                    <i className={entry.done ? "isDone" : ""} style={{ width: progress(entry) + "%" }}/>
+                  </div>
+                )}
               </button>
               <div className="dsInfo">
                 <small>{details.filter(Boolean).join(" · ")}</small>

@@ -28,7 +28,10 @@
 .dsArt img,.dsStill img { transition: transform .25s; }
 .dsCard:hover img,.dsStill:hover img { transform: scale(1.04); }
 .dsArt svg { position: absolute; right: 10px; top: 10px; filter: drop-shadow(0 2px 4px black); }
-.dsArt span:not(.dsInitial) { position: absolute; bottom: 8px; left: 8px; font-size: 12px; padding: 7px; border-radius: 6px; background: #000d; }
+.dsArt span:not(.dsInitial) { position: absolute; bottom: 10px; left: 8px; right: 8px; width: fit-content; max-width: calc(100% - 16px); font-size: 12px; padding: 6px 8px; border-radius: 6px; background: #000d; z-index: 2; }
+.dsProgress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.24); z-index: 2; }
+.dsPage .dsProgress i { height: 100%; position: absolute; bottom: 0; left: 0; background: var(--accent,#ff3557); }
+.dsPage .dsProgress i.isDone { background: #4ade80; }
 .dsPage i { height: 4px; position: absolute; bottom: 0; left: 0; background: var(--accent,#ff3557); }
 .dsInitial { display: grid; height: 100%; place-items: center; font: 800 72px "Barlow Condensed",sans-serif; color: #ffffff64; }
 .dsEmpty { display: grid; justify-items: center; gap: 17px; padding: 72px 24px; text-align: center; }

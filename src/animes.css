@@ -980,6 +980,21 @@
   bottom: 0;
   height: 4px;
   background: rgba(255, 255, 255, 0.24);
+  z-index: 3;
+}
+.animeContinueBadge {
+  position: absolute;
+  left: 8px;
+  bottom: 10px;
+  z-index: 3;
+  max-width: calc(100% - 16px);
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 .animeEpProgressBar {
   height: 100%;

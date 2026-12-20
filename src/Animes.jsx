@@ -686,7 +686,33 @@ export default function Animes({
       ) : filteredAnimes.length > 0 ? (
         <section aria-label="Catálogo de animes">
           <div className="animeStreamingGrid">
-            {filteredAnimes.map((anime) => (
+            {filteredAnimes.map((anime) => {
+              const eps = anime.episodes || [];
+              let doneCount = 0;
+              let latestResume = null;
+              for (const ep of eps) {
+                const row = progressByEp.get(ep.id);
+                if (!row || !row.duration) continue;
+                const pctEp = row.position / row.duration;
+                if (pctEp >= 0.9 || row.done) {
+                  doneCount++;
+                } else if (row.position >= 10) {
+                  if (!latestResume || (row.stamp || 0) > (latestResume.row.stamp || 0)) {
+                    latestResume = { ep, row, pct: Math.min(99, Math.round(pctEp * 100)) };
+                  }
+                }
+              }
+              const overallPct = eps.length
+                ? Math.min(
+                    100,
+                    Math.round(
+                      ((doneCount + (latestResume ? latestResume.pct / 100 : 0)) /
+                        eps.length) *
+                        100,
+                    ),
+                  )
+                : 0;
+              return (
               <button
                 key={anime.id}
                 className="animePosterCard"
@@ -720,6 +746,21 @@ export default function Animes({
                       {anime.seasons.length}T
                     </span>
                   )}
+                  {latestResume && (
+                    <span className="animeContinueBadge">
+                      Continuar · E{String(latestResume.ep.episode).padStart(2, "0")} · {latestResume.pct}%
+                    </span>
+                  )}
+                  {overallPct > 0 && (
+                    <div className="animeEpProgress" aria-hidden="true">
+                      <div
+                        className={`animeEpProgressBar${
+                          eps.length > 0 && doneCount >= eps.length ? " isDone" : ""
+                        }`}
+                        style={{ width: `${overallPct}%` }}
+                      />
+                    </div>
+                  )}
                   <div className="animeCardOverlay" aria-hidden="true">
                     <span>
                       <Play size={22} fill="currentColor" />
@@ -732,7 +773,8 @@ export default function Animes({
                     "Ver episódios"}
                 </small>
               </button>
-            ))}
+              );
+            })}
           </div>
         </section>
       ) : animes.length > 0 ? (

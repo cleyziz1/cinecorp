@@ -455,3 +455,521 @@
   margin-left: auto;
   color: var(--accent);
 }
+
+/* Streaming-grade Drive Animes UI */
+.animeHeaderActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.animeHeaderActions .primary,
+.animeHeaderActions .secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+@keyframes animeSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin {
+  animation: animeSpin 0.9s linear infinite;
+}
+.animeClearSearch {
+  background: none;
+  border: none;
+  color: #a9a7b3;
+  cursor: pointer;
+  padding: 6px;
+  display: inline-flex;
+}
+.animeClearSearch:hover {
+  color: #fff;
+}
+.animeStatusMsg {
+  color: #d6f5d6 !important;
+}
+.animeStreamingGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 22px 18px;
+  margin-top: 24px;
+}
+.animePosterCard {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 0.2s ease;
+}
+.animePosterCard:hover {
+  transform: translateY(-4px);
+}
+.animePosterWrap {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #17171f;
+  border: 1px solid #ffffff1a;
+}
+.animePosterWrap img,
+.animePosterFallback {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.animePosterFallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(155deg, #2a1d24 0%, #16161f 65%, #1e1512 100%);
+  color: #ff9a74;
+}
+.animePosterFallback span {
+  font: 800 32px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.06em;
+  color: #fff;
+  opacity: 0.88;
+}
+.animeEpBadge,
+.animeSeasonBadge {
+  position: absolute;
+  bottom: 10px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(12, 12, 16, 0.86);
+  border: 1px solid #ffffff24;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+}
+.animeEpBadge {
+  left: 10px;
+}
+.animeSeasonBadge {
+  right: 10px;
+  background: rgba(255, 86, 48, 0.9);
+  border-color: transparent;
+}
+.animeCardOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.animeCardOverlay span {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #111;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.animePosterCard:hover .animeCardOverlay,
+.animePosterCard:focus-visible .animeCardOverlay {
+  opacity: 1;
+}
+.animeCardTitle {
+  font-size: 15px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.animeCardSub {
+  color: #9e9ca8;
+  font-size: 12.5px;
+}
+.animeCardSkeleton {
+  aspect-ratio: 2 / 3;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #16161d 25%, #22222d 50%, #16161d 75%);
+  background-size: 200% 100%;
+  animation: animePulse 1.4s ease infinite;
+}
+@keyframes animePulse {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Import panel */
+.animeImportCard {
+  margin: 0 0 24px;
+  padding: 22px;
+  border-radius: 16px;
+  background: #15151c;
+  border: 1px solid #ffffff22;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.animeImportHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.animeImportHead strong {
+  font-size: 18px;
+}
+.animeImportHead p {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: #b4b2be;
+}
+.animeImportHead button {
+  background: #ffffff12;
+  border: none;
+  color: #fff;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.animeImportGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.animeImportCard label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #d0ced9;
+}
+.animeImportCard input,
+.animeImportCard select,
+.animeImportCard textarea {
+  background: #0e0e13;
+  border: 1px solid #ffffff24;
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: #fff;
+  font: inherit;
+}
+.animeImportCard input:focus,
+.animeImportCard select:focus,
+.animeImportCard textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.animeImportFoot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.animeDriveLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffb199;
+  font-size: 13.5px;
+  text-decoration: none;
+}
+.animeDriveLink:hover {
+  text-decoration: underline;
+}
+
+/* Detail / Episode list */
+.animeBackBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff12;
+  border: 1px solid #ffffff1e;
+  color: #fff;
+  padding: 9px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+.animeBackBtn:hover {
+  background: #ffffff22;
+}
+.animeHero {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid #ffffff1a;
+  background: #14141b;
+  margin-bottom: 24px;
+}
+.animeHeroBg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(18px) brightness(0.38);
+  transform: scale(1.08);
+}
+.animeHeroShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(12, 12, 16, 0.94) 0%,
+    rgba(12, 12, 16, 0.78) 55%,
+    rgba(12, 12, 16, 0.65) 100%
+  );
+}
+.animeHeroContent {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 28px;
+  padding: 28px;
+  align-items: center;
+}
+.animeHeroPoster {
+  aspect-ratio: 2 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #ffffff24;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
+}
+.animeHeroPoster img,
+.animeHeroPoster .animePosterFallback {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.animeHeroMeta h2 {
+  font: 800 clamp(34px, 4.5vw, 56px)/1.02 "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  margin: 8px 0 12px;
+}
+.animeBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.animeBadges span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffffff14;
+  border: 1px solid #ffffff20;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.animeSubBadge {
+  color: #a6f0c6 !important;
+  border-color: #a6f0c640 !important;
+}
+.animeWarnBadge {
+  color: #ffd38a;
+  font-size: 11.5px;
+}
+.animeOverview {
+  max-width: 64ch;
+  font-size: 15px !important;
+  line-height: 1.55;
+  color: #d6d4df !important;
+}
+.animeHeroActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+.animeHeroActions .primary,
+.animeHeroActions .secondary,
+.animeLinkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+.animeAdminRow {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.animeDangerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 78, 78, 0.14);
+  border: 1px solid rgba(255, 78, 78, 0.4);
+  color: #ff9c9c;
+  padding: 7px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.animeDangerBtn:hover {
+  background: rgba(255, 78, 78, 0.24);
+}
+.animeSeasonTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.animeSeasonTabs button {
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid #ffffff20;
+  background: #17171f;
+  color: #d2d0dc;
+  cursor: pointer;
+  font-weight: 600;
+}
+.animeSeasonTabs button.active {
+  background: var(--accent);
+  color: #111;
+  border-color: var(--accent);
+}
+.animeEpisodeSection h3 {
+  font-size: 22px;
+  margin: 0 0 14px;
+}
+.animeEpisodeSection h3 small {
+  font-size: 14px;
+  color: #9f9daa;
+  font-weight: 500;
+}
+.animeEpisodeList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.animeEpisodeRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #15151c;
+  border: 1px solid #ffffff16;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.animeEpisodeRow:hover {
+  border-color: #ffffff34;
+  background: #1b1b24;
+}
+.animeEpNumber {
+  font: 800 22px/1 "Barlow Condensed", sans-serif;
+  color: var(--accent);
+  min-width: 34px;
+  text-align: center;
+}
+.animeEpInfo {
+  flex: 1;
+  min-width: 0;
+}
+.animeEpInfo strong {
+  display: block;
+  font-size: 15.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.animeEpMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: #9f9daa;
+  align-items: center;
+}
+.animeEpActions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.animeEpActions .primary,
+.animeEpActions .secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  font-size: 13.5px;
+}
+.animeEmptyState {
+  margin-top: 32px;
+  padding: 54px 28px;
+  border-radius: 20px;
+  border: 1px dashed #ffffff28;
+  background: linear-gradient(160deg, #16161e 0%, #121218 100%);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.animeEmptyState svg {
+  color: var(--accent);
+}
+.animeEmptyState h3 {
+  margin: 0;
+  font-size: 24px;
+}
+.animeEmptyState p {
+  max-width: 56ch;
+  margin: 0;
+}
+.animeEmptyHint {
+  color: #9f9daa;
+  padding: 18px 0;
+}
+@media (max-width: 720px) {
+  .animeHeroContent {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+  .animeHeroPoster {
+    width: 170px;
+  }
+  .animeBadges,
+  .animeHeroActions,
+  .animeAdminRow {
+    justify-content: center;
+  }
+  .animeEpisodeRow {
+    flex-wrap: wrap;
+  }
+  .animeEpActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

@@ -621,12 +621,39 @@ function App() {
       return [...byId.values()];
     });
   };
+  const [animesData, setAnimesData] = use({
+    animes: [],
+    checked: 0,
+    issues: [],
+  });
+  const animeById = useMemo(() => {
+    const map = new Map();
+    for (const anime of animesData.animes || []) {
+      for (const ep of anime.episodes || []) {
+        map.set(ep.id, {
+          ...ep,
+          title: `${anime.title} · ${ep.title}`,
+          animeTitle: anime.title,
+          animeId: anime.id,
+          poster: ep.poster || anime.poster,
+          backdrop: ep.backdrop || anime.backdrop || anime.poster,
+          genres: ["Anime"],
+          isAnime: true,
+          roomDirect: !ep.avi,
+        });
+      }
+    }
+    return map;
+  }, [animesData]);
   const byId = useMemo(() => {
     const map = new Map(films.map((m) => [m.id, m]));
     if (!map.has("a0e9135e88a5") && map.has("c180e27ad599"))
       map.set("a0e9135e88a5", map.get("c180e27ad599"));
+    for (const [id, ep] of animeById) {
+      if (!map.has(id)) map.set(id, ep);
+    }
     return map;
-  }, [films]);
+  }, [films, animeById]);
   const available = (ids) => ids.map((id) => byId.get(id)).filter(Boolean);
   const picks = useMemo(
     () => selection.map((id) => byId.get(id)).filter(Boolean),
@@ -747,18 +774,30 @@ function App() {
     query,
     genre,
   );
-  const next =
-    films
-      .filter(
-        (m) =>
-          collection(film) &&
-          collection(film) === collection(m) &&
-          orderBySaga(m, film) > 0 &&
-          !status(m).started &&
-          status(m).vote !== -1,
-      )
-      .sort(orderBySaga)[0] ||
-    recommend(films, [film], status).find((m) => !status(m).started);
+  const next = useMemo(() => {
+    if (film?.isAnime && film.animeId) {
+      const anime = (animesData.animes || []).find((a) => a.id === film.animeId);
+      const eps = anime?.episodes || [];
+      const idx = eps.findIndex((e) => e.id === film.id);
+      if (idx >= 0 && idx + 1 < eps.length) {
+        return animeById.get(eps[idx + 1].id) || null;
+      }
+      return null;
+    }
+    return (
+      films
+        .filter(
+          (m) =>
+            collection(film) &&
+            collection(film) === collection(m) &&
+            orderBySaga(m, film) > 0 &&
+            !status(m).started &&
+            status(m).vote !== -1,
+        )
+        .sort(orderBySaga)[0] ||
+      recommend(films, [film], status).find((m) => !status(m).started)
+    );
+  }, [film, films, animesData, animeById, status]);
   function mark(m, done) {
     if (!user) return;
     const data = {
@@ -834,7 +873,23 @@ function App() {
         busy = false;
       }
     }
+    async function refreshAnimes() {
+      try {
+        const res = await fetch("/api/animes", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled && json && Array.isArray(json.animes)) {
+          setAnimesData(json);
+        }
+      } catch {
+        /* Mantém o último catálogo de animes carregado. */
+      }
+    }
     refresh();
+    refreshAnimes();
     const timer = setInterval(refresh, 60000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
@@ -864,7 +919,7 @@ function App() {
       return;
     }
     const [id, key] = location.hash.slice(1).split("/");
-    const movie = films.find((x) => x.id === id);
+    const movie = byId.get(id);
     if (movie && location.hash === "#" + movie.id) {
       open("info", movie);
       return;
@@ -876,7 +931,7 @@ function App() {
       preparePlan(movie);
       show("room");
     }
-  }, [films, resolved, user]);
+  }, [films, byId, resolved, user]);
   useEffect(() => {
     if (modal === "play" && resolved && !user) {
       saveAfter({
@@ -1173,7 +1228,25 @@ function App() {
           <InstallPage onClose={() => go("Início")} />
         </Suspense>
       ) : page === "Animes" ? (
-        <Animes />
+        <Animes
+          user={user}
+          animesData={animesData}
+          onAnimesChange={setAnimesData}
+          onRequireLogin={() => open("login")}
+          onWatch={(episode) => {
+            const ep = animeById.get(episode.id) || episode;
+            setRoom("");
+            if (location.hash) history.replaceState(null, "", "/");
+            open("play", ep, { roomKey: "" });
+          }}
+          onWatchTogether={(episode) => {
+            const ep = animeById.get(episode.id) || episode;
+            const key = crypto.randomUUID();
+            setRoom(key);
+            history.replaceState(null, "", "/#" + ep.id + "/" + key);
+            open("room", ep, { roomKey: key });
+          }}
+        />
       ) : home ? (
         <>
           <HeroSection

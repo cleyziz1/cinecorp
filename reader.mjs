@@ -1,6 +1,7 @@
 import { reconcile } from "./inventory.mjs";
 import { converted } from "./drive.mjs";
 import { Metadata } from "./metadata.mjs";
+import { extractFolderId, scanAnimes, scanAnimeFolder } from "./anime-drive.mjs";
 import hints from "./src/audioHints.json" with { type: "json" };
 const api = "https://www.googleapis.com/drive/v3/files";
 const safe = /^[\w-]{10,128}$/;
@@ -66,6 +67,37 @@ export async function children(env, folder, read = get) {
     pageToken = data.nextPageToken;
   } while (pageToken);
   return all;
+}
+export async function getFileMeta(env, fileId, read = get) {
+  if (!safe.test(fileId)) throw Error("folder");
+  const params = new URLSearchParams({
+    fields: "id,name,mimeType,capabilities(canDownload)",
+  });
+  const r = await read(env, api + "/" + fileId + "?" + params, {
+    signal: AbortSignal.timeout(8000),
+  });
+  return r.json();
+}
+export async function coverStream(env, fileId, signal, read = get) {
+  if (!safe.test(fileId)) return new Response(null, { status: 404 });
+  const r = await read(env, api + "/" + fileId + "?alt=media", { signal });
+  if (!r.ok) {
+    await r.body?.cancel();
+    return new Response(null, { status: 404 });
+  }
+  const type = r.headers.get("content-type");
+  const safeType =
+    type && /^image\/(jpeg|png|webp|gif)$/i.test(type.split(";")[0].trim())
+      ? type
+      : "image/jpeg";
+  return new Response(r.body, {
+    status: 200,
+    headers: {
+      "content-type": safeType,
+      "x-content-type-options": "nosniff",
+      "cache-control": "public, max-age=3600",
+    },
+  });
 }
 export async function scan(env, previous = {}) {
   const root = JSON.parse(env.CINECORP_READER).folder;
@@ -309,7 +341,220 @@ export class Directory {
       },
     };
   }
+  loadAnimes() {
+    if (this.animeCache) return this.animeCache;
+    const db = this.storage.kv;
+    const n = db.get("anime_pages");
+    this.animeCache = n
+      ? JSON.parse(
+          Array.from({ length: n }, (_, i) => db.get("anime_part" + i)).join(""),
+        )
+      : { checked: 0, animes: [], episodesById: {}, covers: {}, issues: [] };
+    return this.animeCache;
+  }
+  saveAnimes(data) {
+    const db = this.storage.kv;
+    const s = JSON.stringify(data),
+      size = 24000,
+      n = Math.ceil(s.length / size);
+    const oldPages = db.get("anime_pages") || 0;
+    this.storage.transactionSync(() => {
+      for (let i = 0; i < n; i++)
+        db.put("anime_part" + i, s.slice(i * size, (i + 1) * size));
+      for (let i = n; i < oldPages; i++) db.delete("anime_part" + i);
+      db.put("anime_pages", n);
+    });
+    this.animeCache = data;
+  }
+  animeFolders() {
+    return this.storage.kv.get("anime_folders") || [];
+  }
+  async refreshAnimes(force = false) {
+    if (this.animeBusy) return this.animeBusy;
+    const prior = this.loadAnimes();
+    const now = Date.now();
+    const minInterval = force ? 8000 : 120000;
+    if (prior.checked && now - prior.checked < minInterval) return prior;
+    this.animeBusy = (async () => {
+      try {
+        const data = await scanAnimes(
+          this.env,
+          this.animeFolders(),
+          children,
+          getFileMeta,
+        );
+        this.saveAnimes(data);
+        return data;
+      } catch (e) {
+        return {
+          ...prior,
+          issues: [
+            ...(prior.issues || []),
+            warnings[e.message] || "Falha ao ler animes do Drive.",
+          ].slice(-5),
+        };
+      } finally {
+        this.animeBusy = null;
+      }
+    })();
+    return this.animeBusy;
+  }
   async respond(action, data, keepAlive) {
+    if (action === "animes" || action === "syncAnimes") {
+      if (!this.env.CINECORP_READER)
+        return Response.json({
+          animes: [],
+          checked: 0,
+          issues: ["Leitura do Drive não configurada."],
+          folders: [],
+        });
+      const result = await this.refreshAnimes(action === "syncAnimes");
+      return Response.json({
+        animes: result.animes || [],
+        checked: result.checked || 0,
+        issues: result.issues || [],
+        folders: this.animeFolders().map((f) => ({
+          folderId: f.folderId,
+          title: f.title,
+        })),
+      });
+    }
+    if (action === "importAnimeFolder") {
+      if (!this.env.CINECORP_READER)
+        return Response.json({ error: "Leitura do Drive não configurada." });
+      const folderId = extractFolderId(data?.folder || data?.url || "");
+      if (!folderId)
+        return Response.json({
+          error: "Cole um link ou ID válido de pasta do Google Drive.",
+        });
+      try {
+        const info = await getFileMeta(this.env, folderId);
+        if (info.mimeType !== "application/vnd.google-apps.folder")
+          return Response.json({
+            error: "O link precisa ser de uma pasta do Google Drive.",
+          });
+        const customTitle =
+          typeof data?.title === "string" && data.title.trim()
+            ? data.title.trim().slice(0, 120)
+            : "";
+        const customPoster =
+          typeof data?.poster === "string" &&
+          /^https:\/\/[\w.-]+\/.+/.test(data.poster.trim()) &&
+          data.poster.trim().length <= 500
+            ? data.poster.trim()
+            : "";
+        const customOverview =
+          typeof data?.overview === "string"
+            ? data.overview.trim().slice(0, 600)
+            : "";
+        const customYear =
+          typeof data?.year === "string" && /^\d{4}$/.test(data.year.trim())
+            ? data.year.trim()
+            : "";
+        const customLanguage =
+          typeof data?.language === "string" &&
+          ["Legendado", "Dublado", "Dual Áudio"].includes(data.language.trim())
+            ? data.language.trim()
+            : "";
+
+        // Valida lendo a pasta antes de salvar
+        const preview = await scanAnimeFolder(
+          this.env,
+          folderId,
+          customTitle || info.name,
+          children,
+          {
+            title: customTitle || info.name,
+            poster: customPoster,
+            overview: customOverview,
+            year: customYear,
+            language: customLanguage,
+            source: "import",
+          },
+        );
+        const folders = this.animeFolders().filter(
+          (f) => f.folderId !== folderId,
+        );
+        folders.unshift({
+          folderId,
+          title: customTitle || info.name,
+          poster: customPoster,
+          overview: customOverview,
+          year: customYear,
+          language: customLanguage,
+        });
+        this.storage.kv.put("anime_folders", folders.slice(0, 60));
+
+        // Atualiza índice imediatamente com o anime recém-importado
+        const prior = this.loadAnimes();
+        const nextAnimes = [
+          preview.anime,
+          ...(prior.animes || []).filter((a) => a.folderId !== folderId),
+        ].sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
+        const nextEpisodes = { ...(prior.episodesById || {}) };
+        for (const row of preview.rows) nextEpisodes[row.movie.id] = row;
+        const nextCovers = { ...(prior.covers || {}) };
+        for (const cid of preview.coverIds) nextCovers[cid] = true;
+        const next = {
+          checked: Date.now(),
+          animes: nextAnimes,
+          episodesById: nextEpisodes,
+          covers: nextCovers,
+          issues: preview.anime.episodeCount
+            ? []
+            : [
+                `${preview.anime.title}: pasta adicionada, mas nenhum vídeo foi encontrado ainda.`,
+              ],
+        };
+        this.saveAnimes(next);
+        return Response.json({
+          imported: preview.anime,
+          animes: next.animes,
+          checked: next.checked,
+          issues: next.issues,
+        });
+      } catch (e) {
+        return Response.json({
+          error:
+            warnings[e.message] ||
+            "Não foi possível acessar esta pasta. Confira se ela está compartilhada com a conta do Drive.",
+        });
+      }
+    }
+    if (action === "removeAnime") {
+      const folderId = extractFolderId(data?.folderId || "");
+      if (!folderId) return Response.json({ error: "Pasta inválida." });
+      const folders = this.animeFolders().filter(
+        (f) => f.folderId !== folderId,
+      );
+      this.storage.kv.put("anime_folders", folders);
+      const prior = this.loadAnimes();
+      const removed = (prior.animes || []).find((a) => a.folderId === folderId);
+      const nextAnimes = (prior.animes || []).filter(
+        (a) => a.folderId !== folderId,
+      );
+      const nextEpisodes = { ...(prior.episodesById || {}) };
+      if (removed) {
+        for (const ep of removed.episodes || []) delete nextEpisodes[ep.id];
+      }
+      const next = {
+        ...prior,
+        checked: Date.now(),
+        animes: nextAnimes,
+        episodesById: nextEpisodes,
+      };
+      this.saveAnimes(next);
+      return Response.json({
+        animes: next.animes,
+        checked: next.checked,
+        issues: next.issues || [],
+      });
+    }
+    if (action.startsWith("animeCover:")) {
+      const fileId = action.slice("animeCover:".length);
+      const allowed = !!this.loadAnimes().covers?.[fileId];
+      return Response.json({ allowed });
+    }
     if (action === "sound") {
       const row = this.playback(
         this.load().rows.find((r) => r.movie.id === data.id),
@@ -450,7 +695,9 @@ export class Directory {
       return Response.json(null);
     }
     return Response.json(
-      this.playback(rows.find((r) => r.movie.id === action)) || null,
+      this.playback(rows.find((r) => r.movie.id === action)) ||
+        this.loadAnimes().episodesById?.[action] ||
+        null,
     );
   }
 }

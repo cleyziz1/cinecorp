@@ -1,461 +1,679 @@
-import { otherVideo, fileInvite, localVideo, findShorts } from "./otherAnime";
-import { SeriesGrid, Episodes } from "./AnimeSeries";
-import { episodeFor, filterSeries } from "./freeAnime";
-import AnimeDuo, { animeInvite } from "./AnimeDuo";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
-  ArrowUpRight,
-  Search,
   Play,
+  UsersRound,
+  Search,
+  FolderPlus,
+  RefreshCw,
+  ArrowLeft,
+  Subtitles,
+  Trash2,
   X,
+  ExternalLink,
   TvMinimalPlay,
-  Compass,
-  Maximize,
+  Sparkles,
 } from "lucide-react";
-import { animeSource, provider } from "./anime";
+import { request } from "./Control";
+import { mediaOrigin } from "./settings";
 import "./animes.css";
-// O navegador oferece a instalação uma vez, antes de a central ser aberta.
 import "./install/prompt";
-const shows = [
-  [
-    "38HUKzKrA7Q",
-    "The Beginning After the End",
-    "Crunchyroll Brasil",
-    "Legendado",
-  ],
-  ["5fUa75OWUlY", "Yu-Gi-Oh! Duel Monsters", "Yu-Gi-Oh! Oficial", "Dublado"],
-  ["TK9KOftlvSQ", "Beyblade Burst", "Beyblade Brasil", "Dublado"],
-  [
-    "JVSGq3SPNvE",
-    "May I Ask for One Final Thing?",
-    "Crunchyroll Brasil",
-    "Dublado e legendado",
-  ],
-  ["YJgP0fVhqKo", "Beyblade", "Beyblade Brasil", "Dublado"],
-  [
-    "MJT5Cuo1Y1E",
-    "An Adventurer’s Daily Grind at Age 29",
-    "Crunchyroll Brasil",
-    "Legendado",
-  ],
-];
-export default function Animes({ initialQuery = "" }) {
-  const [invite, setInvite] = useState(animeInvite);
-  const [catalog, setCatalog] = useState(
-    !invite?.slug && invite?.key !== "tab",
+
+const DRIVE_ANIMES_URL =
+  "https://drive.google.com/drive/folders/1vcZh49MRN62DWjsUvCsoNU9nj2PalK7y";
+
+function formatDuration(minutes) {
+  if (!minutes) return "";
+  if (minutes >= 60) {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return m ? `${h}h ${m}min` : `${h}h`;
+  }
+  return `${minutes} min`;
+}
+
+function initials(title) {
+  return String(title || "A")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || "")
+    .join("");
+}
+
+function Poster({ anime, className = "" }) {
+  const [broken, setBroken] = useState(false);
+  if (anime.poster && !broken) {
+    return (
+      <img
+        src={anime.poster}
+        alt={`Capa de ${anime.title}`}
+        loading="lazy"
+        className={className}
+        onError={() => setBroken(true)}
+      />
+    );
+  }
+  return (
+    <div className={`animePosterFallback ${className}`} aria-hidden="true">
+      <TvMinimalPlay size={34} />
+      <span>{initials(anime.title)}</span>
+    </div>
   );
-  const [collection, showCollection] = useState("");
-  const [language, filter] = useState("");
-  const [value, setValue] = useState(invite ? "" : initialQuery),
-    [active, set] = useState(
-      invite
-        ? otherVideo(invite.key) ||
-            episodeFor(invite.key) || { title: "Convite para assistir junto" }
-        : null,
-    ),
-    [error, warn] = useState("");
+}
 
-  const [asked, setAsked] = useState(initialQuery);
-  if (asked !== initialQuery) {
-    setAsked(initialQuery);
-    if (!invite) {
-      setCatalog(true);
-      showCollection("");
-      filter("");
-      setValue(initialQuery);
-    }
-  }
+export default function Animes({
+  user,
+  onWatch,
+  onWatchTogether,
+  onRequireLogin,
+  animesData,
+  onAnimesChange,
+}) {
+  const isAdmin = !!user?.admin;
+  const [localData, setLocalData] = useState(
+    () => animesData || { animes: [], checked: 0, issues: [] },
+  );
+  const data = animesData || localData;
+  const updateData = useCallback(
+    (next) => {
+      if (onAnimesChange) onAnimesChange(next);
+      else setLocalData(next);
+    },
+    [onAnimesChange],
+  );
 
-  const waiting = invite && fileInvite(invite.key) && !active?.file;
-  useEffect(() => {
-    const url = active?.file && active.embed;
-    return () => {
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [active?.embed]);
-  async function pickFile(e) {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
+  const [loading, setLoading] = useState(!data.checked);
+  const [syncing, setSyncing] = useState(false);
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState(null);
+  const [season, setSeason] = useState(null);
+  const [showImport, setShowImport] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  // Form fields for folder import
+  const [folderUrl, setFolderUrl] = useState("");
+  const [customTitle, setCustomTitle] = useState("");
+  const [customYear, setCustomYear] = useState("");
+  const [customLanguage, setCustomLanguage] = useState("Legendado");
+  const [customPoster, setCustomPoster] = useState("");
+  const [customOverview, setCustomOverview] = useState("");
+
+  const fetchAnimes = useCallback(async () => {
     try {
-      const video = await localVideo(file);
-      if (waiting && video.id !== invite.key) {
-        warn(
-          "O arquivo não corresponde ao convite. Selecione a mesma cópia do episódio.",
-        );
-        return;
-      }
-      if (!waiting && invite) close();
-      pending.current?.abort();
-      warn("");
-      set({ ...video, embed: URL.createObjectURL(file) });
-    } catch {
-      warn("Não foi possível ler o arquivo selecionado.");
-    }
-  }
-  const stage = useRef(null);
-
-  const pending = useRef(null);
-  const panel = useRef(null);
-  useEffect(() => {
-    if (active?.embed || invite)
-      panel.current?.scrollIntoView({ block: "start" });
-  }, [active?.embed, invite]);
-  useEffect(() => () => pending.current?.abort(), []);
-  useEffect(() => {
-    if (invite?.slug)
-      open(provider + "episodio/" + invite.slug + "/", null, false, true);
-  }, [invite]);
-  function close() {
-    if (invite) {
-      setInvite(null);
-      history.replaceState(null, "", "/");
-    }
-    pending.current?.abort();
-    set(null);
-  }
-
-  function choose(id) {
-    const item = otherVideo(id) || episodeFor(id);
-    if (!item) return;
-    if (invite) close();
-    pending.current?.abort();
-    warn("");
-    set(item);
-  }
-  async function open(input, title, next = false, joining = false) {
-    if (invite && !joining) close();
-    const source = animeSource(input);
-    if (!source) {
-      warn(
-        "Digite o nome de um anime ou cole um link de animesonlinecc.to, do Vimeo ou do YouTube.",
-      );
-      return;
-    }
-    warn("");
-
-    pending.current?.abort();
-    window.scrollTo(0, 0);
-    if (source.video) {
-      setCatalog(true);
-      set(
-        otherVideo(source.id) ||
-          episodeFor(new URL(source.url).searchParams.get("v")) || {
-            ...source,
-            title: title || source.title,
-          },
-      );
-      return;
-    }
-    setCatalog(false);
-    const controller = new AbortController();
-    pending.current = controller;
-    const url = new URL(source.url);
-    const listing =
-      active?.episode &&
-      active.embed &&
-      !invite &&
-      url.pathname.startsWith("/anime/");
-    next ||=
-      active?.episode &&
-      active.embed &&
-      !invite &&
-      url.pathname.startsWith("/episodio/");
-    if (!next && !listing) set({ ...source, loading: true });
-    try {
-      const response = await fetch(
-        "/api/anime?" +
-          new URLSearchParams({
-            path:
-              url.pathname === "/" ? url.pathname + url.search : url.pathname,
-          }),
-        { signal: controller.signal },
-      );
-      const result = await response.json();
-      if (controller.signal.aborted) return;
-      if (listing) {
-        if (response.ok && result.items?.length)
-          set((prev) => ({ ...prev, choices: result.items }));
-        else warn("Não foi possível listar os episódios.");
-        return;
-      }
-      if (next) {
-        if (!response.ok || !result.episode || !result.embed) {
-          warn(
-            result.error ||
-              "Este episódio não tem um player disponível. A sala continua aberta.",
-          );
-          return false;
-        }
-        set({ ...source, ...result });
-        return true;
-      }
-      if (!response.ok)
-        set({
-          ...source,
-          message: result.error || "Não foi possível abrir este link.",
-        });
-      else set({ ...source, ...result });
-    } catch {
-      if (controller.signal.aborted) return;
-      if (next || listing) {
-        warn("Falha ao carregar o episódio. Tente de novo.");
-        return false;
-      }
-      set({
-        ...source,
-        message: "Não foi possível carregar. Tente novamente ou abra no site.",
+      const res = await fetch(mediaOrigin(location.origin) + "/api/animes", {
+        cache: "no-store",
       });
+      if (!res.ok) throw Error("Falha ao carregar animes.");
+      const json = await res.json();
+      updateData(json);
+      setError("");
+    } catch {
+      setError("Não foi possível carregar os animes do Drive agora.");
+    } finally {
+      setLoading(false);
+    }
+  }, [updateData]);
+
+  useEffect(() => {
+    fetchAnimes();
+  }, [fetchAnimes]);
+
+  const animes = useMemo(() => data.animes || [], [data.animes]);
+  const selected = useMemo(
+    () => animes.find((a) => a.id === selectedId) || null,
+    [animes, selectedId],
+  );
+
+  useEffect(() => {
+    if (selected) {
+      const firstSeason = selected.seasons?.[0] ?? 1;
+      setSeason((prev) =>
+        selected.seasons?.includes(prev) ? prev : firstSeason,
+      );
+    }
+  }, [selected]);
+
+  const filteredAnimes = useMemo(() => {
+    const q = query
+      .trim()
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase();
+    if (!q) return animes;
+    return animes.filter((a) =>
+      String(a.title || "")
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [animes, query]);
+
+  const visibleEpisodes = useMemo(() => {
+    if (!selected) return [];
+    const list = selected.episodes || [];
+    if ((selected.seasons?.length || 0) <= 1) return list;
+    return list.filter((ep) => ep.season === season);
+  }, [selected, season]);
+
+  async function handleSync() {
+    if (syncing) return;
+    setSyncing(true);
+    setError("");
+    setStatus("Sincronizando pasta Animes do Drive…");
+    try {
+      if (isAdmin) {
+        const res = await request({ action: "syncAnimes" });
+        if (res.error) throw Error(res.error);
+        updateData(res);
+      } else {
+        await fetchAnimes();
+      }
+      setStatus("Catálogo de animes atualizado.");
+    } catch (e) {
+      setError(e.message || "Falha ao sincronizar animes.");
+      setStatus("");
+    } finally {
+      setSyncing(false);
     }
   }
+
+  async function handleImport(e) {
+    e.preventDefault();
+    if (busy || !folderUrl.trim()) return;
+    setBusy(true);
+    setError("");
+    setStatus("Lendo pasta do Drive e organizando episódios…");
+    try {
+      const res = await request({
+        action: "importAnimeFolder",
+        folder: folderUrl.trim(),
+        title: customTitle.trim(),
+        year: customYear.trim(),
+        language: customLanguage,
+        poster: customPoster.trim(),
+        overview: customOverview.trim(),
+      });
+      if (res.error) throw Error(res.error);
+      updateData({
+        animes: res.animes || [],
+        checked: res.checked || Date.now(),
+        issues: res.issues || [],
+      });
+      const count = res.imported?.episodeCount ?? 0;
+      setStatus(
+        `"${res.imported?.title}" adicionado com ${count} ${
+          count === 1 ? "episódio" : "episódios"
+        }.`,
+      );
+      setFolderUrl("");
+      setCustomTitle("");
+      setCustomYear("");
+      setCustomPoster("");
+      setCustomOverview("");
+      setShowImport(false);
+      if (res.imported?.id) setSelectedId(res.imported.id);
+    } catch (e) {
+      setError(e.message || "Não foi possível importar esta pasta.");
+      setStatus("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRemove(anime) {
+    if (busy) return;
+    if (
+      !window.confirm(
+        `Remover "${anime.title}" da aba Animes? Os arquivos no Google Drive não serão apagados.`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await request({
+        action: "removeAnime",
+        folderId: anime.folderId,
+      });
+      if (res.error) throw Error(res.error);
+      updateData({
+        animes: res.animes || [],
+        checked: res.checked || Date.now(),
+        issues: res.issues || [],
+      });
+      setSelectedId(null);
+      setStatus(`"${anime.title}" removido da lista.`);
+    } catch (e) {
+      setError(e.message || "Falha ao remover anime.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function playEpisode(episode, anime, together = false) {
+    if (!user) {
+      onRequireLogin?.();
+      return;
+    }
+    if (together) onWatchTogether?.(episode, anime);
+    else onWatch?.(episode, anime);
+  }
+
+  // Tela de detalhes do anime selecionado + lista de episódios
+  if (selected) {
+    const firstEp = selected.episodes?.[0];
+    return (
+      <main className="animePage animeDetailPage">
+        <button
+          className="animeBackBtn"
+          onClick={() => {
+            setSelectedId(null);
+            setError("");
+          }}
+        >
+          <ArrowLeft size={18} />
+          Voltar aos animes
+        </button>
+
+        <section className="animeHero">
+          {selected.backdrop && (
+            <img
+              className="animeHeroBg"
+              src={selected.backdrop}
+              alt=""
+              aria-hidden="true"
+            />
+          )}
+          <div className="animeHeroShade" aria-hidden="true" />
+          <div className="animeHeroContent">
+            <div className="animeHeroPoster">
+              <Poster anime={selected} />
+            </div>
+            <div className="animeHeroMeta">
+              <div className="eyebrow">
+                <span>///</span> ANIME · CINE POMPEIA
+              </div>
+              <h2>{selected.title}</h2>
+              <div className="animeBadges">
+                {selected.year && <span>{selected.year}</span>}
+                {selected.language && <span>{selected.language}</span>}
+                <span>
+                  {selected.episodeCount}{" "}
+                  {selected.episodeCount === 1 ? "episódio" : "episódios"}
+                </span>
+                {(selected.seasons?.length || 0) > 1 && (
+                  <span>{selected.seasons.length} temporadas</span>
+                )}
+                {selected.subtitleCount > 0 && (
+                  <span className="animeSubBadge">
+                    <Subtitles size={14} /> Legendas disponíveis
+                  </span>
+                )}
+              </div>
+              {selected.overview && (
+                <p className="animeOverview">{selected.overview}</p>
+              )}
+              {firstEp && (
+                <div className="animeHeroActions">
+                  <button
+                    className="primary"
+                    onClick={() => playEpisode(firstEp, selected, false)}
+                  >
+                    <Play size={18} fill="currentColor" />
+                    Assistir Episódio {firstEp.episode}
+                  </button>
+                  <button
+                    className="secondary"
+                    onClick={() => playEpisode(firstEp, selected, true)}
+                  >
+                    <UsersRound size={18} />
+                    Assistir junto
+                  </button>
+                </div>
+              )}
+              {isAdmin && (
+                <div className="animeAdminRow">
+                  <button
+                    className="animeDangerBtn"
+                    disabled={busy}
+                    onClick={() => handleRemove(selected)}
+                  >
+                    <Trash2 size={15} />
+                    Remover da lista
+                  </button>
+                  <a
+                    href={`https://drive.google.com/drive/folders/${selected.folderId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="animeDriveLink"
+                  >
+                    Abrir pasta no Drive <ExternalLink size={14} />
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {(selected.seasons?.length || 0) > 1 && (
+          <div className="animeSeasonTabs" role="tablist" aria-label="Temporadas">
+            {selected.seasons.map((s) => (
+              <button
+                key={s}
+                role="tab"
+                aria-selected={season === s}
+                className={season === s ? "active" : ""}
+                onClick={() => setSeason(s)}
+              >
+                Temporada {s}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <section className="animeEpisodeSection">
+          <div className="animeEpisodeHeader">
+            <h3>
+              Episódios{" "}
+              <small>
+                ({visibleEpisodes.length}{" "}
+                {visibleEpisodes.length === 1 ? "disponível" : "disponíveis"})
+              </small>
+            </h3>
+          </div>
+
+          {!visibleEpisodes.length ? (
+            <p className="animeEmptyHint">
+              Nenhum arquivo de vídeo encontrado nesta pasta ainda. Adicione os
+              episódios no Google Drive e clique em Sincronizar.
+            </p>
+          ) : (
+            <ol className="animeEpisodeList">
+              {visibleEpisodes.map((ep) => (
+                <li key={ep.id} className="animeEpisodeRow">
+                  <div className="animeEpNumber">
+                    {String(ep.episode).padStart(2, "0")}
+                  </div>
+                  <div className="animeEpInfo">
+                    <strong>{ep.title}</strong>
+                    <div className="animeEpMeta">
+                      {ep.quality > 0 && <span>{ep.quality}p</span>}
+                      {ep.minutes > 0 && <span>{formatDuration(ep.minutes)}</span>}
+                      {ep.subtitles?.length > 0 && (
+                        <span className="animeSubBadge">
+                          <Subtitles size={13} />{" "}
+                          {ep.subtitles.map((s) => s.label).join(" · ")}
+                        </span>
+                      )}
+                      {ep.avi && <span className="animeWarnBadge">AVI</span>}
+                    </div>
+                  </div>
+                  <div className="animeEpActions">
+                    <button
+                      className="primary"
+                      onClick={() => playEpisode(ep, selected, false)}
+                    >
+                      <Play size={15} fill="currentColor" />
+                      Assistir
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => playEpisode(ep, selected, true)}
+                      title="Abrir sala sincronizada para assistir junto"
+                    >
+                      <UsersRound size={15} />
+                      <span>Junto</span>
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="animePage">
       <div className="animeIntro">
         <div>
           <div className="eyebrow">
-            <span>///</span> CINECORP
+            <span>///</span> CINE POMPEIA
           </div>
-          <h2>
-            {invite && active?.show?.kind === "series" ? "Séries" : "Animes"}
-          </h2>
+          <h2>Animes</h2>
         </div>
-        <button
-          className="secondary"
-          onClick={() => {
-            setCatalog(false);
-            setValue("");
-            open(provider);
-          }}
-        >
-          <Compass size={18} />
-          Explorar Animes Online
-        </button>
-      </div>
-
-      <div className="animeTabs">
-        <button
-          aria-pressed={catalog}
-          onClick={() => {
-            setCatalog(true);
-            setValue("");
-            warn("");
-            if (active && !active.video && !invite) close();
-          }}
-        >
-          Em dupla · Grátis
-        </button>
-        <button
-          aria-pressed={!catalog}
-          onClick={() => {
-            setCatalog(false);
-            setValue("");
-            warn("");
-          }}
-        >
-          Animes Online
-        </button>
-      </div>
-      <form
-        className="animeForm"
-        onSubmit={(e) => {
-          e.preventDefault();
-
-          if (catalog && animeSource(value)?.url.startsWith(provider + "?")) {
-            const results =
-              collection && collection !== "YouTube"
-                ? []
-                : filterSeries(value, language);
-            const shorts =
-              language || collection === "YouTube"
-                ? []
-                : findShorts(value).filter(
-                    (item) =>
-                      !collection ||
-                      collection === (item.src ? "Wikimedia" : "Vimeo"),
-                  );
-            if (results.length + shorts.length === 1)
-              choose(shorts[0]?.id || results[0].ids[0]);
-            else document.querySelector(".freeAnime")?.scrollIntoView();
-            return;
-          }
-          open(value);
-        }}
-      >
-        <label>
-          <Search size={21} />
-          <input
-            required
-            aria-label="Nome do anime ou link"
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-              warn("");
-            }}
-            placeholder={
-              catalog
-                ? "Pesquisar ou colar link do Vimeo ou YouTube"
-                : "Buscar anime ou colar link do episódio"
-            }
-          />
-        </label>
-        <button className="primary">{catalog ? "Buscar" : "Abrir"}</button>
-      </form>
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : (
-        <p>
-          {catalog
-            ? "Escolha uma série e clique em Assistir junto. Cada pessoa usa o próprio player, sem extensão ou compartilhamento de tela."
-            : "O Animes Online exige extensão ou compartilhamento para assistir em dupla. Para entrar só com o convite, use Em dupla · Grátis."}
-        </p>
-      )}
-      {catalog && (!invite || waiting) && (
-        <div className="animeFile">
-          <label>
-            Escolher arquivo local
-            <input
-              type="file"
-              aria-label="Escolher arquivo local"
-              accept="video/mp4,video/webm,.mp4,.webm"
-              onChange={pickFile}
-            />
-          </label>
-          <span>
-            {waiting
-              ? "Selecione a mesma cópia do episódio que o anfitrião usou para abrir a sala."
-              : "Se os dois tiverem o mesmo MP4 ou WebM, cada um pode abrir a sua cópia. O arquivo fica no aparelho."}
-          </span>
-        </div>
-      )}
-      {active && !waiting && (
-        <section ref={panel} className="animeStage">
-          <div className="animeBar">
-            <strong>{active.title}</strong>
-            {active.url && (
-              <a href={active.url} target="_blank" rel="noopener noreferrer">
-                Abrir no site <ArrowUpRight size={17} />
-              </a>
-            )}
-            {(active.embed || (invite && !invite.slug)) && (
+        <div className="animeHeaderActions">
+          {isAdmin && (
+            <>
               <button
-                aria-label="Tela cheia"
-                onClick={() =>
-                  stage.current
-                    ?.requestFullscreen?.()
-                    .catch(() =>
-                      warn(
-                        "Use a opção Abrir no site para assistir em tela cheia.",
-                      ),
-                    )
-                }
+                className="primary"
+                onClick={() => {
+                  setShowImport((v) => !v);
+                  setError("");
+                }}
               >
-                <Maximize size={18} />
+                <FolderPlus size={18} />
+                Adicionar pasta do Drive
               </button>
-            )}
-            <button aria-label="Fechar episódio" onClick={close}>
-              <X size={22} />
+              <button
+                className="secondary"
+                disabled={syncing}
+                onClick={handleSync}
+              >
+                <RefreshCw size={17} className={syncing ? "spin" : ""} />
+                {syncing ? "Sincronizando…" : "Sincronizar Drive"}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {showImport && isAdmin && (
+        <form className="animeImportCard" onSubmit={handleImport}>
+          <div className="animeImportHead">
+            <div>
+              <strong>Importar anime inteiro por pasta do Drive</strong>
+              <p>
+                Cole o link de uma pasta com os episódios. O sistema detecta
+                temporadas, capa (<code>capa.jpg</code> / <code>poster.png</code>),
+                fundo (<code>fundo.jpg</code>) e legendas (<code>.srt</code> /{" "}
+                <code>.vtt</code>) automaticamente.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Fechar importação"
+              onClick={() => setShowImport(false)}
+            >
+              <X size={18} />
             </button>
           </div>
-          {active.loading && <p role="status">Carregando…</p>}
-          {active.message && <p role="alert">{active.message}</p>}
-          {(active.embed || (invite && !invite.slug)) && (
-            <AnimeDuo
-              key={
-                invite?.id ||
-                active.show?.ids[0] ||
-                (active.video
-                  ? active.file
-                    ? active.embed
-                    : active.id || active.url
-                  : "episode")
-              }
-              openEpisode={(slug) =>
-                open(provider + "episodio/" + slug + "/", null, true, true)
-              }
-              onEpisode={(id) => set(episodeFor(id))}
-              active={active}
-              stage={stage}
-              invite={invite}
-              leave={close}
+          <label className="animeFieldFull">
+            Link ou ID da pasta no Google Drive *
+            <input
+              required
+              value={folderUrl}
+              onChange={(e) => setFolderUrl(e.target.value)}
+              placeholder="https://drive.google.com/drive/folders/..."
             />
-          )}
-          {active.show && (
-            <Episodes active={active} choose={choose} guest={!!invite} />
-          )}
-          {active.episode && !active.embed && (
-            <p role="status">
-              Este episódio não oferece um player compatível. Use “Abrir no
-              site” para assistir.
-            </p>
-          )}
-          {!invite?.slug && active.items?.length > 0 && (
-            <div className="animeLinks">
-              {active.choices && (
-                <button onClick={() => set({ ...active, choices: null })}>
-                  Voltar à navegação
-                </button>
-              )}
-              {(active.choices || active.items).map((item) => (
-                <button
-                  key={item.url}
-                  onClick={() =>
-                    open(
-                      item.url,
-                      null,
-                      active.episode && item.url.includes("/episodio/"),
-                    )
-                  }
-                >
-                  {item.title}
-                </button>
-              ))}
-            </div>
-          )}
-          {!active.episode && active.items?.length === 0 && (
-            <p role="status">Nenhum resultado encontrado. Tente outro nome.</p>
-          )}
-        </section>
-      )}
-      {catalog && (
-        <SeriesGrid
-          collection={collection}
-          showCollection={showCollection}
-          language={language}
-          filter={filter}
-          query={value.includes("://") ? "" : value}
-          choose={choose}
-        />
-      )}
-      {(!catalog || (!value && !language && !collection)) && (
-        <>
-          <h3>
-            <TvMinimalPlay size={24} />
-            Primeiros episódios
-          </h3>
-          <div className="animeGrid">
-            {shows.map(([id, title, channel, language]) => (
-              <button
-                key={id}
-                onClick={() => open("https://youtu.be/" + id, title)}
+          </label>
+          <div className="animeImportGrid">
+            <label>
+              Título (opcional — usa o nome da pasta)
+              <input
+                value={customTitle}
+                onChange={(e) => setCustomTitle(e.target.value)}
+                placeholder="Ex.: Frieren e a Jornada para o Além"
+                maxLength={120}
+              />
+            </label>
+            <label>
+              Ano (opcional)
+              <input
+                value={customYear}
+                onChange={(e) => setCustomYear(e.target.value)}
+                placeholder="Ex.: 2023"
+                pattern="\d{4}"
+                maxLength={4}
+              />
+            </label>
+            <label>
+              Áudio / Legenda
+              <select
+                value={customLanguage}
+                onChange={(e) => setCustomLanguage(e.target.value)}
               >
-                <div>
-                  <img
-                    alt=""
-                    loading="lazy"
-                    src={"https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"}
-                  />
-                  <span>
-                    <Play size={16} fill="currentColor" />
+                <option value="Legendado">Legendado</option>
+                <option value="Dublado">Dublado</option>
+                <option value="Dual Áudio">Dual Áudio</option>
+              </select>
+            </label>
+            <label>
+              URL da capa (opcional — se não houver capa.jpg na pasta)
+              <input
+                type="url"
+                value={customPoster}
+                onChange={(e) => setCustomPoster(e.target.value)}
+                placeholder="https://..."
+              />
+            </label>
+          </div>
+          <label className="animeFieldFull">
+            Sinopse (opcional)
+            <textarea
+              rows={2}
+              value={customOverview}
+              onChange={(e) => setCustomOverview(e.target.value)}
+              placeholder="Resumo curto do anime…"
+              maxLength={600}
+            />
+          </label>
+          <div className="animeImportFoot">
+            <a
+              href={DRIVE_ANIMES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="animeDriveLink"
+            >
+              Abrir pasta Animes no Drive <ExternalLink size={14} />
+            </a>
+            <button className="primary" disabled={busy || !folderUrl.trim()}>
+              {busy ? "Importando…" : "Importar pasta inteira"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {animes.length > 0 && (
+        <div className="animeForm">
+          <label>
+            <Search size={19} />
+            <input
+              aria-label="Pesquisar anime"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Pesquisar nos seus animes…"
+            />
+            {query && (
+              <button
+                type="button"
+                className="animeClearSearch"
+                aria-label="Limpar busca"
+                onClick={() => setQuery("")}
+              >
+                <X size={16} />
+              </button>
+            )}
+          </label>
+        </div>
+      )}
+
+      {status && (
+        <p className="animeStatusMsg" role="status">
+          {status}
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+
+      {loading ? (
+        <div className="animeStreamingGrid">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="animeCardSkeleton" aria-hidden="true" />
+          ))}
+        </div>
+      ) : filteredAnimes.length > 0 ? (
+        <section aria-label="Catálogo de animes">
+          <div className="animeStreamingGrid">
+            {filteredAnimes.map((anime) => (
+              <button
+                key={anime.id}
+                className="animePosterCard"
+                onClick={() => setSelectedId(anime.id)}
+              >
+                <div className="animePosterWrap">
+                  <Poster anime={anime} />
+                  <span className="animeEpBadge">
+                    {anime.episodeCount}{" "}
+                    {anime.episodeCount === 1 ? "ep." : "eps."}
                   </span>
+                  {(anime.seasons?.length || 0) > 1 && (
+                    <span className="animeSeasonBadge">
+                      {anime.seasons.length}T
+                    </span>
+                  )}
+                  <div className="animeCardOverlay" aria-hidden="true">
+                    <span>
+                      <Play size={22} fill="currentColor" />
+                    </span>
+                  </div>
                 </div>
-                <b>{title}</b>
-                <small>
-                  {channel} · {language}
+                <strong className="animeCardTitle">{anime.title}</strong>
+                <small className="animeCardSub">
+                  {[anime.year, anime.language].filter(Boolean).join(" · ") ||
+                    "Ver episódios"}
                 </small>
               </button>
             ))}
           </div>
-        </>
+        </section>
+      ) : animes.length > 0 ? (
+        <p className="animeEmptyHint" role="status">
+          Nenhum anime encontrado para “{query}”.
+        </p>
+      ) : (
+        <section className="animeEmptyState">
+          <Sparkles size={32} />
+          <h3>Seus animes selecionados aparecem aqui</h3>
+          <p>
+            Coloque cada anime em sua própria pasta dentro de{" "}
+            <strong>Cine pompeia / Animes</strong> no Google Drive — ou clique
+            em <strong>Adicionar pasta do Drive</strong> para importar tudo de
+            uma vez, com episódios, capas e legendas organizados.
+          </p>
+          <div className="animeHeroActions">
+            {isAdmin && (
+              <button
+                className="primary"
+                onClick={() => setShowImport(true)}
+              >
+                <FolderPlus size={18} />
+                Adicionar pasta do Drive
+              </button>
+            )}
+            <a
+              href={DRIVE_ANIMES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="secondary animeLinkBtn"
+            >
+              Abrir pasta Animes no Drive <ExternalLink size={16} />
+            </a>
+          </div>
+        </section>
       )}
     </main>
   );

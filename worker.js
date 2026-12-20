@@ -11,7 +11,7 @@ import { upload } from "./drive.mjs";
 import { filmSession, filmAdmission, filmDeparture } from "./film-session.js";
 import { liveRoom, liveGrace } from "./live-room.js";
 import { DurableObject } from "cloudflare:workers";
-import { Directory, index, stream } from "./reader.mjs";
+import { Directory, index, stream, coverStream } from "./reader.mjs";
 const known = async (ctx, key) =>
   typeof key === "string" &&
   /^[a-f0-9]{12}$/.test(key) &&
@@ -360,7 +360,13 @@ export class Room extends DurableObject {
       const action = new URL(request.url).pathname.slice(1);
       return dir.respond(
         action,
-        ["metadata", "classify", "sound"].includes(action)
+        [
+          "metadata",
+          "classify",
+          "sound",
+          "importAnimeFolder",
+          "removeAnime",
+        ].includes(action)
           ? await request.json()
           : undefined,
         (job) => this.ctx.waitUntil(job),
@@ -586,6 +592,41 @@ export default {
         },
         key,
       ).catch(() => bad("Erro de conversão", 502));
+    if (op === "animes" && r.method === "GET" && pathname === "/api/animes") {
+      let response;
+      try {
+        response = json(await index(ctx, "animes"));
+      } catch {
+        response = bad("Animes temporariamente indisponíveis.", 503);
+      }
+      if (r.headers.has("Origin")) {
+        response.headers.set(
+          "Access-Control-Allow-Origin",
+          r.headers.get("Origin"),
+        );
+        response.headers.set("Vary", "Origin");
+      }
+      return response;
+    }
+    if (op === "anime-cover" && r.method === "GET") {
+      const m = /^\/api\/anime-cover\/([\w-]{10,128})$/.exec(pathname);
+      if (!m) return bad("Não encontrado", 404);
+      try {
+        const check = await index(ctx, "animeCover:" + m[1]);
+        if (!check?.allowed) return bad("Não encontrado", 404);
+        const response = await coverStream(env, m[1], r.signal);
+        if (r.headers.has("Origin")) {
+          response.headers.set(
+            "Access-Control-Allow-Origin",
+            r.headers.get("Origin"),
+          );
+          response.headers.set("Vary", "Origin");
+        }
+        return response;
+      } catch {
+        return bad("Capa indisponível", 502);
+      }
+    }
     if ((op === "play" || op === "catalog") && r.method === "GET") {
       const match =
         /^\/api\/play\/([a-f0-9]{12})(?:\/([\w.-]+|subtitle\/[a-zA-Z0-9_-]{10,80}))?$/.exec(
@@ -729,7 +770,14 @@ export default {
     }
     if (
       op === "save" &&
-      ["admin", "syncDrive", "metadata"].includes(data.action)
+      [
+        "admin",
+        "syncDrive",
+        "metadata",
+        "syncAnimes",
+        "importAnimeFolder",
+        "removeAnime",
+      ].includes(data.action)
     ) {
       if (!id || !env.CINECORP_ADMIN_ID) return bad("Acesso restrito", 403);
       const res = await ctx.exports.Account.getByName(id).fetch(
@@ -743,6 +791,12 @@ export default {
       if (data.action === "metadata")
         return json(await index(ctx, "metadata", data));
       if (data.action === "syncDrive") return json(await index(ctx, "sync"));
+      if (data.action === "syncAnimes")
+        return json(await index(ctx, "syncAnimes"));
+      if (data.action === "importAnimeFolder")
+        return json(await index(ctx, "importAnimeFolder", data));
+      if (data.action === "removeAnime")
+        return json(await index(ctx, "removeAnime", data));
       const activity = await (
         await ctx.exports.Room.getByName("monitor-v1").fetch(
           "https://internal/summary",

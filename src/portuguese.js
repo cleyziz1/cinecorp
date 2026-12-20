@@ -159,6 +159,7 @@ export function prepareMovie(
   pending,
   addedAt,
   warm = false,
+  savedTrack,
 ) {
   const route = "/api/play/" + id,
     url = endpoint + route;
@@ -188,6 +189,7 @@ export function prepareMovie(
     const saved = localStorage.getItem("cinecorp.audioPref");
     if (saved === "original" || saved === "pt") preferredAudio = saved;
   } catch {}
+  if (Number.isInteger(savedTrack) && savedTrack >= 0) preferredAudio = savedTrack;
   const onAudioPref = (e) => {
     const next = e.detail;
     if (next === "pt" || next === "original" || typeof next === "number") {

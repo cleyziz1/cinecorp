@@ -47,7 +47,9 @@ export function Extras({
   aiFailed,
   unavailable,
 }) {
-  const sound = useSound(video, movie.isAnime);
+  const sound = useSound(video, movie.isAnime, extras, (changes) => {
+    if (!options.private) patch(movie.id, changes);
+  }, source);
   const [tab, setTab] = useState(room ? "room" : "play");
   const activeTab = !(room && session) && tab === "room" ? "play" : tab;
   const [countdown, setCountdown] = useState(0);

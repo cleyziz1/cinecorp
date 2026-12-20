@@ -4,14 +4,38 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { createMkvSubtitleReader } from "../src/mkvSubs.js";
 import { filmSession } from "../film-session.js";
 
 const media = execFileSync("ffmpeg", [
   "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=192x108:rate=12",
-  "-f", "lavfi", "-i", "sine=frequency=440", "-t", "35",
+  "-f", "lavfi", "-i", "sine=frequency=440",
+  "-f", "lavfi", "-i", "sine=frequency=880", "-t", "35",
+  "-map", "0:v", "-map", "1:a", "-map", "2:a",
+  "-metadata:s:a:0", "language=jpn", "-metadata:s:a:1", "language=por",
+  "-disposition:a:0", "default", "-disposition:a:1", "0",
   "-c:v", "libx264", "-preset", "ultrafast", "-g", "12", "-c:a", "aac",
   "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1",
 ], { maxBuffer: 8 * 1024 * 1024 });
+
+const mkv = execFileSync("ffmpeg", [
+  "-v", "error", "-f", "lavfi", "-i", "color=size=96x64:duration=6",
+  "-f", "srt", "-i", "pipe:0", "-c:v", "libx264", "-c:s", "srt",
+  "-metadata:s:s:0", "language=por", "-f", "matroska", "pipe:1",
+], { input: "1\n00:00:01,000 --> 00:00:05,000\nTexto em português\n\n" });
+const reader = createMkvSubtitleReader("fixture", async (_, { headers }) => {
+  const [, a, b] = /bytes=(\d+)-(\d+)/.exec(headers.Range);
+  const end = Math.min(+b, mkv.length - 1);
+  return new Response(mkv.subarray(+a, end + 1), {
+    status: 206,
+    headers: { "Content-Range": "bytes " + a + "-" + end + "/" + mkv.length },
+  });
+});
+assert.equal((await reader.init())?.code, "PT");
+await reader.loadAround(2, 6);
+assert.equal(reader.cueAt(2), "Texto em português");
+reader.dispose();
+console.log("Legenda MKV gerada pelo FFmpeg OK");
 
 const server = await createServer({
   configFile: false,
@@ -86,12 +110,48 @@ try {
   for (const page of [host, guest])
     await page.waitForFunction(() => document.querySelector("video").currentTime > 0.5);
   assert.equal(peers[0].state.clock.paused, false);
+  // The second AAC track is an 880 Hz tone. Verify actual decoded PCM.
+  const checkDub = async () => {
+    await host.waitForFunction(() => {
+      const v = document.querySelector("video");
+      return v.cineDecoded && v.muted && v.cineGain?.context.state === "running";
+    });
+    const frequency = await host.evaluate(async () => {
+      const gain = document.querySelector("video").cineGain;
+      const analyser = gain.context.createAnalyser();
+      gain.connect(analyser);
+      const bins = new Uint8Array(analyser.frequencyBinCount);
+      try {
+        for (let i = 0; i < 25; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 80));
+          analyser.getByteFrequencyData(bins);
+          const peak = Math.max(...bins);
+          if (peak > 100)
+            return bins.indexOf(peak) * gain.context.sampleRate / analyser.fftSize;
+        }
+        return 0;
+      } finally {
+        gain.disconnect(analyser);
+      }
+    });
+    assert.ok(Math.abs(frequency - 880) < 35, "Frequência medida " + frequency);
+    console.log("PCM da segunda faixa AAC", frequency);
+  };
+  await checkDub();
+  await host.getByRole("button", { name: "JP", exact: true }).click();
+  await host.waitForFunction(() => {
+    const v = document.querySelector("video");
+    return !v.muted && !v.cineGain;
+  });
+  await host.getByRole("button", { name: "PT", exact: true }).click();
+  await checkDub();
   await host.keyboard.press("ArrowRight");
   for (const page of [host, guest])
     await page.waitForFunction(() => {
       const v = document.querySelector("video");
       return v.currentTime > 10 && !v.paused;
     });
+  await checkDub();
   await host.getByLabel("Pausar", { exact: true }).click();
   await guest.waitForFunction(() => document.querySelector("video").paused);
   const positions = await Promise.all([host, guest].map((page) =>

@@ -74,12 +74,11 @@ export default function Player({
     const chosen = audioTracks.find((t) => t.index === idx) || audioTracks[idx];
     setActiveAudio(idx);
     const isOrig = chosen?.pref === "original";
-    try {
-      localStorage.setItem(
-        "cinecorp.animeAudioPref",
-        isOrig ? "original" : "pt",
-      );
-    } catch {}
+    if (!options.private) {
+      const pref = isOrig ? "original" : "pt";
+      patch(movie.id, { animeAudioPref: pref });
+      patch("options", { animeAudioPref: pref });
+    }
     v.dispatchEvent(new CustomEvent("cine-audio-pref", { detail: idx }));
   }
   const versions =
@@ -300,6 +299,7 @@ export default function Player({
       const streamUrl = endpoint + "/api/play/" + source;
       if (!v.src) v.src = streamUrl;
       return attachAnimeAudio(v, streamUrl, {
+        preference: extras.animeAudioPref ?? options.animeAudioPref,
         report,
         onTracks: (tracks, idx) => {
           setAudioTracks(tracks);
@@ -336,6 +336,7 @@ export default function Player({
       pending,
       movie.addedAt,
       movie.roomDirect === true && !movie.avi,
+      extras.trackSource === source ? extras.trackIndex : undefined,
     );
   }, [source, detached]);
   useEffect(() => {

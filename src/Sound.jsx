@@ -65,16 +65,20 @@ function soundRouter(video, note) {
   };
 }
 
-export function useSound(video, isAnime = false) {
-  const [offset, set] = useState(0),
-    [mode, select] = useState("normal"),
+export function useSound(video, isAnime = false, extras = {}, save = () => {}, source) {
+  const initialMode = ["compress", "dialog"].includes(extras.soundMode)
+    ? extras.soundMode : "normal";
+  const initialDelay = Number.isFinite(extras.soundDelay)
+    ? Math.max(-3, Math.min(3, extras.soundDelay)) : 0;
+  const [offset, set] = useState(initialDelay),
+    [mode, select] = useState(initialMode),
     [error, note] = useState(""),
     [decoded, setDecoded] = useState(null),
     [native, setNative] = useState([]),
     [adjustable, setAdjustable] = useState(false);
   const router = useRef(null);
-  const selected = useRef("normal");
-  const delay = useRef(0);
+  const selected = useRef(initialMode);
+  const delay = useRef(initialDelay);
 
   useEffect(() => {
     const v = video.current;
@@ -131,6 +135,7 @@ export function useSound(video, isAnime = false) {
             onChange={(e) => {
               const index = Number(e.target.value);
               if (viaDecoder) {
+                save({ trackIndex: index, trackSource: source });
                 video.current.dispatchEvent(
                   new CustomEvent("cine-audio-pref", { detail: index }),
                 );
@@ -172,6 +177,7 @@ export function useSound(video, isAnime = false) {
             onChange={(e) => {
               delay.current = Number(e.target.value);
               set(delay.current);
+              save({ soundDelay: delay.current });
               video.current.dispatchEvent(
                 new CustomEvent("cine-delay", { detail: delay.current }),
               );
@@ -187,6 +193,7 @@ export function useSound(video, isAnime = false) {
             onChange={(e) => {
               selected.current = e.target.value;
               select(selected.current);
+              save({ soundMode: selected.current });
               router.current?.apply(selected.current);
             }}
           >

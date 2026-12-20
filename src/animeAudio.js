@@ -20,7 +20,7 @@ function shortAnimeCode(track) {
 // Robô dedicado EXCLUSIVAMENTE para animes.
 // NÃO mexe no robô dos filmes (src/portuguese.js).
 // Exibe APENAS Português (PT) e o idioma original do anime (JP / ZH / KO).
-export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
+export function attachAnimeAudio(video, url, { report, onTracks, preference } = {}) {
   const controller = new AbortController();
   const signal = controller.signal;
   const on = (event, fn) => video.addEventListener(event, fn, { signal });
@@ -31,6 +31,7 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
     if (saved === "original" || saved === "pt") preferred = saved;
   } catch {}
 
+  if (preference === "original" || preference === "pt") preferred = preference;
   let input = null;
   let allOptions = [];
   let exposedTracks = []; // apenas PT + JP/ZH/KO
@@ -328,9 +329,6 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
     if (!exposedTracks.length) return;
     if (next === "pt" || next === "original") {
       preferred = next;
-      try {
-        localStorage.setItem("cinecorp.animeAudioPref", next);
-      } catch {}
       const pick =
         exposedTracks.find((t) => t.pref === next) || exposedTracks[0];
       applyChoice(pick);
@@ -338,9 +336,6 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
       const pick =
         exposedTracks.find((t) => t.index === next) || exposedTracks[0];
       preferred = pick.pref;
-      try {
-        localStorage.setItem("cinecorp.animeAudioPref", preferred);
-      } catch {}
       applyChoice(pick);
     }
   });

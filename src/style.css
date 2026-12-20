@@ -1474,6 +1474,68 @@ center .primary {
 .card.previewing video {
   opacity: 1;
 }
+.coverBackdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+  pointer-events: none;
+  animation: coverPan 10s ease-in-out infinite alternate;
+}
+@keyframes coverPan {
+  from {
+    transform: scale(1.04) translateX(-2%);
+  }
+  to {
+    transform: scale(1.12) translateX(2%);
+  }
+}
+.coverTrailer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  background: transparent;
+}
+.coverTrailer iframe {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 285%;
+  height: 108%;
+  border: 0;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+.coverTrailer.ready iframe {
+  opacity: 1;
+}
+.modalTrailerWrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.modalTrailerWrap.ready {
+  opacity: 1;
+}
+.modalTrailerWrap iframe {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 112%;
+  height: 112%;
+  border: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
 .card.previewing .hover {
   background: linear-gradient(transparent 68%, #000b);
   place-items: end start;

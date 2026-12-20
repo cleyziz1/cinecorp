@@ -6,61 +6,84 @@ import {
   FolderPlus,
   RefreshCw,
   ArrowLeft,
-  Subtitles,
   Trash2,
   X,
   ExternalLink,
-  TvMinimalPlay,
-  Sparkles,
+  Clapperboard,
 } from "lucide-react";
 import { request } from "./Control";
 import { mediaOrigin } from "./settings";
+import "./series/driveSeries.css";
 import "./animes.css";
 import "./install/prompt";
 
 const DRIVE_ANIMES_URL =
   "https://drive.google.com/drive/folders/1vcZh49MRN62DWjsUvCsoNU9nj2PalK7y";
 
-function formatDuration(minutes) {
-  if (!minutes) return "";
-  if (minutes >= 60) {
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
-    return m ? `${h}h ${m}min` : `${h}h`;
+const seasonName = (n) => (n === 0 ? "Especiais" : "Temporada " + n);
+const epCode = (ep) =>
+  "T" + (ep.season || 1) + " · E" + String(ep.episode).padStart(2, "0");
+const amount = (n, noun) => n + " " + noun + (n === 1 ? "" : "s");
+
+function epProgress(row, ep) {
+  const pos = Number(row?.position) || 0;
+  const dur =
+    Number(row?.duration) || (ep?.minutes ? ep.minutes * 60 : 0);
+  if (dur <= 0 || pos <= 5) return { pos: 0, dur, pct: 0, done: false, resume: false };
+  const pct = Math.min(100, Math.round((pos / dur) * 100));
+  const done = pct >= 90 || !!row?.done;
+  return { pos, dur, pct: done ? 100 : pct, done, resume: !done && pct > 0 };
+}
+
+function animeSummary(anime, progressByEp) {
+  const eps = anime?.episodes || [];
+  let done = 0;
+  let latestResume = null;
+  for (const ep of eps) {
+    const info = epProgress(progressByEp.get(ep.id), ep);
+    if (info.done) done++;
+    else if (info.resume) {
+      const stamp = Number(progressByEp.get(ep.id)?.stamp) || 0;
+      if (!latestResume || stamp > latestResume.stamp) {
+        latestResume = { ep, info, stamp };
+      }
+    }
   }
-  return `${minutes} min`;
+  const suggested =
+    latestResume?.ep ||
+    eps.find((e) => !epProgress(progressByEp.get(e.id), e).done) ||
+    eps[0] ||
+    null;
+  const partial = latestResume ? latestResume.info.pct / 100 : 0;
+  const overallPct = eps.length
+    ? Math.min(100, Math.round(((done + partial) / eps.length) * 100))
+    : 0;
+  return {
+    done,
+    total: eps.length,
+    latestResume,
+    suggested,
+    overallPct,
+    allDone: eps.length > 0 && done >= eps.length,
+  };
 }
 
-function initials(title) {
-  return String(title || "A")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() || "")
-    .join("");
-}
-
-function Poster({ anime, className = "" }) {
-  const [broken, setBroken] = useState(false);
+function Art({ src, fallback, title, eager = false }) {
+  const [bad, setBad] = useState("");
   useEffect(() => {
-    setBroken(false);
-  }, [anime.poster]);
-  if (anime.poster && !broken) {
-    return (
-      <img
-        src={anime.poster}
-        alt={`Capa de ${anime.title}`}
-        loading="lazy"
-        className={className}
-        onError={() => setBroken(true)}
-      />
-    );
-  }
-  return (
-    <div className={`animePosterFallback ${className}`} aria-hidden="true">
-      <TvMinimalPlay size={34} />
-      <span>{initials(anime.title)}</span>
-    </div>
+    setBad("");
+  }, [src, fallback]);
+  const url = bad === src ? fallback : src || fallback;
+  return bad !== "*" && url && url !== bad ? (
+    <img
+      alt=""
+      src={url}
+      loading={eager ? "eager" : "lazy"}
+      referrerPolicy="no-referrer"
+      onError={() => setBad(url === fallback ? "*" : url)}
+    />
+  ) : (
+    <span className="dsInitial">{String(title || "A").slice(0, 1)}</span>
   );
 }
 
@@ -71,6 +94,7 @@ export default function Animes({
   onRequireLogin,
   animesData,
   onAnimesChange,
+  onClose,
 }) {
   const isAdmin = !!user?.admin;
   const [localData, setLocalData] = useState(
@@ -95,7 +119,6 @@ export default function Animes({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Form fields for folder import
   const [folderUrl, setFolderUrl] = useState("");
   const [customTitle, setCustomTitle] = useState("");
   const [customYear, setCustomYear] = useState("");
@@ -131,6 +154,7 @@ export default function Animes({
     }
     return map;
   }, [user?.library]);
+
   const selected = useMemo(
     () => animes.find((a) => a.id === selectedId) || null,
     [animes, selectedId],
@@ -138,12 +162,14 @@ export default function Animes({
 
   useEffect(() => {
     if (selected) {
-      const firstSeason = selected.seasons?.[0] ?? 1;
+      const summary = animeSummary(selected, progressByEp);
+      const preferredSeason =
+        summary.suggested?.season ?? selected.seasons?.[0] ?? 1;
       setSeason((prev) =>
-        selected.seasons?.includes(prev) ? prev : firstSeason,
+        selected.seasons?.includes(prev) ? prev : preferredSeason,
       );
     }
-  }, [selected]);
+  }, [selected, progressByEp]);
 
   const filteredAnimes = useMemo(() => {
     const q = query
@@ -167,6 +193,13 @@ export default function Animes({
     if ((selected.seasons?.length || 0) <= 1) return list;
     return list.filter((ep) => ep.season === season);
   }, [selected, season]);
+
+  const latest = data.checked
+    ? new Date(data.checked).toLocaleTimeString("pt-BR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "";
 
   async function handleSync() {
     if (syncing) return;
@@ -272,283 +305,234 @@ export default function Animes({
     else onWatch?.(episode, anime);
   }
 
-  // Tela de detalhes do anime selecionado + lista de episódios
-  if (selected) {
-    const firstEp = selected.episodes?.[0];
-    return (
-      <main className="animePage animeDetailPage">
-        <button
-          className="animeBackBtn"
-          onClick={() => {
-            setSelectedId(null);
-            setError("");
-          }}
-        >
-          <ArrowLeft size={18} />
-          Voltar aos animes
-        </button>
+  const openAnime = (id) => {
+    setSelectedId(id);
+    setError("");
+    window.scrollTo(0, 0);
+  };
 
-        <section className="animeHero">
-          {selected.backdrop && (
-            <img
-              className="animeHeroBg"
+  if (selected) {
+    const summary = animeSummary(selected, progressByEp);
+    const next = summary.suggested;
+    const nextInfo = next ? epProgress(progressByEp.get(next.id), next) : null;
+    const metaLine = [
+      selected.year,
+      selected.language,
+      (selected.seasons?.length || 0) > 1 &&
+        amount(selected.seasons.length, "temporada"),
+      amount(selected.episodeCount || summary.total, "episódio"),
+      selected.rating && "★ " + selected.rating,
+    ]
+      .filter(Boolean)
+      .join("  ·  ");
+
+    return (
+      <main className="dsPage">
+        <div className="dsToolbar">
+          <button onClick={() => openAnime(null)}>
+            <ArrowLeft size={17} />
+            Todos os animes
+          </button>
+          <div className="dsRow">
+            <small role="status">
+              {syncing ? "Atualizando…" : latest && "Atualizado às " + latest}
+            </small>
+            <button
+              disabled={syncing}
+              onClick={handleSync}
+              aria-label="Atualizar animes"
+            >
+              <RefreshCw size={16} className={syncing ? "spin" : ""} />
+            </button>
+          </div>
+        </div>
+
+        <section className="dsHero">
+          <div className="dsBackdrop">
+            <Art
+              key={selected.id}
               src={selected.backdrop}
-              alt=""
-              aria-hidden="true"
+              fallback={selected.poster}
+              title={selected.title}
+              eager
             />
-          )}
-          <div className="animeHeroShade" aria-hidden="true" />
-          <div className="animeHeroContent">
-            <div className="animeHeroPoster">
-              <Poster anime={selected} />
-            </div>
-            <div className="animeHeroMeta">
-              <div className="eyebrow">
-                <span>///</span> ANIME · CINE POMPEIA
-              </div>
-              <h2>{selected.title}</h2>
-              <div className="animeBadges">
-                {selected.year && <span>{selected.year}</span>}
-                {selected.language && <span>{selected.language}</span>}
-                <span>
-                  {selected.episodeCount}{" "}
-                  {selected.episodeCount === 1 ? "episódio" : "episódios"}
-                </span>
-                {(selected.seasons?.length || 0) > 1 && (
-                  <span>{selected.seasons.length} temporadas</span>
-                )}
-                {selected.subtitleCount > 0 && (
-                  <span className="animeSubBadge">
-                    <Subtitles size={14} /> Legendas disponíveis
-                  </span>
-                )}
-              </div>
-              {selected.overview && (
-                <p className="animeOverview">{selected.overview}</p>
+          </div>
+          <div className="dsCopy">
+            <small>{metaLine}</small>
+            <h1>{selected.title}</h1>
+            {selected.overview && <p>{selected.overview}</p>}
+            <div className="dsRow">
+              {next && (
+                <button
+                  className="dsMain"
+                  onClick={() => playEpisode(next, selected, false)}
+                >
+                  <Play size={17} fill="currentColor" />
+                  {nextInfo?.resume
+                    ? "Continuar"
+                    : nextInfo?.done
+                      ? "Rever"
+                      : "Assistir"}{" "}
+                  · {epCode(next)}
+                </button>
               )}
-              {firstEp && (
-                <div className="animeHeroActions">
-                  <button
-                    className="primary"
-                    onClick={() => playEpisode(firstEp, selected, false)}
-                  >
-                    <Play size={18} fill="currentColor" />
-                    Assistir Episódio {firstEp.episode}
-                  </button>
-                  <button
-                    className="secondary"
-                    onClick={() => playEpisode(firstEp, selected, true)}
-                  >
-                    <UsersRound size={18} />
-                    Assistir junto
-                  </button>
-                </div>
+              {next && (
+                <button onClick={() => playEpisode(next, selected, true)}>
+                  <UsersRound size={17} />
+                  Assistir junto
+                </button>
               )}
               {isAdmin && (
-                <div className="animeAdminRow">
-                  <button
-                    className="animeDangerBtn"
-                    disabled={busy}
-                    onClick={() => handleRemove(selected)}
-                  >
-                    <Trash2 size={15} />
-                    Remover da lista
-                  </button>
-                  <a
-                    href={`https://drive.google.com/drive/folders/${selected.folderId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="animeDriveLink"
-                  >
-                    Abrir pasta no Drive <ExternalLink size={14} />
-                  </a>
-                </div>
+                <button
+                  disabled={busy}
+                  onClick={() => handleRemove(selected)}
+                  title="Remover da aba Animes (não apaga do Drive)"
+                >
+                  <Trash2 size={16} />
+                  Remover
+                </button>
+              )}
+              {isAdmin && selected.folderId && (
+                <a
+                  href={`https://drive.google.com/drive/folders/${selected.folderId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="animeDriveLink"
+                >
+                  Pasta no Drive <ExternalLink size={14} />
+                </a>
               )}
             </div>
           </div>
         </section>
 
-        {(selected.seasons?.length || 0) > 0 && (
-          <div className="animeSeasonTabs" role="tablist" aria-label="Temporadas">
-            {selected.seasons.map((s) => {
-              const count = (selected.episodes || []).filter(
-                (ep) => ep.season === s,
-              ).length;
-              return (
-                <button
-                  key={s}
-                  role="tab"
-                  aria-selected={season === s}
-                  className={season === s ? "active" : ""}
-                  onClick={() => setSeason(s)}
-                >
-                  Temporada {s} · {count} {count === 1 ? "ep." : "eps."}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <section className="animeEpisodeSection">
-          <div className="animeEpisodeHeader">
-            <h3>
-              Episódios{" "}
-              <small>
-                ({visibleEpisodes.length}{" "}
-                {visibleEpisodes.length === 1 ? "disponível" : "disponíveis"})
-              </small>
-            </h3>
-          </div>
-
-          {!visibleEpisodes.length ? (
-            <p className="animeEmptyHint">
-              Nenhum arquivo de vídeo encontrado nesta pasta ainda. Adicione os
-              episódios no Google Drive e clique em Sincronizar.
-            </p>
-          ) : (
-            <ol className="animeEpisodeList">
-              {visibleEpisodes.map((ep) => {
-                const prog = progressByEp.get(ep.id);
-                const pos = Number(prog?.position) || 0;
-                const dur =
-                  Number(prog?.duration) || (ep.minutes ? ep.minutes * 60 : 0);
-                const pct =
-                  dur > 0 && pos > 5
-                    ? Math.min(100, Math.round((pos / dur) * 100))
-                    : 0;
-                const done = pct >= 90;
-                const resume = pct > 0 && !done;
-                const thumb = ep.still || selected.backdrop || selected.poster;
-                return (
-                  <li key={ep.id} className="animeEpisodeRow">
-                    <div
-                      className="animeEpThumb"
-                      onClick={() => playEpisode(ep, selected, false)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          playEpisode(ep, selected, false);
-                        }
-                      }}
-                    >
-                      {thumb ? (
-                        <img src={thumb} alt="" loading="lazy" />
-                      ) : (
-                        <div className="animeEpThumbFallback" />
-                      )}
-                      <span className="animeEpThumbNum">
-                        {String(ep.episode).padStart(2, "0")}
-                      </span>
-                      <span className="animeEpThumbPlay" aria-hidden="true">
-                        <Play size={16} fill="currentColor" />
-                      </span>
-                      {pct > 0 && (
-                        <div
-                          className="animeEpProgress"
-                          title={
-                            done
-                              ? "Episódio assistido"
-                              : `Parou em ${Math.floor(pos / 60)}:${String(
-                                  Math.floor(pos % 60),
-                                ).padStart(2, "0")} (${pct}%)`
-                          }
-                        >
-                          <div
-                            className={`animeEpProgressBar${
-                              done ? " isDone" : ""
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                    <div className="animeEpInfo">
-                      <strong>{ep.title}</strong>
-                      <div className="animeEpMeta">
-                        {ep.quality > 0 && <span>{ep.quality}p</span>}
-                        {ep.minutes > 0 && (
-                          <span>{formatDuration(ep.minutes)}</span>
-                        )}
-                        {done && (
-                          <span className="animeDoneBadge">Assistido</span>
-                        )}
-                        {resume && (
-                          <span className="animeResumeBadge">{pct}% visto</span>
-                        )}
-                        {ep.subtitles?.length > 0 && (
-                          <span className="animeSubBadge">
-                            <Subtitles size={13} />{" "}
-                            {ep.subtitles.map((s) => s.label).join(" · ")}
-                          </span>
-                        )}
-                        {ep.avi && <span className="animeWarnBadge">AVI</span>}
-                      </div>
-                    </div>
-                    <div className="animeEpActions">
-                      <button
-                        className="primary"
-                        onClick={() => playEpisode(ep, selected, false)}
-                      >
-                        <Play size={15} fill="currentColor" />
-                        {resume ? "Continuar" : "Assistir"}
-                      </button>
-                      <button
-                        className="secondary"
-                        onClick={() => playEpisode(ep, selected, true)}
-                        title="Abrir sala sincronizada para assistir junto"
-                      >
-                        <UsersRound size={15} />
-                        <span>Junto</span>
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+        <div className="dsToolbar dsSeason">
+          <h2>Episódios</h2>
+          {(selected.seasons?.length || 0) > 1 && (
+            <select
+              aria-label="Temporada"
+              value={season ?? selected.seasons[0]}
+              onChange={(e) => setSeason(Number(e.target.value))}
+            >
+              {selected.seasons.map((n) => (
+                <option key={n} value={n}>
+                  {seasonName(n)}
+                </option>
+              ))}
+            </select>
           )}
-        </section>
+        </div>
+
+        {!visibleEpisodes.length ? (
+          <p role="status">
+            Nenhum episódio disponível nesta temporada ainda.
+          </p>
+        ) : (
+          visibleEpisodes.map((ep) => {
+            const info = epProgress(progressByEp.get(ep.id), ep);
+            const details = [
+              epCode(ep),
+              ep.minutes && ep.minutes + " min",
+              ep.quality > 0 && ep.quality + "p",
+              ep.subtitles?.length > 0 && "CC",
+              ep.avi && "AVI",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            return (
+              <article className="dsEpisode" key={ep.id}>
+                <button
+                  className="dsStill"
+                  aria-label={"Reproduzir " + epCode(ep)}
+                  onClick={() => playEpisode(ep, selected, false)}
+                >
+                  <Art
+                    src={ep.still}
+                    fallback={selected.backdrop || selected.poster}
+                    title={ep.title}
+                  />
+                  <Play size={20} fill="currentColor" />
+                  {info.pct > 0 && (
+                    <div
+                      className="dsProgress"
+                      aria-hidden="true"
+                      title={
+                        info.done
+                          ? "Episódio assistido"
+                          : `Parou em ${Math.floor(info.pos / 60)}:${String(
+                              Math.floor(info.pos % 60),
+                            ).padStart(2, "0")} (${info.pct}%)`
+                      }
+                    >
+                      <i
+                        className={info.done ? "isDone" : ""}
+                        style={{ width: info.pct + "%" }}
+                      />
+                    </div>
+                  )}
+                </button>
+                <div className="dsInfo">
+                  <small>{details}</small>
+                  <h3>{ep.title}</h3>
+                  {ep.overview && <p>{ep.overview}</p>}
+                  <div className="dsRow">
+                    <button onClick={() => playEpisode(ep, selected, false)}>
+                      <Play size={15} />
+                      {info.resume ? "Continuar" : "Assistir"}
+                    </button>
+                    <button onClick={() => playEpisode(ep, selected, true)}>
+                      <UsersRound size={16} />
+                      Assistir junto
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        )}
       </main>
     );
   }
 
   return (
-    <main className="animePage">
-      <div className="animeIntro">
-        <div>
-          <div className="eyebrow">
-            <span>///</span> CINE POMPEIA
-          </div>
-          <h2>Animes</h2>
-        </div>
-        <div className="animeHeaderActions">
+    <main className="dsPage">
+      <div className="dsToolbar">
+        <button onClick={() => (onClose ? onClose() : history.back())}>
+          <ArrowLeft size={17} />
+          Início
+        </button>
+        <div className="dsRow">
+          <small role="status">
+            {syncing ? "Atualizando…" : latest && "Atualizado às " + latest}
+          </small>
           {isAdmin && (
             <button
-              className="primary"
               onClick={() => {
                 setShowImport((v) => !v);
                 setError("");
               }}
             >
-              <FolderPlus size={18} />
-              Adicionar pasta do Drive
+              <FolderPlus size={16} />
+              Adicionar pasta
             </button>
           )}
           <button
-            className="secondary"
             disabled={syncing}
             onClick={handleSync}
+            aria-label="Atualizar animes"
           >
-            <RefreshCw size={17} className={syncing ? "spin" : ""} />
-            {syncing
-              ? "Sincronizando…"
-              : isAdmin
-                ? "Sincronizar Drive"
-                : "Atualizar"}
+            <RefreshCw size={16} className={syncing ? "spin" : ""} />
           </button>
         </div>
       </div>
+
+      {error && <p role="status">{error}</p>}
+      {status && !error && <p role="status">{status}</p>}
+      {data.issues?.map((issue) => (
+        <p role="status" key={issue}>
+          {issue}
+        </p>
+      ))}
 
       {showImport && isAdmin && (
         <form className="animeImportCard" onSubmit={handleImport}>
@@ -557,9 +541,7 @@ export default function Animes({
               <strong>Importar anime inteiro por pasta do Drive</strong>
               <p>
                 Cole o link de uma pasta com os episódios. O sistema detecta
-                temporadas, capa (<code>capa.jpg</code> / <code>poster.png</code>),
-                fundo (<code>fundo.jpg</code>) e legendas (<code>.srt</code> /{" "}
-                <code>.vtt</code>) automaticamente.
+                temporadas, capa, fundo e legendas automaticamente.
               </p>
             </div>
             <button
@@ -581,7 +563,7 @@ export default function Animes({
           </label>
           <div className="animeImportGrid">
             <label>
-              Título (opcional — usa o nome da pasta)
+              Título (opcional)
               <input
                 value={customTitle}
                 onChange={(e) => setCustomTitle(e.target.value)}
@@ -611,7 +593,7 @@ export default function Animes({
               </select>
             </label>
             <label>
-              URL da capa (opcional — se não houver capa.jpg na pasta)
+              URL da capa (opcional)
               <input
                 type="url"
                 value={customPoster}
@@ -626,190 +608,110 @@ export default function Animes({
               rows={2}
               value={customOverview}
               onChange={(e) => setCustomOverview(e.target.value)}
-              placeholder="Resumo curto do anime…"
-              maxLength={600}
+              placeholder="Breve descrição do anime..."
+              maxLength={500}
             />
           </label>
-          <div className="animeImportFoot">
-            <a
-              href={DRIVE_ANIMES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="animeDriveLink"
+          <div className="animeImportActions">
+            <button type="submit" className="dsMain" disabled={busy}>
+              {busy ? "Importando…" : "Importar pasta"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowImport(false)}
+              disabled={busy}
             >
-              Abrir pasta Animes no Drive <ExternalLink size={14} />
-            </a>
-            <button className="primary" disabled={busy || !folderUrl.trim()}>
-              {busy ? "Importando…" : "Importar pasta inteira"}
+              Cancelar
             </button>
           </div>
         </form>
       )}
 
-      {animes.length > 0 && (
-        <div className="animeForm">
-          <label>
-            <Search size={19} />
+      <div className="dsToolbar dsHead">
+        <h1>Animes</h1>
+        <div className="dsRow">
+          <label className="dsSearch">
+            <Search size={17} />
             <input
-              aria-label="Pesquisar anime"
+              type="search"
+              aria-label="Buscar animes"
+              placeholder="Buscar animes"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Pesquisar nos seus animes…"
             />
-            {query && (
-              <button
-                type="button"
-                className="animeClearSearch"
-                aria-label="Limpar busca"
-                onClick={() => setQuery("")}
-              >
-                <X size={16} />
-              </button>
-            )}
           </label>
         </div>
-      )}
+      </div>
 
-      {status && (
-        <p className="animeStatusMsg" role="status">
-          {status}
-        </p>
-      )}
-      {error && <p role="alert">{error}</p>}
-
-      {loading ? (
-        <div className="animeStreamingGrid">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="animeCardSkeleton" aria-hidden="true" />
-          ))}
-        </div>
-      ) : filteredAnimes.length > 0 ? (
-        <section aria-label="Catálogo de animes">
-          <div className="animeStreamingGrid">
-            {filteredAnimes.map((anime) => {
-              const eps = anime.episodes || [];
-              let doneCount = 0;
-              let latestResume = null;
-              for (const ep of eps) {
-                const row = progressByEp.get(ep.id);
-                if (!row || !row.duration) continue;
-                const pctEp = row.position / row.duration;
-                if (pctEp >= 0.9 || row.done) {
-                  doneCount++;
-                } else if (row.position >= 10) {
-                  if (!latestResume || (row.stamp || 0) > (latestResume.row.stamp || 0)) {
-                    latestResume = { ep, row, pct: Math.min(99, Math.round(pctEp * 100)) };
-                  }
-                }
-              }
-              const overallPct = eps.length
-                ? Math.min(
-                    100,
-                    Math.round(
-                      ((doneCount + (latestResume ? latestResume.pct / 100 : 0)) /
-                        eps.length) *
-                        100,
-                    ),
-                  )
-                : 0;
-              return (
+      {loading && !animes.length ? (
+        <section className="dsEmpty">
+          <Clapperboard size={40} />
+          <h2>Buscando animes…</h2>
+        </section>
+      ) : !animes.length ? (
+        <section className="dsEmpty">
+          <Clapperboard size={40} />
+          <h2>Sua coleção começa aqui</h2>
+          <p>
+            {isAdmin
+              ? "No Drive, coloque uma pasta por anime dentro de Cine pompeia / Animes ou use o botão Adicionar pasta."
+              : "Ainda não há animes disponíveis."}
+          </p>
+          <a
+            href={DRIVE_ANIMES_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="animeDriveLink"
+          >
+            Abrir pasta Animes no Drive <ExternalLink size={14} />
+          </a>
+        </section>
+      ) : !filteredAnimes.length ? (
+        <p role="status">Nenhum anime encontrado para “{query}”.</p>
+      ) : (
+        <section className="dsGrid" aria-label="Catálogo de animes">
+          {filteredAnimes.map((anime) => {
+            const summary = animeSummary(anime, progressByEp);
+            const sub = [
+              anime.year,
+              (anime.seasons?.length || 0) > 1 &&
+                amount(anime.seasons.length, "temporada"),
+              (anime.episodeCount || summary.total) + " ep.",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            return (
               <button
+                className="dsCard"
                 key={anime.id}
-                className="animePosterCard"
-                onClick={() => setSelectedId(anime.id)}
+                onClick={() => openAnime(anime.id)}
               >
-                <div className="animePosterWrap">
-                  <Poster anime={anime} />
-                  {anime.language && (
-                    <span
-                      className={`animeLangBadge ${
-                        anime.language === "Dublado"
-                          ? "isDub"
-                          : anime.language === "Legendado"
-                            ? "isLeg"
-                            : ""
-                      }`}
-                    >
-                      {anime.language === "Dublado"
-                        ? "DUB"
-                        : anime.language === "Legendado"
-                          ? "LEG"
-                          : anime.language}
+                <div className="dsArt">
+                  <Art
+                    src={anime.poster}
+                    fallback={anime.backdrop}
+                    title={anime.title}
+                  />
+                  {summary.latestResume && (
+                    <span>
+                      Continuar · {epCode(summary.latestResume.ep)} ·{" "}
+                      {summary.latestResume.info.pct}%
                     </span>
                   )}
-                  <span className="animeEpBadge">
-                    {anime.episodeCount}{" "}
-                    {anime.episodeCount === 1 ? "ep." : "eps."}
-                  </span>
-                  {(anime.seasons?.length || 0) > 1 && (
-                    <span className="animeSeasonBadge">
-                      {anime.seasons.length}T
-                    </span>
-                  )}
-                  {latestResume && (
-                    <span className="animeContinueBadge">
-                      Continuar · E{String(latestResume.ep.episode).padStart(2, "0")} · {latestResume.pct}%
-                    </span>
-                  )}
-                  {overallPct > 0 && (
-                    <div className="animeEpProgress" aria-hidden="true">
-                      <div
-                        className={`animeEpProgressBar${
-                          eps.length > 0 && doneCount >= eps.length ? " isDone" : ""
-                        }`}
-                        style={{ width: `${overallPct}%` }}
+                  {summary.overallPct > 0 && (
+                    <div className="dsProgress" aria-hidden="true">
+                      <i
+                        className={summary.allDone ? "isDone" : ""}
+                        style={{ width: summary.overallPct + "%" }}
                       />
                     </div>
                   )}
-                  <div className="animeCardOverlay" aria-hidden="true">
-                    <span>
-                      <Play size={22} fill="currentColor" />
-                    </span>
-                  </div>
                 </div>
-                <strong className="animeCardTitle">{anime.title}</strong>
-                <small className="animeCardSub">
-                  {[anime.year, anime.language].filter(Boolean).join(" · ") ||
-                    "Ver episódios"}
-                </small>
+                <strong>{anime.title}</strong>
+                <small>{sub}</small>
               </button>
-              );
-            })}
-          </div>
-        </section>
-      ) : animes.length > 0 ? (
-        <p className="animeEmptyHint" role="status">
-          Nenhum anime encontrado para “{query}”.
-        </p>
-      ) : (
-        <section className="animeEmptyState">
-          <Sparkles size={32} />
-          <h3>Seus animes selecionados aparecem aqui</h3>
-          <p>
-            Coloque cada anime em sua própria pasta dentro de{" "}
-            <strong>Cine pompeia / Animes</strong> no Google Drive — ou clique
-            em <strong>Adicionar pasta do Drive</strong> para importar tudo de
-            uma vez, com episódios, capas e legendas organizados.
-          </p>
-          <div className="animeHeroActions">
-            {isAdmin && (
-              <button
-                className="primary"
-                onClick={() => setShowImport(true)}
-              >
-                <FolderPlus size={18} />
-                Adicionar pasta do Drive
-              </button>
-            )}
-            <a
-              href={DRIVE_ANIMES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="secondary animeLinkBtn"
-            >
-              Abrir pasta Animes no Drive <ExternalLink size={16} />
-            </a>
-          </div>
+            );
+          })}
         </section>
       )}
     </main>

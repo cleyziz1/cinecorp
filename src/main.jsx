@@ -1321,6 +1321,7 @@ function App() {
           animesData={animesData}
           onAnimesChange={setAnimesData}
           onRequireLogin={() => open("login")}
+          onClose={() => go("Início")}
           onWatch={(episode) => {
             const ep = animeById.get(episode.id) || episode;
             setRoom("");

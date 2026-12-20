@@ -448,27 +448,29 @@ export default function Animes({
         </div>
         <div className="animeHeaderActions">
           {isAdmin && (
-            <>
-              <button
-                className="primary"
-                onClick={() => {
-                  setShowImport((v) => !v);
-                  setError("");
-                }}
-              >
-                <FolderPlus size={18} />
-                Adicionar pasta do Drive
-              </button>
-              <button
-                className="secondary"
-                disabled={syncing}
-                onClick={handleSync}
-              >
-                <RefreshCw size={17} className={syncing ? "spin" : ""} />
-                {syncing ? "Sincronizando…" : "Sincronizar Drive"}
-              </button>
-            </>
+            <button
+              className="primary"
+              onClick={() => {
+                setShowImport((v) => !v);
+                setError("");
+              }}
+            >
+              <FolderPlus size={18} />
+              Adicionar pasta do Drive
+            </button>
           )}
+          <button
+            className="secondary"
+            disabled={syncing}
+            onClick={handleSync}
+          >
+            <RefreshCw size={17} className={syncing ? "spin" : ""} />
+            {syncing
+              ? "Sincronizando…"
+              : isAdmin
+                ? "Sincronizar Drive"
+                : "Atualizar"}
+          </button>
         </div>
       </div>
 

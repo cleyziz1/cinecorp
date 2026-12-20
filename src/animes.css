@@ -492,35 +492,47 @@
 }
 .animeStreamingGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
-  gap: 22px 18px;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 24px 20px;
   margin-top: 24px;
 }
 .animePosterCard {
-  background: none;
-  border: none;
-  padding: 0;
-  text-align: left;
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   cursor: pointer;
   color: inherit;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
   transition: transform 0.2s ease;
 }
 .animePosterCard:hover {
   transform: translateY(-4px);
 }
+.animePosterCard:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 14px;
+}
 .animePosterWrap {
   position: relative;
+  width: 100%;
   aspect-ratio: 2 / 3;
   border-radius: 14px;
   overflow: hidden;
   background: #17171f;
   border: 1px solid #ffffff1a;
+  flex-shrink: 0;
 }
 .animePosterWrap img,
 .animePosterFallback {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -536,23 +548,25 @@
   color: #ff9a74;
 }
 .animePosterFallback span {
-  font: 800 32px/1 "Barlow Condensed", sans-serif;
+  font: 800 38px/1 "Barlow Condensed", sans-serif;
   letter-spacing: 0.06em;
   color: #fff;
-  opacity: 0.88;
+  opacity: 0.9;
 }
 .animeEpBadge,
 .animeSeasonBadge {
   position: absolute;
   bottom: 10px;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(12, 12, 16, 0.86);
+  background: rgba(12, 12, 16, 0.88);
   border: 1px solid #ffffff24;
   color: #fff;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   backdrop-filter: blur(6px);
+  z-index: 2;
 }
 .animeEpBadge {
   left: 10px;
@@ -751,6 +765,8 @@
   align-items: center;
 }
 .animeHeroPoster {
+  position: relative;
+  width: 220px;
   aspect-ratio: 2 / 3;
   border-radius: 14px;
   overflow: hidden;

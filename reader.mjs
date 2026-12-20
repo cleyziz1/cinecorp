@@ -1,7 +1,7 @@
 import { reconcile } from "./inventory.mjs";
 import { converted } from "./drive.mjs";
 import { Metadata } from "./metadata.mjs";
-import { extractFolderId, scanAnimes, scanAnimeFolder } from "./anime-drive.mjs";
+import { extractFolderId, scanAnimes, scanAnimeFolder, fetchAnimeMetadata } from "./anime-drive.mjs";
 import hints from "./src/audioHints.json" with { type: "json" };
 const api = "https://www.googleapis.com/drive/v3/files";
 const safe = /^[\w-]{10,128}$/;
@@ -373,16 +373,19 @@ export class Directory {
     if (this.animeBusy) return this.animeBusy;
     const prior = this.loadAnimes();
     const now = Date.now();
-    const minInterval = force ? 8000 : 120000;
+    const minInterval = force ? 4000 : 30000;
     if (prior.checked && now - prior.checked < minInterval) return prior;
     this.animeBusy = (async () => {
       try {
+        const metaCache = this.storage.kv.get("anime_meta") || {};
         const data = await scanAnimes(
           this.env,
           this.animeFolders(),
           children,
           getFileMeta,
+          metaCache,
         );
+        if (data.metaCache) this.storage.kv.put("anime_meta", data.metaCache);
         this.saveAnimes(data);
         return data;
       } catch (e) {
@@ -458,6 +461,10 @@ export class Directory {
             : "";
 
         // Valida lendo a pasta antes de salvar
+        let autoMeta = null;
+        if (!customPoster || !customOverview || !customYear) {
+          autoMeta = await fetchAnimeMetadata(customTitle || info.name, this.env);
+        }
         const preview = await scanAnimeFolder(
           this.env,
           folderId,
@@ -465,13 +472,15 @@ export class Directory {
           children,
           {
             title: customTitle || info.name,
-            poster: customPoster,
-            overview: customOverview,
-            year: customYear,
+            poster: customPoster || autoMeta?.poster || "",
+            backdrop: autoMeta?.backdrop || "",
+            overview: customOverview || autoMeta?.overview || "",
+            year: customYear || autoMeta?.year || "",
             language: customLanguage,
             source: "import",
           },
         );
+        if (autoMeta?.rating) preview.anime.rating = autoMeta.rating;
         const folders = this.animeFolders().filter(
           (f) => f.folderId !== folderId,
         );

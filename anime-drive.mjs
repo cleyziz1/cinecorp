@@ -314,7 +314,7 @@ export async function scanAnimeFolder(
     : meta.poster || "";
   const backdrop = backdropId
     ? `/api/anime-cover/${backdropId}`
-    : poster;
+    : meta.backdrop || poster;
 
   const episodes = [];
   const seenPerSeason = new Map();
@@ -445,7 +445,124 @@ export async function scanAnimeFolder(
   };
 }
 
-export async function scanAnimes(env, extraFolders = [], listChildren, getFolderInfo) {
+export async function fetchAnimeMetadata(title, env = {}, request = fetch) {
+  const clean = cleanAnimeTitle(title);
+  if (!clean || clean === "Anime") return null;
+  const token = env.TMDB_TOKEN?.trim();
+
+  // 1. TMDB (pt-BR) — mesma fonte usada nos filmes
+  if (token) {
+    try {
+      const url =
+        "https://api.themoviedb.org/3/search/tv?" +
+        new URLSearchParams({
+          query: clean,
+          language: "pt-BR",
+          include_adult: "false",
+        });
+      const r = await request(url, {
+        headers: { Authorization: "Bearer " + token },
+        redirect: "manual",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (r.ok) {
+        const data = await r.json();
+        const rows = Array.isArray(data?.results) ? data.results : [];
+        if (rows.length) {
+          // Prioriza animação (gênero 16 no TMDB)
+          const match =
+            rows.find((x) => Array.isArray(x.genre_ids) && x.genre_ids.includes(16)) ||
+            rows[0];
+          const poster = match.poster_path
+            ? `https://image.tmdb.org/t/p/w500${match.poster_path}`
+            : "";
+          const backdrop = match.backdrop_path
+            ? `https://image.tmdb.org/t/p/w1280${match.backdrop_path}`
+            : poster;
+          const year = String(match.first_air_date || "").slice(0, 4);
+          const overview = String(match.overview || "").trim().slice(0, 600);
+          const rating =
+            Number(match.vote_average) > 0
+              ? Number(match.vote_average).toFixed(1)
+              : "";
+          if (poster || overview) {
+            return {
+              source: "TMDB",
+              poster,
+              backdrop,
+              overview,
+              year: /^\d{4}$/.test(year) ? year : "",
+              rating,
+            };
+          }
+        }
+      }
+    } catch {
+      /* fallback para Cinemeta */
+    }
+  }
+
+  // 2. Fallback público: Cinemeta (sem chave)
+  try {
+    const url =
+      "https://v3-cinemeta.strem.io/catalog/series/top/search=" +
+      encodeURIComponent(clean) +
+      ".json";
+    const r = await request(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (r.ok) {
+      const data = await r.json();
+      const metas = Array.isArray(data?.metas) ? data.metas : [];
+      if (metas.length) {
+        const norm = (s) =>
+          String(s || "")
+            .normalize("NFD")
+            .replace(/\p{M}/gu, "")
+            .toLowerCase()
+            .trim();
+        const target = norm(clean);
+        const match =
+          metas.find((m) => norm(m.name) === target) || metas[0];
+        const poster =
+          typeof match.poster === "string" && /^https:\/\//.test(match.poster)
+            ? match.poster
+            : "";
+        const backdrop =
+          typeof match.background === "string" &&
+          /^https:\/\//.test(match.background)
+            ? match.background
+            : poster;
+        const yearMatch = /\b(19|20)\d{2}\b/.exec(
+          String(match.releaseInfo || match.year || ""),
+        );
+        const overview = String(match.description || "").trim().slice(0, 600);
+        if (poster || overview) {
+          return {
+            source: "Cinemeta",
+            poster,
+            backdrop,
+            overview,
+            year: yearMatch?.[0] || "",
+            rating: "",
+          };
+        }
+      }
+    }
+  } catch {
+    /* sem metadados externos */
+  }
+  return null;
+}
+
+export async function scanAnimes(
+  env,
+  extraFolders = [],
+  listChildren,
+  getFolderInfo,
+  metaCache = {},
+) {
   const rootId = JSON.parse(env.CINECORP_READER).folder;
   const issues = [];
   const animes = [];
@@ -496,6 +613,8 @@ export async function scanAnimes(env, extraFolders = [], listChildren, getFolder
         const info = await getFolderInfo(env, item.id);
         folderName = info?.name || "Anime";
       }
+      const cleanName = cleanAnimeTitle(item.name || folderName);
+      const cachedMeta = metaCache[item.id] || null;
       const scanned = await scanAnimeFolder(
         env,
         item.id,
@@ -503,13 +622,54 @@ export async function scanAnimes(env, extraFolders = [], listChildren, getFolder
         listChildren,
         {
           title: item.name || folderName,
-          poster: item.poster,
-          overview: item.overview,
-          year: item.year,
+          poster: item.poster || cachedMeta?.poster || "",
+          backdrop: cachedMeta?.backdrop || "",
+          overview: item.overview || cachedMeta?.overview || "",
+          year: item.year || cachedMeta?.year || "",
           language: item.language,
           source: item.source,
         },
       );
+      // Busca capa/sinopse automaticamente quando a pasta não tem capa.jpg local
+      if (
+        !scanned.anime.poster ||
+        !scanned.anime.overview ||
+        !scanned.anime.year
+      ) {
+        const fetched =
+          cachedMeta && Date.now() - (cachedMeta.at || 0) < 86400000
+            ? cachedMeta
+            : await fetchAnimeMetadata(cleanName, env);
+        if (fetched) {
+          metaCache[item.id] = { ...fetched, at: Date.now() };
+          if (!scanned.anime.poster && fetched.poster) {
+            scanned.anime.poster = fetched.poster;
+            for (const ep of scanned.anime.episodes) ep.poster = fetched.poster;
+            for (const row of scanned.rows) row.movie.poster = fetched.poster;
+          }
+          if (
+            (!scanned.anime.backdrop ||
+              scanned.anime.backdrop === scanned.anime.poster) &&
+            fetched.backdrop
+          ) {
+            scanned.anime.backdrop = fetched.backdrop;
+            for (const ep of scanned.anime.episodes)
+              ep.backdrop = fetched.backdrop;
+            for (const row of scanned.rows)
+              row.movie.backdrop = fetched.backdrop;
+          }
+          if (!scanned.anime.overview && fetched.overview) {
+            scanned.anime.overview = fetched.overview;
+            for (const row of scanned.rows)
+              row.movie.overview = fetched.overview;
+          }
+          if (!scanned.anime.year && fetched.year) {
+            scanned.anime.year = fetched.year;
+            for (const row of scanned.rows) row.movie.year = fetched.year;
+          }
+          if (fetched.rating) scanned.anime.rating = fetched.rating;
+        }
+      }
       if (scanned.anime.episodeCount === 0) {
         issues.push(`${scanned.anime.title}: nenhum vídeo encontrado na pasta.`);
       }
@@ -535,5 +695,6 @@ export async function scanAnimes(env, extraFolders = [], listChildren, getFolder
     episodesById,
     covers,
     issues,
+    metaCache,
   };
 }

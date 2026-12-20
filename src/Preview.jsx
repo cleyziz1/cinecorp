@@ -1,4 +1,3 @@
-import Trailer, { trailerId } from "./Trailer";
 import { Star, Play, Check, Plus, ChevronDown } from "lucide-react";
 import { getPlan, preparePlan } from "./playbackPlan";
 import React, { useEffect, useRef, useState } from "react";
@@ -18,7 +17,6 @@ export default function Preview({
 }) {
   const cardRef = useRef();
   const closeTimer = useRef();
-  const [clip, setClip] = useState(false);
   const video = useRef();
   const portalVideo = useRef();
   const [failed, mark] = useState([]);
@@ -32,7 +30,6 @@ export default function Preview({
   const expanded = !!(active && rect && !disabled);
   const stop = () => {
     clearTimeout(closeTimer.current);
-    setClip(false);
     load(false);
     set(false);
     setRect(null);
@@ -53,10 +50,10 @@ export default function Preview({
     const expandTimer = setTimeout(() => {
       const box = cardRef.current?.getBoundingClientRect();
       if (!box || box.width === 0) return;
-      const w = Math.min(340, Math.max(280, Math.round(box.width * 1.48)));
-      const h = Math.round((w * 9) / 16) + 108;
+      const w = Math.min(368, Math.max(300, Math.round(box.width * 1.58)));
+      const h = Math.round((w * 9) / 16) + 96;
       const cx = box.left + box.width / 2;
-      const cy = box.top + box.height * 0.46;
+      const cy = box.top + box.height * 0.44;
       const left = Math.max(
         16,
         Math.min(window.innerWidth - w - 16, cx - w / 2),
@@ -69,21 +66,18 @@ export default function Preview({
     }, 220);
     const timer = setTimeout(async () => {
       try {
-        if (trailerId(movie)) {
-          setClip(true);
-          return;
-        }
+        if (movie.avi) return;
         load(true);
         const plan = await getPlan(movie.id);
         if (abort.signal.aborted) return;
-        if (plan.converting) return stop();
+        if (plan.converting) return load(false);
         const target = portalVideo.current || video.current;
         if (target)
           target.src = origin + route + (plan.compat ? "/compat.mp4" : "");
       } catch {
-        if (!abort.signal.aborted) stop();
+        if (!abort.signal.aborted) load(false);
       }
-    }, 480);
+    }, 450);
     const hide = () => {
       if (document.hidden) stop();
     };
@@ -158,10 +152,7 @@ export default function Preview({
         ) : (
           <span className="missing-cover">{movie.title}</span>
         )}
-        {active && !disabled && clip && !expanded && (
-          <Trailer movie={movie} preview onFail={stop} />
-        )}
-        {active && !disabled && !trailerId(movie) && !expanded && (
+        {active && !disabled && !movie.avi && !expanded && (
           <video
             ref={video}
             muted
@@ -169,7 +160,7 @@ export default function Preview({
             aria-hidden="true"
             onLoadedMetadata={playPreviewVideo}
             onPlaying={() => show(true)}
-            onError={stop}
+            onError={() => load(false)}
             onEnded={stop}
             onTimeUpdate={(e) => {
               const v = e.currentTarget;
@@ -178,7 +169,7 @@ export default function Preview({
             }}
           />
         )}
-        {(!clip || disabled) && children}
+        {children}
 
         {loading && !ready && !disabled && !expanded && (
           <span className="preview-wait" aria-hidden="true" />
@@ -222,8 +213,7 @@ export default function Preview({
               {(movie.backdrop || art) && (
                 <img alt="" src={movie.backdrop || art} />
               )}
-              {clip && <Trailer movie={movie} preview onFail={stop} />}
-              {!trailerId(movie) && (
+              {!movie.avi && (
                 <video
                   ref={portalVideo}
                   className={ready ? "ready" : ""}
@@ -232,7 +222,10 @@ export default function Preview({
                   aria-hidden="true"
                   onLoadedMetadata={playPreviewVideo}
                   onPlaying={() => show(true)}
-                  onError={stop}
+                  onError={() => {
+                    load(false);
+                    show(false);
+                  }}
                   onEnded={stop}
                   onTimeUpdate={(e) => {
                     const v = e.currentTarget;

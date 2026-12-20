@@ -1859,9 +1859,9 @@ center .primary {
   overflow: hidden;
 }
 .nfBody {
-  padding: 12px 14px 14px;
+  padding: 10px 14px 12px;
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 .nfActions {
   display: flex;

@@ -38,6 +38,7 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
   let gain = null;
   let sink = null;
   let epoch = 0;
+  let switchEpoch = 0;
   let delay = 0;
   let playing = false;
   let timer = null;
@@ -219,6 +220,7 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
 
   async function applyChoice(choiceObj) {
     if (signal.aborted || !choiceObj) return;
+    const mySwitch = ++switchEpoch;
     const rawIdx = choiceObj.index;
     const chosen = choiceObj.trackObj;
     report?.(choiceObj.code);
@@ -270,24 +272,32 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
         );
         await ac3Decoder;
       }
-      if (signal.aborted) return;
+      if (signal.aborted || mySwitch !== switchEpoch) return;
       userMuted = video.muted;
       owned = true;
       video.muted = true;
       video.cineDecoded = true;
-      sink = new AudioBufferSink(chosen.track);
-      context = new AudioContext();
-      if (context.state === "suspended") {
-        await context.resume().catch(() => {});
+      const nextSink = new AudioBufferSink(chosen.track);
+      const nextContext = new AudioContext();
+      if (nextContext.state === "suspended") {
+        await nextContext.resume().catch(() => {});
       }
+      if (signal.aborted || mySwitch !== switchEpoch) {
+        nextContext.close().catch(() => {});
+        return;
+      }
+      sink = nextSink;
+      context = nextContext;
       gain = context.createGain();
       gain.gain.value = userMuted ? 0 : Math.max(0, Math.min(1, video.volume));
       gain.connect(context.destination);
       playing = !video.paused && !video.seeking && video.readyState >= 2;
-      startPlayback();
+      if (playing) startPlayback();
     } catch {
-      releaseAudioContext();
-      report?.("Faixa indisponível neste navegador.");
+      if (mySwitch === switchEpoch) {
+        releaseAudioContext();
+        report?.("Faixa indisponível neste navegador.");
+      }
     }
   }
 

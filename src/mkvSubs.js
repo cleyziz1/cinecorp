@@ -293,7 +293,7 @@ export function extractSubtitlesFromClusterChunk(
   return results;
 }
 
-export function createMkvSubtitleReader(url, request = fetch) {
+export function createMkvSubtitleReader(url, request = fetch, onUpdate = null) {
   let header = null;
   let cuePoints = [];
   let fileSize = 0;
@@ -366,6 +366,7 @@ export function createMkvSubtitleReader(url, request = fetch) {
       header.timeScale,
     );
     addCues(parsed);
+    onUpdate?.();
   }
 
   function offsetForTime(timeSec) {

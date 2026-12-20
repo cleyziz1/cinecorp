@@ -298,7 +298,15 @@ export default function Player({
       return;
     }
     let cancelled = false;
-    const reader = createMkvSubtitleReader(endpoint + "/api/play/" + source);
+    const reader = createMkvSubtitleReader(
+      endpoint + "/api/play/" + source,
+      fetch,
+      () => {
+        if (!cancelled && animeSubOn) {
+          setAnimeCue(reader.cueAt(v.currentTime || 0));
+        }
+      },
+    );
     mkvSubRef.current = reader;
     reader.init().then((track) => {
       if (cancelled) return;
@@ -1047,6 +1055,7 @@ export default function Player({
       tabIndex={-1}
       className={"player " + (hidden ? "hidden" : "")}
       style={picture}
+      onContextMenu={(e) => e.preventDefault()}
       onFocus={reveal}
       onPointerMove={reveal}
       onPointerDown={() => reveal()}
@@ -1060,6 +1069,9 @@ export default function Player({
         ref={ref}
         preload="auto"
         crossOrigin="anonymous"
+        controlsList="nodownload noplaybackrate noremoteplayback"
+        disablePictureInPicture
+        onContextMenu={(e) => e.preventDefault()}
         onResize={(e) =>
           dimensions([e.target.videoWidth, e.target.videoHeight])
         }

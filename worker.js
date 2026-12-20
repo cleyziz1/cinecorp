@@ -604,6 +604,10 @@ export default {
           "Access-Control-Allow-Origin",
           r.headers.get("Origin"),
         );
+        response.headers.set(
+          "Access-Control-Expose-Headers",
+          "Content-Range, Content-Length, Accept-Ranges, X-Storyboard",
+        );
         response.headers.set("Vary", "Origin");
       }
       return response;
@@ -656,6 +660,10 @@ export default {
         response.headers.set(
           "Access-Control-Allow-Origin",
           r.headers.get("Origin"),
+        );
+        response.headers.set(
+          "Access-Control-Expose-Headers",
+          "Content-Range, Content-Length, Accept-Ranges, X-Storyboard",
         );
         response.headers.set("Vary", "Origin");
       }

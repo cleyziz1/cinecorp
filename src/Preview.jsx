@@ -47,6 +47,7 @@ export default function Preview({
     if (!active || disabled) return;
     const abort = new AbortController();
     const route = "/api/play/" + movie.id;
+    let stallTimer;
     const expandTimer = setTimeout(() => {
       const box = cardRef.current?.getBoundingClientRect();
       if (!box || box.width === 0) return;
@@ -68,6 +69,8 @@ export default function Preview({
       try {
         if (movie.avi) return;
         load(true);
+        // Se o stream não iniciar rápido, oculta o spinner e mantém a arte limpa.
+        stallTimer = setTimeout(() => load(false), 4500);
         const plan = await getPlan(movie.id);
         if (abort.signal.aborted) return;
         if (plan.converting) return load(false);
@@ -91,6 +94,7 @@ export default function Preview({
     return () => {
       clearTimeout(expandTimer);
       clearTimeout(timer);
+      clearTimeout(stallTimer);
       abort.abort();
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("blur", stop);
@@ -117,9 +121,10 @@ export default function Preview({
   };
   const playPreviewVideo = (e) => {
     const v = e.currentTarget;
-    if (Number.isFinite(v.duration) && v.duration > 0)
-      v.currentTime = Math.min(120, v.duration * 0.12);
-    v.play().catch(stop);
+    v.play().catch(() => {
+      load(false);
+      show(false);
+    });
   };
   return (
     <article
@@ -157,15 +162,18 @@ export default function Preview({
             ref={video}
             muted
             playsInline
+            preload="auto"
+            crossOrigin="anonymous"
             aria-hidden="true"
             onLoadedMetadata={playPreviewVideo}
-            onPlaying={() => show(true)}
+            onPlaying={() => {
+              load(false);
+              show(true);
+            }}
             onError={() => load(false)}
             onEnded={stop}
             onTimeUpdate={(e) => {
-              const v = e.currentTarget;
-              if (v.currentTime >= Math.min(120, v.duration * 0.12) + 12)
-                stop();
+              if (e.currentTarget.currentTime >= 12) stop();
             }}
           />
         )}
@@ -219,18 +227,21 @@ export default function Preview({
                   className={ready ? "ready" : ""}
                   muted
                   playsInline
+                  preload="auto"
+                  crossOrigin="anonymous"
                   aria-hidden="true"
                   onLoadedMetadata={playPreviewVideo}
-                  onPlaying={() => show(true)}
+                  onPlaying={() => {
+                    load(false);
+                    show(true);
+                  }}
                   onError={() => {
                     load(false);
                     show(false);
                   }}
                   onEnded={stop}
                   onTimeUpdate={(e) => {
-                    const v = e.currentTarget;
-                    if (v.currentTime >= Math.min(120, v.duration * 0.12) + 12)
-                      stop();
+                    if (e.currentTarget.currentTime >= 12) stop();
                   }}
                 />
               )}

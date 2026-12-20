@@ -349,7 +349,7 @@ export function filmSession(peers, read, write, promote) {
     }
     const { time, paused } = packet;
     if (gate || !Number.isFinite(time) || time < 0 || time >= 86400) return;
-    if (packet.prepare === true || (packet.jump === true && paused === false)) {
+    if (packet.prepare === true) {
       write(peers[0], {
         ...leader,
         gate: { id: crypto.randomUUID(), time, deadline: now + 12000 },

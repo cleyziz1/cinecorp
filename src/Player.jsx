@@ -322,9 +322,10 @@ export default function Player({
       return;
     }
     if (sock.current?.readyState === 1 && (host.current || session?.shared)) {
-      sock.current.send(
-        JSON.stringify({ prepare: true, time: v.ended ? 0 : v.currentTime }),
-      );
+      const t = v.ended ? 0 : v.currentTime;
+      remotePlaying.current = true;
+      delegate(t, false, false);
+      v.play().catch(() => display(true));
     } else if (
       !room ||
       (sock.current?.readyState === 1 && remotePlaying.current)
@@ -505,8 +506,8 @@ export default function Player({
       }
       const pending = gate.current;
       if (!pending) {
-        if (v.readyState >= 3 && !v.seeking && !alignEntry) load(false);
-        setBufferingScene(v.paused && !prepared(v, v.currentTime));
+        if (v.readyState >= 2 && !v.seeking && !alignEntry) load(false);
+        setBufferingScene(v.paused && v.readyState < 2 && !prepared(v, v.currentTime));
         applyClock();
         if (
           alignEntry &&
@@ -881,7 +882,8 @@ export default function Player({
     !error &&
     !converting &&
     !detached &&
-    (loading || (!!waitingForFilm && bufferingScene));
+    loading &&
+    (!ref.current || ref.current.readyState < 2);
   useEffect(() => {
     setSlow(false);
     if (!needsMedia) return;
@@ -971,6 +973,7 @@ export default function Player({
         onDurationChange={(e) => {
           if (Number.isFinite(e.target.duration)) total(e.target.duration);
         }}
+        onLoadedData={() => load(false)}
         onWaiting={() => load(true)}
         onCanPlay={() => load(false)}
         onEnded={() => {
@@ -1136,15 +1139,9 @@ export default function Player({
             {loading ? "Carregando a cena da sala…" : "Preparando o trecho…"}
           </div>
         )}
-      {waitingForFilm && !error && !converting && (
+      {waitingForFilm && !error && !converting && waitingForFilm.lead > 0 && (
         <div className="signal" role="status">
-          {waitingForFilm.lead
-            ? "Iniciando juntos…"
-            : "Carregando a cena · " +
-              waitingForFilm.ready +
-              " de " +
-              waitingForFilm.total +
-              " prontos"}
+          Iniciando juntos…
         </div>
       )}
       {detached ? (

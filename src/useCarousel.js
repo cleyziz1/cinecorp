@@ -10,6 +10,8 @@ export function useCarousel(films, highlights, enabled) {
   const [focused, setFocused] = useState(false);
   const [current, select] = useState(highlights[0]);
   const last = useRef({ order: [], key: "" });
+  const manualSwap = useRef(null);
+  useEffect(() => () => clearTimeout(manualSwap.current), []);
   const pins = highlights.join(",");
   useEffect(() => {
     select(
@@ -81,12 +83,23 @@ export function useCarousel(films, highlights, enabled) {
       setFading(false);
     };
   }, [running, next, playingId === current]);
+  const goTo = (id) => {
+    if (!order.includes(id) || id === current) return;
+    clearTimeout(manualSwap.current);
+    setFading(true);
+    manualSwap.current = setTimeout(() => {
+      select(id);
+      setFading(false);
+    }, 180);
+  };
   return {
     heroRef,
     order,
     index,
     fading,
+    running,
     active: enabled && visible,
+    goTo,
     setPlayingId,
     setFocused,
   };

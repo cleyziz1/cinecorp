@@ -151,9 +151,13 @@
   -webkit-text-stroke: 2px #fff;
   filter: drop-shadow(0 3px 7px #000b);
   pointer-events: none;
+  transition:
+    opacity 0.24s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .card:hover .chartRank {
   opacity: 0;
+  transform: translateX(-8px);
 }
 .quickMeta {
   position: absolute;

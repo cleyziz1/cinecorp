@@ -1,13 +1,14 @@
 import { Star, Play, Check, Plus, ChevronDown } from "lucide-react";
 import { getPlan, preparePlan } from "./playbackPlan";
-import React, { useEffect, useRef, useState } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { mediaOrigin } from "./settings";
+
 const origin = mediaOrigin(location.origin);
 const fmtDuration = (m) =>
   m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`;
 
-export default function Preview({
+function Preview({
   movie,
   open,
   children,
@@ -17,37 +18,81 @@ export default function Preview({
 }) {
   const cardRef = useRef();
   const closeTimer = useRef();
-  const video = useRef();
+  const exitTimer = useRef();
   const portalVideo = useRef();
+  const scrollAnchor = useRef({ y: 0, x: 0 });
   const [failed, mark] = useState([]);
   const art = [movie.poster, movie.backdrop].find(
     (url) => url && !failed.includes(url),
   );
   const [active, set] = useState(false);
   const [rect, setRect] = useState(null);
+  const [closing, setClosing] = useState(false);
   const [loading, load] = useState(false);
   const [ready, show] = useState(false);
   const expanded = !!(active && rect && !disabled);
-  const stop = () => {
+
+  const hardStop = () => {
     clearTimeout(closeTimer.current);
+    clearTimeout(exitTimer.current);
     load(false);
+    show(false);
+    setClosing(false);
     set(false);
     setRect(null);
-    show(false);
   };
+
+  const stop = (immediate = false) => {
+    clearTimeout(closeTimer.current);
+    clearTimeout(exitTimer.current);
+    load(false);
+    show(false);
+    const v = portalVideo.current;
+    if (v) {
+      v.pause();
+      v.removeAttribute("src");
+      v.load();
+    }
+    if (immediate || !rect) {
+      hardStop();
+      return;
+    }
+    setClosing(true);
+    exitTimer.current = setTimeout(() => {
+      setClosing(false);
+      set(false);
+      setRect(null);
+    }, 150);
+  };
+
   const scheduleStop = () => {
     clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(stop, 80);
+    closeTimer.current = setTimeout(() => stop(false), 90);
   };
+
   const cancelStop = () => {
     clearTimeout(closeTimer.current);
+    if (closing) {
+      clearTimeout(exitTimer.current);
+      setClosing(false);
+    }
   };
-  useEffect(() => () => clearTimeout(closeTimer.current), []);
+
+  useEffect(
+    () => () => {
+      clearTimeout(closeTimer.current);
+      clearTimeout(exitTimer.current);
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!active || disabled) return;
     const abort = new AbortController();
     const route = "/api/play/" + movie.id;
     let stallTimer;
+    scrollAnchor.current = { y: window.scrollY, x: window.scrollX };
+
     const expandTimer = setTimeout(() => {
       const box = cardRef.current?.getBoundingClientRect();
       if (!box || box.width === 0) return;
@@ -63,8 +108,18 @@ export default function Preview({
         16,
         Math.min(window.innerHeight - h - 16, cy - h / 2),
       );
-      setRect({ left, top, width: w });
+      const originX = Math.max(0, Math.min(w, cx - left));
+      const originY = Math.max(0, Math.min(h, cy - top));
+      scrollAnchor.current = { y: window.scrollY, x: window.scrollX };
+      setClosing(false);
+      setRect({
+        left,
+        top,
+        width: w,
+        origin: `${Math.round(originX)}px ${Math.round(originY)}px`,
+      });
     }, 220);
+
     const timer = setTimeout(async () => {
       try {
         if (movie.avi || movie.roomDirect === false) return;
@@ -74,19 +129,33 @@ export default function Preview({
         const plan = await getPlan(movie.id);
         if (abort.signal.aborted) return;
         if (plan.converting) return load(false);
-        const target = portalVideo.current || video.current;
+        const target = portalVideo.current;
         if (target)
           target.src = origin + route + (plan.compat ? "/compat.mp4" : "");
       } catch {
         if (!abort.signal.aborted) load(false);
       }
     }, 450);
+
     const hide = () => {
-      if (document.hidden) stop();
+      if (document.hidden) hardStop();
     };
-    const onScroll = () => stop();
+    const onScroll = (e) => {
+      if (e.target && e.target !== document && e.target !== window) {
+        if (e.target.classList?.contains("rail")) {
+          stop(false);
+          return;
+        }
+      }
+      const dy = Math.abs(window.scrollY - scrollAnchor.current.y);
+      const dx = Math.abs(window.scrollX - scrollAnchor.current.x);
+      if (dy > 14 || dx > 14) stop(false);
+    };
+    const onResize = () => hardStop();
+
     document.addEventListener("visibilitychange", hide);
-    window.addEventListener("blur", stop);
+    window.addEventListener("blur", hardStop);
+    window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("scroll", onScroll, {
       passive: true,
       capture: true,
@@ -97,16 +166,18 @@ export default function Preview({
       clearTimeout(stallTimer);
       abort.abort();
       document.removeEventListener("visibilitychange", hide);
-      window.removeEventListener("blur", stop);
+      window.removeEventListener("blur", hardStop);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, { capture: true });
-      for (const el of [video.current, portalVideo.current]) {
-        if (!el) continue;
+      const el = portalVideo.current;
+      if (el) {
         el.pause();
         el.removeAttribute("src");
         el.load();
       }
     };
-  }, [active, disabled, movie.id, movie.extra?.trailer]);
+  }, [active, disabled, movie.id, movie.avi, movie.roomDirect]);
+
   const handleEnter = (e) => {
     cancelStop();
     if (
@@ -119,6 +190,7 @@ export default function Preview({
       set(true);
     }
   };
+
   const playPreviewVideo = (e) => {
     const v = e.currentTarget;
     v.play().catch(() => {
@@ -126,23 +198,29 @@ export default function Preview({
       show(false);
     });
   };
+
+  const handleFavorite = (e) => {
+    e.stopPropagation();
+    toggleFavorite(movie.id);
+  };
+
   return (
     <article
       ref={cardRef}
       className={
         "card" +
         (ready && !disabled ? " previewing" : "") +
-        (expanded ? " expanded" : "")
+        (expanded && !closing ? " expanded" : "")
       }
       onPointerEnter={handleEnter}
       onPointerLeave={scheduleStop}
-      onPointerCancel={stop}
+      onPointerCancel={() => stop(true)}
     >
       <button
         className="cardOpen"
         aria-label={movie.title}
         onClick={() => {
-          stop();
+          hardStop();
           open("info", movie);
         }}
       ></button>
@@ -150,6 +228,7 @@ export default function Preview({
         {art ? (
           <img
             loading="lazy"
+            decoding="async"
             src={art}
             onError={() => mark((prev) => [...prev, art])}
             alt={movie.title}
@@ -157,31 +236,7 @@ export default function Preview({
         ) : (
           <span className="missing-cover">{movie.title}</span>
         )}
-        {active && !disabled && !movie.avi && !expanded && (
-          <video
-            ref={video}
-            muted
-            playsInline
-            preload="auto"
-            crossOrigin="anonymous"
-            aria-hidden="true"
-            onLoadedMetadata={playPreviewVideo}
-            onPlaying={() => {
-              load(false);
-              show(true);
-            }}
-            onError={() => load(false)}
-            onEnded={stop}
-            onTimeUpdate={(e) => {
-              if (e.currentTarget.currentTime >= 12) stop();
-            }}
-          />
-        )}
         {children}
-
-        {loading && !ready && !disabled && !expanded && (
-          <span className="preview-wait" aria-hidden="true" />
-        )}
       </div>
       <button
         className="quickStar"
@@ -189,7 +244,7 @@ export default function Preview({
           (favorite ? "Remover dos favoritos: " : "Favoritar: ") + movie.title
         }
         aria-pressed={!!favorite}
-        onClick={toggleFavorite}
+        onClick={handleFavorite}
       >
         <Star size={21} fill={favorite ? "currentColor" : "none"} />
       </button>
@@ -201,11 +256,12 @@ export default function Preview({
       {expanded &&
         createPortal(
           <div
-            className="nfCard"
+            className={"nfCard" + (closing ? " closing" : "")}
             style={{
               left: rect.left + "px",
               top: rect.top + "px",
               width: rect.width + "px",
+              transformOrigin: rect.origin,
             }}
             aria-label={"Prévia de " + movie.title}
             onPointerEnter={cancelStop}
@@ -214,14 +270,14 @@ export default function Preview({
             <div
               className="nfStage"
               onClick={() => {
-                stop();
+                hardStop();
                 open("info", movie);
               }}
             >
               {(movie.backdrop || art) && (
-                <img alt="" src={movie.backdrop || art} />
+                <img alt="" decoding="async" src={movie.backdrop || art} />
               )}
-              {!movie.avi && (
+              {!movie.avi && movie.roomDirect !== false && (
                 <video
                   ref={portalVideo}
                   className={ready ? "ready" : ""}
@@ -239,9 +295,9 @@ export default function Preview({
                     load(false);
                     show(false);
                   }}
-                  onEnded={stop}
+                  onEnded={() => stop(false)}
                   onTimeUpdate={(e) => {
-                    if (e.currentTarget.currentTime >= 12) stop();
+                    if (e.currentTarget.currentTime >= 12) stop(false);
                   }}
                 />
               )}
@@ -258,7 +314,7 @@ export default function Preview({
                   aria-label={"Assistir " + movie.title}
                   onClick={(e) => {
                     e.stopPropagation();
-                    stop();
+                    hardStop();
                     open("play", movie);
                   }}
                 >
@@ -272,10 +328,7 @@ export default function Preview({
                     movie.title
                   }
                   aria-pressed={!!favorite}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleFavorite();
-                  }}
+                  onClick={handleFavorite}
                 >
                   {favorite ? <Check size={17} /> : <Plus size={17} />}
                 </button>
@@ -285,7 +338,7 @@ export default function Preview({
                   aria-label={"Mais detalhes de " + movie.title}
                   onClick={(e) => {
                     e.stopPropagation();
-                    stop();
+                    hardStop();
                     open("info", movie);
                   }}
                 >
@@ -322,3 +375,5 @@ export default function Preview({
     </article>
   );
 }
+
+export default memo(Preview);

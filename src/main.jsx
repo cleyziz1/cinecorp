@@ -15,6 +15,7 @@ import React, {
   useRef,
   useMemo,
   useEffect,
+  useCallback,
   lazy,
   Suspense,
 } from "react";
@@ -154,14 +155,58 @@ function Rows({ children, custom, shelf }) {
   );
 }
 function Row({ name, Icon, items, card, more }) {
+  const sectionRef = useRef();
   const rail = useRef();
+  const [revealed, setRevealed] = use(
+    () => typeof IntersectionObserver === "undefined",
+  );
+  const [edge, setEdge] = use({ start: true, end: false, scroll: true });
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || revealed || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setRevealed(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "120px 0px", threshold: 0.01 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [revealed]);
+  const updateEdge = useCallback(() => {
+    const el = rail.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const scroll = max > 4;
+    const start = !scroll || el.scrollLeft <= 4;
+    const end = !scroll || el.scrollLeft >= max - 4;
+    setEdge((prev) =>
+      prev.start === start && prev.end === end && prev.scroll === scroll
+        ? prev
+        : { start, end, scroll },
+    );
+  }, []);
+  useEffect(() => {
+    const el = rail.current;
+    if (!el) return;
+    updateEdge();
+    const ro = new ResizeObserver(updateEdge);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [items.length, updateEdge]);
   const slide = (d) =>
-    rail.current.scrollBy({
+    rail.current?.scrollBy({
       left: d * rail.current.clientWidth * 0.94,
       behavior: "smooth",
     });
   return items.length ? (
-    <section>
+    <section
+      ref={sectionRef}
+      className={revealed ? "rowReveal in" : "rowReveal"}
+    >
       <div className="rowhead">
         <h2>
           <Icon />
@@ -173,15 +218,32 @@ function Row({ name, Icon, items, card, more }) {
               Ver todos <ChevronRight size={16} />
             </button>
           )}
-          <button aria-label="Rolar para trás" onClick={() => slide(-1)}>
+          <button
+            aria-label="Rolar para trás"
+            disabled={edge.start}
+            onClick={() => slide(-1)}
+          >
             <ChevronLeft />
           </button>
-          <button aria-label="Rolar para frente" onClick={() => slide(1)}>
+          <button
+            aria-label="Rolar para frente"
+            disabled={edge.end}
+            onClick={() => slide(1)}
+          >
             <ChevronRight />
           </button>
         </div>
       </div>
-      <div className="rail" ref={rail}>
+      <div
+        className={
+          "rail" +
+          (edge.start ? " at-start" : "") +
+          (edge.end ? " at-end" : "") +
+          (!edge.scroll ? " no-scroll" : "")
+        }
+        ref={rail}
+        onScroll={updateEdge}
+      >
         {items.map((m, i) =>
           card(
             m,
@@ -193,6 +255,206 @@ function Row({ name, Icon, items, card, more }) {
       </div>
     </section>
   ) : null;
+}
+function SiteHeader({ page, go, open, user }) {
+  const [scrolled, setScrolled] = use(false);
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 36;
+      setScrolled((prev) => (prev === next ? prev : next));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return (
+    <header className={scrolled ? "scrolled" : ""}>
+      <button className="brand" onClick={() => go("Início")}>
+        <svg width="40" height="42" viewBox="0 0 40 42" fill="currentColor">
+          <path d="M6 2q-5 0-5 6v26q0 8 8 5l26-14q7-4 0-8L10 3Z" />
+          <path d="M9 13l16 8-16 8Z" fill="#110e0e" />
+          <path d="M1 13l12-8M1 23l9-6" stroke="#110e0e" strokeWidth="3" />
+        </svg>
+        CINE<span>CORP</span>
+      </button>
+      <nav>
+        {[
+          "Início",
+          "Filmes",
+          "Minha lista",
+          "Lives",
+          "Animes",
+          ...(SeriesPage ? ["Séries"] : []),
+          "Assistir junto",
+        ].map((p) => (
+          <button
+            key={p}
+            className={page === p ? "active" : ""}
+            onClick={() => go(p)}
+          >
+            {p === "Assistir junto" && <UsersRound size={18} />}
+            {p}
+          </button>
+        ))}
+      </nav>
+      <div className="tools">
+        <button
+          title="Novidades, preferências e tempo assistido"
+          aria-label="Seu CineCorp"
+          onClick={() => open("pulse")}
+        >
+          <History size={21} />
+        </button>
+        <button aria-label="Pesquisar" onClick={() => go("Busca")}>
+          <Search />
+        </button>
+        <i />
+        <button
+          className="profile"
+          aria-label={user ? "Minha conta" : "Entrar ou criar conta"}
+          onClick={() => open(user ? "profile" : "login")}
+        >
+          <Avatar n={user?.avatar} />
+          <ChevronDown size={16} />
+        </button>
+      </div>
+    </header>
+  );
+}
+function HeroSection({ films, byId, pins, enabled, modal, open, actions }) {
+  const {
+    heroRef,
+    order,
+    index,
+    fading,
+    running,
+    setFocused,
+    active,
+    goTo,
+    setPlayingId,
+  } = useCarousel(films, pins, enabled);
+  const [dustReady, setDustReady] = use(false);
+  useEffect(() => {
+    let cancel;
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(() => setDustReady(true), {
+        timeout: 1800,
+      });
+      cancel = () => window.cancelIdleCallback(id);
+    } else {
+      const id = setTimeout(() => setDustReady(true), 600);
+      cancel = () => clearTimeout(id);
+    }
+    return cancel;
+  }, []);
+  const featured = useMemo(
+    () => order.map((id) => byId.get(id)).filter(Boolean),
+    [order, byId],
+  );
+  const hero = featured[index];
+  if (!hero) return null;
+  const slide = highlights.indexOf(hero.id);
+  const dots = featured.slice(0, Math.min(7, featured.length));
+  return (
+    <main
+      className="hero"
+      ref={heroRef}
+      onFocus={(e) => setFocused(e.target.matches(":focus-visible"))}
+      onBlur={() => setFocused(false)}
+      aria-label="Filmes em destaque"
+      aria-roledescription="carrossel"
+    >
+      {featured
+        .filter((m, i) =>
+          [
+            index,
+            (index + 1) % featured.length,
+            (index + featured.length - 1) % featured.length,
+          ].includes(i),
+        )
+        .map((m) => (
+          <img
+            className={m.id === hero.id ? "back current" : "back"}
+            data-film={m.id}
+            key={m.id}
+            src={m.backdrop || m.poster}
+            onError={(e) => {
+              const el = e.currentTarget;
+              if (m.poster && el.getAttribute("src") !== m.poster)
+                el.src = m.poster;
+              else el.hidden = true;
+            }}
+            onLoad={(e) => {
+              e.currentTarget.hidden = false;
+            }}
+            alt=""
+            decoding={m.id === hero.id ? "sync" : "async"}
+            fetchPriority={m.id === hero.id ? "high" : "low"}
+          />
+        ))}
+      {active && (
+        <HeroPreview movie={hero} fading={fading} onStart={setPlayingId} />
+      )}
+      {dustReady && !modal && (
+        <Suspense fallback={null}>
+          <Scene />
+        </Suspense>
+      )}
+      <div className={fading ? "copy fading" : "copy"} key={hero.id}>
+        <div className="eyebrow">
+          <span>///</span> EM DESTAQUE
+        </div>
+        <h1
+          className={
+            hero.title.length > 34
+              ? "long"
+              : hero.title.length > 26
+                ? "medium"
+                : ""
+          }
+        >
+          <button onClick={() => open("info", hero)}>
+            {slide === 0 ? (
+              <>
+                Devoradores
+                <br />
+                de Estrelas
+              </>
+            ) : (
+              hero.title
+            )}
+          </button>
+        </h1>
+        <Meta m={hero} />
+        <p>{short[slide] || hero.overview}</p>
+        {actions(hero)}
+      </div>
+      {dots.length > 1 && (
+        <div className="heroDots" role="tablist" aria-label="Escolher destaque">
+          {dots.map((m) => {
+            const current = m.id === hero.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={current}
+                aria-label={"Destaque: " + m.title}
+                className={
+                  "heroDot" +
+                  (current ? " active" : "") +
+                  (current && running ? " ticking" : "")
+                }
+                onClick={() => goTo(m.id)}
+              >
+                <span key={current ? hero.id + String(running) : m.id} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </main>
+  );
 }
 function validFilm(m) {
   const strings = (value) =>
@@ -333,8 +595,14 @@ function App() {
     return map;
   }, [films]);
   const available = (ids) => ids.map((id) => byId.get(id)).filter(Boolean);
-  const picks = available(selection);
-  const genres = [...new Set(films.flatMap((m) => m.genres))].sort();
+  const picks = useMemo(
+    () => selection.map((id) => byId.get(id)).filter(Boolean),
+    [byId],
+  );
+  const genres = useMemo(
+    () => [...new Set(films.flatMap((m) => m.genres))].sort(),
+    [films],
+  );
 
   const [user, setUser] = use(null),
     [page, setPage] = use(() =>
@@ -395,13 +663,14 @@ function App() {
     ],
     [films, shelf.custom?.genres],
   );
-  const { heroRef, order, index, fading, setFocused, active, setPlayingId } =
-    useCarousel(films, pins, resolved && page === "Início" && !modal);
-  const featured = available(order);
-  const hero = featured[index],
-    slide = highlights.indexOf(hero.id),
-    library = new Map((user?.library || []).map((x) => [x.movie, x])),
+  const library = new Map((user?.library || []).map((x) => [x.movie, x])),
     status = (m) => state(library.get(m.id), shelf[m.id]);
+  const shelfRef = useRef(shelf);
+  shelfRef.current = shelf;
+  const toggleFavorite = useCallback(
+    (id) => patch(id, { favorite: !shelfRef.current[id]?.favorite }),
+    [patch],
+  );
   const keep = films.filter((m) => status(m).saved);
   const browseFilms = (mode) => browse(films, status, { mode }, "", "");
   const progress = browseFilms("resume").filter((m) => !status(m).hide);
@@ -649,7 +918,7 @@ function App() {
     return (
       <Preview
         favorite={s.favorite}
-        toggleFavorite={() => patch(m.id, { favorite: !s.favorite })}
+        toggleFavorite={toggleFavorite}
         key={m.id}
         movie={m}
         open={open}
@@ -726,57 +995,8 @@ function App() {
   const home = page === "Início";
   return (
     <>
-      <header>
-        <button className="brand" onClick={() => go("Início")}>
-          <svg width="40" height="42" viewBox="0 0 40 42" fill="currentColor">
-            <path d="M6 2q-5 0-5 6v26q0 8 8 5l26-14q7-4 0-8L10 3Z" />
-            <path d="M9 13l16 8-16 8Z" fill="#110e0e" />
-            <path d="M1 13l12-8M1 23l9-6" stroke="#110e0e" strokeWidth="3" />
-          </svg>
-          CINE<span>CORP</span>
-        </button>
-        <nav>
-          {[
-            "Início",
-            "Filmes",
-            "Minha lista",
-            "Lives",
-            "Animes",
-            ...(SeriesPage ? ["Séries"] : []),
-            "Assistir junto",
-          ].map((p) => (
-            <button
-              key={p}
-              className={page === p ? "active" : ""}
-              onClick={() => go(p)}
-            >
-              {p === "Assistir junto" && <UsersRound size={18} />}
-              {p}
-            </button>
-          ))}
-        </nav>
-        <div className="tools">
-          <button
-            title="Novidades, preferências e tempo assistido"
-            aria-label="Seu CineCorp"
-            onClick={() => open("pulse")}
-          >
-            <History size={21} />
-          </button>
-          <button aria-label="Pesquisar" onClick={() => go("Busca")}>
-            <Search />
-          </button>
-          <i />
-          <button
-            className="profile"
-            aria-label={user ? "Minha conta" : "Entrar ou criar conta"}
-            onClick={() => open(user ? "profile" : "login")}
-          >
-            <Avatar n={user?.avatar} />
-            <ChevronDown size={16} />
-          </button>
-        </div>
-      </header>
+      <div className="scrollProgress" aria-hidden="true" />
+      <SiteHeader page={page} go={go} open={open} user={user} />
       {page === "Lives" ? (
         <Lives
           key={(user?.id || "guest") + ":" + target}
@@ -800,79 +1020,15 @@ function App() {
         <Animes />
       ) : home ? (
         <>
-          <main
-            className="hero"
-            ref={heroRef}
-            onFocus={(e) => setFocused(e.target.matches(":focus-visible"))}
-            onBlur={() => setFocused(false)}
-            aria-label="Filmes em destaque"
-            aria-roledescription="carrossel"
-          >
-            {featured
-              .filter((m, i) =>
-                [
-                  index,
-                  (index + 1) % featured.length,
-                  (index + featured.length - 1) % featured.length,
-                ].includes(i),
-              )
-              .map((m) => (
-                <img
-                  className={m.id === hero.id ? "back current" : "back"}
-                  data-film={m.id}
-                  key={m.id}
-                  src={m.backdrop || m.poster}
-                  onError={(e) => {
-                    const el = e.currentTarget;
-                    if (m.poster && el.getAttribute("src") !== m.poster)
-                      el.src = m.poster;
-                    else el.hidden = true;
-                  }}
-                  onLoad={(e) => {
-                    e.currentTarget.hidden = false;
-                  }}
-                  alt=""
-                  fetchPriority={m.id === hero.id ? "high" : "low"}
-                />
-              ))}
-            {active && (
-              <HeroPreview
-                movie={hero}
-                fading={fading}
-                onStart={setPlayingId}
-              />
-            )}
-            <Suspense fallback={null}>{!modal && <Scene />}</Suspense>
-            <div className={fading ? "copy fading" : "copy"} key={hero.id}>
-              <div className="eyebrow">
-                <span>///</span> EM DESTAQUE
-              </div>
-              <h1
-                className={
-                  hero.title.length > 34
-                    ? "long"
-                    : hero.title.length > 26
-                      ? "medium"
-                      : ""
-                }
-              >
-                <button onClick={() => open("info", hero)}>
-                  {slide === 0 ? (
-                    <>
-                      Devoradores
-                      <br />
-                      de Estrelas
-                    </>
-                  ) : (
-                    hero.title
-                  )}
-                </button>
-              </h1>
-              <Meta m={hero} />
-              <p>{short[slide] || hero.overview}</p>
-              {actions(hero)}
-            </div>
-          </main>
+          <HeroSection
+            films={films}
+            byId={byId}
+            pins={pins}
+            enabled={resolved && page === "Início" && !modal}
+            modal={modal}
+            open={open}
+            actions={actions}
+          />
           <Rows custom={shelf.custom} shelf={shelf}>
             <Row
               name="Continuar assistindo"

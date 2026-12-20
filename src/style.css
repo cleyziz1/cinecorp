@@ -60,13 +60,54 @@ h2,
   align-items: center;
 }
 header {
-  position: absolute;
+  position: fixed;
   inset: 0 0 auto;
   height: 92px;
-  z-index: 5;
+  z-index: 40;
   padding: 0 var(--pad);
   background: linear-gradient(#060608aa, transparent);
+  border-bottom: 1px solid transparent;
   gap: 5vw;
+  transition:
+    background 0.28s ease,
+    border-color 0.28s ease,
+    height 0.28s ease,
+    backdrop-filter 0.28s ease;
+}
+header.scrolled {
+  height: 74px;
+  background: rgba(9, 9, 11, 0.84);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom-color: #ffffff14;
+}
+.scrollProgress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 2px;
+  z-index: 50;
+  background: linear-gradient(90deg, var(--accent), #ff9d74);
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  opacity: 0;
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scrollProgress {
+      opacity: 1;
+      animation: scrollProgressGrow linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+@keyframes scrollProgressGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 .brand {
   font: 800 30px/1 "Barlow Condensed";
@@ -157,11 +198,11 @@ nav .active:after {
   opacity: 0;
   transition: opacity 1.6s ease-in-out;
   animation: heroPan 13s linear alternate infinite paused;
-  will-change: opacity, transform;
 }
 .back.current {
   opacity: 1;
   animation-play-state: running;
+  will-change: opacity, transform;
 }
 @keyframes heroPan {
   from {
@@ -383,12 +424,32 @@ h2 svg {
     transparent
   );
 }
+.rail.at-start {
+  mask-image: linear-gradient(90deg, #000 0%, #000 96%, transparent);
+}
+.rail.at-end {
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 100%);
+}
+.rail.no-scroll {
+  mask-image: none;
+}
+.rowReveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rowReveal.in {
+  opacity: 1;
+  transform: translateY(0);
+}
 .card {
   min-width: 0;
   display: block;
   text-align: left;
   scroll-snap-align: start;
-  animation: appear 0.42s both;
+  transition: opacity 0.24s ease;
 }
 .card > div {
   position: relative;
@@ -397,13 +458,17 @@ h2 svg {
   overflow: hidden;
   background: #1b1b20;
   transition:
-    transform 0.28s,
-    box-shadow 0.28s;
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease;
 }
 .card img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rail:has(.card:hover) .card:not(:hover) {
+  opacity: 0.72;
 }
 .card b,
 .card small {
@@ -438,11 +503,21 @@ footer {
   border-radius: 50%;
 }
 .card:is(:hover, :focus-visible) > div {
-  transform: translateY(-6px);
-  box-shadow: 0 0 0 2px var(--accent);
+  transform: translateY(-4px);
+  box-shadow:
+    0 12px 28px #0008,
+    0 0 0 1.5px var(--accent);
 }
-.card:hover .hover {
+.card:hover img {
+  transform: scale(1.045);
+}
+.card:focus-visible .hover {
   opacity: 1;
+}
+@media (hover: none) {
+  .card:hover .hover {
+    opacity: 1;
+  }
 }
 .flag {
   position: absolute;
@@ -510,6 +585,10 @@ select {
   display: grid;
   grid-template-columns: repeat(var(--n), 1fr);
   row-gap: 32px;
+}
+.grid .card {
+  content-visibility: auto;
+  contain-intrinsic-size: 200px 340px;
 }
 body:has(dialog, .player) {
   overflow: hidden;
@@ -1794,6 +1873,16 @@ center .primary {
     transform: scale(1);
   }
 }
+@keyframes nfOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
 .nfCard {
   position: fixed;
   background: #141418;
@@ -1804,6 +1893,92 @@ center .primary {
   z-index: 900;
   transform-origin: center center;
   animation: nfPop 0.22s cubic-bezier(0.2, 0.85, 0.2, 1) both;
+}
+.nfCard.closing {
+  animation: nfOut 0.15s ease forwards;
+  pointer-events: none;
+}
+.heroDots {
+  position: absolute;
+  right: var(--pad);
+  bottom: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+}
+.heroDot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  border-radius: 99px;
+  background: #ffffff40;
+  overflow: hidden;
+  transition:
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.2s ease;
+}
+.heroDot:hover {
+  background: #ffffff80;
+}
+.heroDot.active {
+  width: 34px;
+  background: #ffffff30;
+}
+.heroDot span {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  border-radius: 99px;
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+.heroDot.active span {
+  transform: scaleX(1);
+}
+.heroDot.active.ticking span {
+  animation: heroDotFill 8s linear both;
+}
+@keyframes heroDotFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero .copy {
+      animation:
+        heroIn 0.9s ease-out,
+        heroCopyScroll linear both;
+      animation-timeline: auto, scroll(root);
+      animation-range:
+        normal,
+        0px 420px;
+    }
+  }
+}
+@keyframes heroCopyScroll {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0.22;
+    transform: translateY(-28px);
+  }
+}
+@media (max-width: 720px) {
+  .heroDots {
+    bottom: 20px;
+    left: var(--pad);
+    right: auto;
+  }
+  header.scrolled {
+    height: 60px;
+  }
 }
 .nfStage {
   position: relative;

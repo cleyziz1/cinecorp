@@ -1,3 +1,4 @@
+import { PlaybackHealth } from "./PlaybackHealth";
 import { CatalogEditor } from "./CatalogEditor";
 import React, { useState, useEffect, useRef } from "react";
 import { mediaOrigin } from "./settings";
@@ -199,7 +200,7 @@ export function Security({ recover, finish }) {
     </form>
   );
 }
-export function Dashboard({ films, update }) {
+export function Dashboard({ films, update, health }) {
   const [stats, set] = useState(null),
     [status, note] = useState("");
   const busy = useRef(false),
@@ -329,6 +330,7 @@ export function Dashboard({ films, update }) {
         />
       )}
       <AdminReport films={films} stats={stats} />
+      <PlaybackHealth health={health} />
       {changes.length > 0 && (
         <details>
           <summary>Mudanças desde a abertura do painel</summary>

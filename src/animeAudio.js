@@ -1,7 +1,7 @@
 import { Input, UrlSource, ALL_FORMATS, AudioBufferSink } from "mediabunny";
 import { portugueseScore, originalAnimeScore } from "./audioChoice";
 
-let ac3Decoder;
+import { loadDolby, scheduleDecoded } from "./decodedAudio";
 const dolby = (c) => c === "ac3" || c === "eac3";
 
 function shortAnimeCode(track) {
@@ -66,6 +66,8 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
     clearQueue();
     sink = null;
     if (context) {
+      delete video.cineGain;
+      video.dispatchEvent(new Event("cine-audio-routing"));
       context.close().catch(() => {});
       context = null;
       gain = null;
@@ -116,41 +118,39 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
     }
   }
 
+  function failed(seq) {
+    if (seq !== epoch || signal.aborted) return;
+    releaseAudioContext();
+    report?.("Falha na faixa selecionada. Usando o áudio do vídeo.");
+  }
+
   async function pump(seq, ready) {
-    const base = context.currentTime + 0.08;
-    const anchor = video.currentTime - delay;
-    const rate = video.playbackRate || 1;
-    let firstFrame = true;
-    for await (const { buffer, timestamp } of audioFrames(ready, anchor)) {
-      if (seq !== epoch || signal.aborted) break;
-      const offset = (timestamp - anchor) / rate;
-      if (offset < -0.5) continue;
-      if (firstFrame) {
-        clearTimeout(timer);
-        firstFrame = false;
-      }
-      const when = base + Math.max(0, offset);
-      const node = context.createBufferSource();
-      node.buffer = buffer;
-      node.playbackRate.value = rate;
-      node.connect(gain);
-      nodes.add(node);
-      node.onended = () => nodes.delete(node);
-      node.start(when);
-      while (
-        when - context.currentTime > 1.5 &&
-        seq === epoch &&
-        !signal.aborted
-      ) {
-        await new Promise((r) => setTimeout(r, 120));
-      }
+    if (context.state !== "running") await context.resume();
+    if (seq !== epoch) {
+      await ready?.iterator.return();
+      return;
     }
+    const position = () => video.currentTime - delay;
+    await scheduleDecoded(
+      video, context, gain, nodes, audioFrames(ready, position()), position,
+      () => seq === epoch,
+      () => {
+        if (!owned) {
+          owned = true;
+          video.muted = true;
+          video.cineDecoded = true;
+        }
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (!video.ended) failed(seq);
+        }, 9500);
+      },
+    );
   }
 
   function startPlayback() {
     if (!sink || !context) return;
     if (video.paused || video.seeking || !playing || signal.aborted) return;
-    if (context.state === "suspended") context.resume().catch(() => {});
     const ready =
       prepared && Math.abs(prepared.at - (video.currentTime - delay)) < 0.35
         ? prepared
@@ -158,17 +158,8 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
     if (ready) prepared = null;
     clearQueue();
     const seq = epoch;
-    timer = setTimeout(() => {
-      if (seq === epoch && !signal.aborted) {
-        report?.("Áudio PT carregando…");
-      }
-    }, 15000);
-    pump(seq, ready).catch(() => {
-      if (seq === epoch && !signal.aborted) {
-        releaseAudioContext();
-        report?.("Falha ao decodificar faixa. Tente novamente.");
-      }
-    });
+    timer = setTimeout(() => failed(seq), 15000);
+    pump(seq, ready).catch(() => failed(seq));
   }
 
   function buildExposedTracks(list) {
@@ -220,7 +211,27 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
 
   async function applyChoice(choiceObj) {
     if (signal.aborted || !choiceObj) return;
-    const mySwitch = ++switchEpoch;
+    const turn = ++switchEpoch;
+    video.cineAudioPending = true;
+    const timeout = setTimeout(() => {
+      if (signal.aborted || turn !== switchEpoch) return;
+      switchEpoch++;
+      delete video.cineAudioPending;
+      releaseAudioContext();
+      report?.("Faixa indisponível. Usando o áudio do vídeo.");
+    }, 15000);
+    try {
+      await activate(choiceObj, turn);
+    } catch {
+      if (turn === switchEpoch) failed(epoch);
+    } finally {
+      clearTimeout(timeout);
+      if (turn === switchEpoch) delete video.cineAudioPending;
+    }
+  }
+
+  async function activate(choiceObj, mySwitch) {
+    if (signal.aborted || !choiceObj) return;
     const rawIdx = choiceObj.index;
     const chosen = choiceObj.trackObj;
     report?.(choiceObj.code);
@@ -236,7 +247,8 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
     );
 
     const needsDecode =
-      dolby(chosen.codec) || (allOptions.length > 1 && rawIdx !== 0);
+      dolby(chosen.codec) ||
+      (allOptions.length > 1 && (rawIdx !== 0 || allOptions.slice(1).some((t) => t.main)));
 
     if (!needsDecode) {
       releaseAudioContext();
@@ -266,31 +278,18 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
     // Decodifica a faixa escolhida (ex.: PT em MKV onde JP é a faixa 0) via mediabunny + Web Audio
     releaseAudioContext();
     try {
-      if (dolby(chosen.codec)) {
-        ac3Decoder ??= import("@mediabunny/ac3").then((m) =>
-          m.registerAc3Decoder(),
-        );
-        await ac3Decoder;
-      }
+      if (dolby(chosen.codec)) await loadDolby();
       if (signal.aborted || mySwitch !== switchEpoch) return;
       userMuted = video.muted;
-      owned = true;
-      video.muted = true;
-      video.cineDecoded = true;
       const nextSink = new AudioBufferSink(chosen.track);
       const nextContext = new AudioContext();
-      if (nextContext.state === "suspended") {
-        await nextContext.resume().catch(() => {});
-      }
-      if (signal.aborted || mySwitch !== switchEpoch) {
-        nextContext.close().catch(() => {});
-        return;
-      }
       sink = nextSink;
       context = nextContext;
       gain = context.createGain();
       gain.gain.value = userMuted ? 0 : Math.max(0, Math.min(1, video.volume));
       gain.connect(context.destination);
+      video.cineGain = gain;
+      video.dispatchEvent(new Event("cine-audio-routing"));
       playing = !video.paused && !video.seeking && video.readyState >= 2;
       if (playing) startPlayback();
     } catch {
@@ -313,7 +312,6 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
       clearQueue();
     });
   }
-  on("ratechange", startPlayback);
   on("volumechange", syncVolume);
   on("cine-user-mute", (e) => {
     userMuted = !!e.detail;
@@ -385,12 +383,22 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
     await applyChoice(pick);
   }
 
+  video.cineAudioPending = true;
+  const startup = setTimeout(() => {
+    if (!switchEpoch) delete video.cineAudioPending;
+  }, 15000);
   init().catch(() => {
     if (!signal.aborted) report?.("Áudio");
+  }).finally(() => {
+    clearTimeout(startup);
+    if (!signal.aborted && !switchEpoch) delete video.cineAudioPending;
   });
 
   return () => {
     controller.abort();
+    clearTimeout(startup);
+    switchEpoch++;
+    delete video.cineAudioPending;
     releaseAudioContext();
     try {
       input?.dispose?.();

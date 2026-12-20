@@ -18,7 +18,11 @@ export function attachAudio(video, url, report, retry) {
   audio.preload = "auto";
   audio.crossOrigin = "anonymous";
   video.cineAudio = audio;
+  const wasMuted = video.muted;
+  audio.muted = wasMuted;
+  video.dispatchEvent(new Event("cine-audio-routing"));
   let delay = 0;
+  let watchdog = setTimeout(fallback, 18000);
   listen(video, "cine-delay", (e) => {
     if (Number.isFinite(e.detail)) {
       delay = Math.min(3, Math.max(-3, e.detail));
@@ -36,7 +40,9 @@ export function attachAudio(video, url, report, retry) {
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
-    video.muted = false;
+    clearTimeout(watchdog);
+    video.muted = wasMuted;
+    video.dispatchEvent(new Event("cine-audio-routing"));
   }
   function fallback() {
     if (abort.signal.aborted) return;
@@ -57,6 +63,7 @@ export function attachAudio(video, url, report, retry) {
     if (!running || video.paused || video.seeking || abort.signal.aborted)
       return;
     align();
+    if (audio.ended && video.duration - video.currentTime <= Math.max(1, -delay + 0.5)) return;
     if (!starting && audio.paused && audio.readyState) {
       starting = true;
       audio
@@ -77,25 +84,47 @@ export function attachAudio(video, url, report, retry) {
     audio.volume = video.volume;
     audio.playbackRate = video.playbackRate;
   };
-  video.muted = true;
   settings();
   for (const event of ["volumechange", "ratechange"])
     listen(video, event, settings);
   for (const event of ["pause", "waiting", "seeking", "ended"])
     listen(video, event, () => {
       running = false;
+      clearTimeout(watchdog);
+      if (event !== "ended" && (audio.readyState < 3 || audio.seeking || event === "seeking"))
+        watchdog = setTimeout(fallback, 18000);
       audio.pause();
       if (event === "seeking") align(true);
     });
   listen(video, "playing", () => {
     running = true;
+    clearTimeout(watchdog);
+    if (audio.paused || audio.readyState < 3) watchdog = setTimeout(fallback, 18000);
     follow();
   });
   listen(video, "timeupdate", follow);
   listen(video, "seeked", align);
   listen(audio, "loadedmetadata", align);
-  listen(audio, "canplay", follow);
-  listen(audio, "playing", () => report(labels.prepared));
+  listen(audio, "canplay", () => {
+    if (!running || !audio.paused) clearTimeout(watchdog);
+    follow();
+  });
+  listen(audio, "waiting", () => {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(fallback, 12000);
+  });
+  listen(audio, "playing", () => {
+    clearTimeout(watchdog);
+    video.muted = true;
+    report(labels.prepared);
+  });
+  listen(audio, "seeked", () => {
+    if (!running && audio.readyState >= 3) clearTimeout(watchdog);
+  });
+  listen(audio, "ended", () => {
+    if (!video.ended && video.duration - video.currentTime > Math.max(1, -delay + 0.5))
+      fallback();
+  });
   listen(audio, "error", fallback);
   if (
     url.endsWith(".m3u8") &&
@@ -144,9 +173,10 @@ export function prepareMovie(
     generation++;
     release?.();
     release = null;
+    delete video.cineAudioPending;
   };
   const native = () => {
-    if (!detach && nativePortuguese(video)) {
+    if (preferredAudio === "pt" && !detach && nativePortuguese(video)) {
       cancelLocal();
       report(labels.native);
       return true;
@@ -161,6 +191,11 @@ export function prepareMovie(
   const onAudioPref = (e) => {
     const next = e.detail;
     if (next === "pt" || next === "original" || typeof next === "number") {
+      if (detach && next !== "pt") {
+        detach();
+        detach = null;
+      }
+      if (detach) return;
       preferredAudio = next;
       inspect(true);
     }
@@ -176,12 +211,7 @@ export function prepareMovie(
     if (!force && hint === "single") return;
     cancelLocal();
     const seq = generation;
-    if (hint === "decode" || typeof preferredAudio === "number" || preferredAudio === "original") {
-      video.muted = true;
-      release = () => {
-        video.muted = false;
-      };
-    }
+    video.cineAudioPending = true;
     try {
       const { localAudio } = await import("./decodedAudio");
       if (seq !== generation || cancelled || detach) return;
@@ -205,7 +235,6 @@ export function prepareMovie(
   video.addEventListener("loadedmetadata", native);
   video.audioTracks?.addEventListener("addtrack", native);
   let warming = warm && warmRoomVideo(video, url);
-  if (warming && (hint === "sidecar" || hint === "decode")) video.muted = true;
   if (warming && !detach && (hint === "decode" || !hint)) inspect();
   async function check() {
     let plan;
@@ -233,7 +262,7 @@ export function prepareMovie(
           ? "Vídeo compatível em processamento"
           : labels[plan.status],
       );
-    if (plan.audio && !detach) {
+    if (plan.audio && !detach && preferredAudio === "pt") {
       cancelLocal();
       detach = attachAudio(video, url + "/" + plan.audio, report, () => {
         detach = null;
@@ -249,8 +278,6 @@ export function prepareMovie(
       video.src = attempted ? url + "/compat.mp4" : url;
       if (!detach) inspect();
     } else if (warming && !detach && !release) inspect();
-    if (!plan.audio && !detach && !release && video.muted && hint === "sidecar")
-      video.muted = false;
     if (warming) {
       warming = false;
       delete video.cinePlanPending;

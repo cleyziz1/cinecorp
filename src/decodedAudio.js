@@ -3,9 +3,60 @@ import {
   portugueseTrack,
   chooseAudioTrack,
   trackDisplayName,
-} from "./audioChoice";
+} from "./audioChoice.js";
 let decoder;
 const dolby = (c) => c === "ac3" || c === "eac3";
+
+export function loadDolby() {
+  decoder ??= import("@mediabunny/ac3")
+    .then((m) => m.registerAc3Decoder())
+    .catch((error) => {
+      decoder = undefined;
+      throw error;
+    });
+  return decoder;
+}
+
+// A fila curta absorve ajustes de velocidade da sala sem reiniciar o decoder.
+// Relê o relógio DEPOIS de baixar cada bloco, inclusive o primeiro após seek.
+export async function scheduleDecoded(video, context, gain, nodes, frames, position, active, onFrame) {
+  let anchor, mediaTime, speed, tail = 0;
+  for await (const { buffer, timestamp } of frames) {
+    if (!active()) return;
+    while (timestamp > position() + 0.55) {
+      await new Promise((resolve) => setTimeout(resolve, 70));
+      if (!active()) return;
+    }
+    const pos = position();
+    if (timestamp + buffer.duration <= pos) continue;
+    const now = context.currentTime;
+    const rate = video.playbackRate || 1;
+    if (
+      speed !== rate ||
+      Math.abs((now - anchor) * speed + mediaTime - pos) > 0.08
+    ) {
+      speed = rate;
+      anchor = now + 0.025;
+      mediaTime = pos;
+    }
+    const when = anchor + (timestamp - mediaTime) / speed;
+    const start = Math.max(now, when, tail);
+    const offset = Math.max(0, (start - when) * speed);
+    if (offset >= buffer.duration) continue;
+    const node = context.createBufferSource();
+    node.buffer = buffer;
+    node.playbackRate.value = speed;
+    node.connect(gain);
+    nodes.add(node);
+    node.onended = () => {
+      nodes.delete(node);
+      node.disconnect();
+    };
+    node.start(start, offset);
+    tail = start + (buffer.duration - offset) / speed;
+    onFrame();
+  }
+}
 
 // When the browser cannot switch tracks, decode only the selected audio locally.
 // Keep a short scheduling window and cancel queued sound on seek, pause or teardown.
@@ -33,11 +84,12 @@ export function localAudio(
     epoch = 0,
     delay = 0,
     playing = false,
-    selected = false,
-    owned = known,
+    selectedLabel = "",
+    owned = false,
+    userMuted = video.muted,
     timer,
     prepared;
-  if (owned) video.muted = true;
+  video.cineAudioPending = true;
   const startup = setTimeout(fail, 18000);
   const nodes = new Set();
   function clear() {
@@ -59,10 +111,11 @@ export function localAudio(
     clear();
     input.dispose();
     context?.close().catch(() => {});
-    if (owned) {
-      video.muted = false;
-      delete video.cineDecoded;
-    }
+    if (owned) video.muted = userMuted;
+    delete video.cineAudioPending;
+    delete video.cineDecoded;
+    delete video.cineGain;
+    video.dispatchEvent(new Event("cine-audio-routing"));
   }
   function fail() {
     if (signal.aborted) return;
@@ -74,7 +127,8 @@ export function localAudio(
       );
   }
   function volume() {
-    if (gain) gain.gain.value = video.volume;
+    if (!owned) userMuted = video.muted;
+    if (gain) gain.gain.value = userMuted ? 0 : video.volume;
   }
   // A primeira amostra é buscada em paralelo ao vídeo e só toca após playing.
   function prime() {
@@ -123,57 +177,25 @@ export function localAudio(
       await ready?.iterator.return();
       return;
     }
-    const speed = video.playbackRate;
-    let anchor,
-      mediaTime,
-      started = false;
+    let started = false;
     const position = () => video.currentTime - delay;
-    for await (const { buffer, timestamp, duration } of audioFrames(
-      ready,
-      position(),
-    )) {
-      if (seq !== epoch) return;
-      while (timestamp > position() + 1.2) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        if (seq !== epoch) return;
-      }
-      const pos = position();
-      if (timestamp + duration <= pos) continue;
-      if (
-        anchor === undefined ||
-        Math.abs((context.currentTime - anchor) * speed + mediaTime - pos) >
-          0.12
-      ) {
-        anchor = context.currentTime + 0.035;
-        mediaTime = pos;
-      }
-      const when = anchor + (timestamp - mediaTime) / speed;
-      const offset = Math.max(0, (context.currentTime - when) * speed);
-      if (offset >= buffer.duration) continue;
-      const node = context.createBufferSource();
-      node.buffer = buffer;
-      node.playbackRate.value = speed;
-      node.connect(gain);
-      nodes.add(node);
-      node.onended = () => {
-        nodes.delete(node);
-        node.disconnect();
-      };
-      node.start(Math.max(context.currentTime, when), offset);
-      if (!started) {
-        started = true;
-        video.muted = true;
-        owned = true;
-        video.cineDecoded = true;
-        report(
-          selected ? "Português" : "Áudio do arquivo · idioma não identificado",
-        );
-      }
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (seq === epoch && !video.ended) fail();
-      }, 9500);
-    }
+    await scheduleDecoded(
+      video, context, gain, nodes, audioFrames(ready, position()), position,
+      () => seq === epoch,
+      () => {
+        if (!started) {
+          started = true;
+          owned = true;
+          video.muted = true;
+          video.cineDecoded = true;
+          report(selectedLabel);
+        }
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (seq === epoch && !video.ended) fail();
+        }, 9500);
+      },
+    );
     if (
       seq === epoch &&
       !started &&
@@ -193,7 +215,6 @@ export function localAudio(
       playing = false;
       clear();
     });
-  on("ratechange", start);
   on("volumechange", volume);
   on("cine-delay", (e) => {
     if (Number.isFinite(e.detail)) {
@@ -222,9 +243,9 @@ export function localAudio(
     const target = isExplicit
       ? chooseAudioTrack(options, preferred)
       : portugueseTrack(options);
-    selected = !!target;
     const choice = target || options[0];
     const selectedIndex = Math.max(0, options.indexOf(choice));
+    selectedLabel = choice ? trackDisplayName(choice, selectedIndex) : "";
     onTracks?.(
       options.map((t, i) => ({
         index: i,
@@ -256,10 +277,7 @@ export function localAudio(
       return;
     }
 
-    if (dolby(choice.codec)) {
-      decoder ??= import("@mediabunny/ac3").then((m) => m.registerAc3Decoder());
-      await decoder;
-    }
+    if (dolby(choice.codec)) await loadDolby();
     if (signal.aborted) return;
     clearTimeout(startup);
     sink = new AudioBufferSink(choice.track);
@@ -267,6 +285,9 @@ export function localAudio(
     gain = context.createGain();
     gain.connect(context.destination);
     volume();
+    delete video.cineAudioPending;
+    video.cineGain = gain;
+    video.dispatchEvent(new Event("cine-audio-routing"));
     playing = !video.paused && !video.seeking && video.readyState >= 3;
     start();
   }

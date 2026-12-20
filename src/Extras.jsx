@@ -1,8 +1,8 @@
 import { buffered } from "./filmSync";
 import { useSound } from "./Sound";
 import { portrait } from "./settings";
-import React, { useEffect, useState, useRef, useMemo } from "react";
-import { captions, indexCaptions } from "./captions";
+import React, { useEffect, useState, useRef } from "react";
+import { useSubtitles } from "./useSubtitles";
 const clock = (t) =>
   new Date(Math.max(0, t || 0) * 1000).toISOString().slice(11, 19);
 export function Extras({
@@ -15,6 +15,10 @@ export function Extras({
   picture,
   setPicture,
   language,
+  activeAnimePref,
+  detached,
+  coordinated,
+  setCoordinated,
   reportIssue,
   identity,
   options,
@@ -43,13 +47,9 @@ export function Extras({
   aiFailed,
   unavailable,
 }) {
-  const sound = useSound(video);
+  const sound = useSound(video, movie.isAnime);
   const [tab, setTab] = useState(room ? "room" : "play");
   const activeTab = !(room && session) && tab === "room" ? "play" : tab;
-  const [remoteSubs, setRemoteSubs] = useState([]);
-  const [subSource, setSubSource] = useState("");
-  const currentSource = useRef(source);
-  currentSource.current = source;
   const [countdown, setCountdown] = useState(0);
   useEffect(() => {
     const end = session?.startAt;
@@ -71,25 +71,17 @@ export function Extras({
   const [nickname, nick] = useState("");
   const [timer, sleep] = useState(0),
     [notice, tell] = useState(""),
-    [subs, subtitle] = useState([]),
-    [delay, offset] = useState(0),
     [choice, choose] = useState(""),
     [count, tick] = useState(null);
-  const [captionOff, muteCaptions] = useState(false);
-  useEffect(() => {
-    function keys(e) {
-      if (
-        e.key.toLowerCase() === "c" &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        !["INPUT", "SELECT", "TEXTAREA"].includes(e.target.nodeName)
-      )
-        muteCaptions((x) => !x);
-    }
-    window.addEventListener("keydown", keys);
-    return () => window.removeEventListener("keydown", keys);
-  }, []);
+  const subtitles = useSubtitles({
+    video, movie, source, endpoint, detached, activeAnimePref, language,
+    options, patch, time, duration, tell,
+    inspect: panel && activeTab === "audio",
+    openMenu: () => {
+      setTab("audio");
+      show(true);
+    },
+  });
   const [ready, check] = useState(false);
   useEffect(() => {
     if (!session) check(false);
@@ -171,69 +163,6 @@ export function Extras({
       element?.removeEventListener("enterpictureinpicture", cancel);
     };
   }, [count, ended, room, options.auto, next?.id]);
-  const captionAt = useMemo(() => indexCaptions(subs), [subs]);
-  const cue = captionAt(time - Math.max(-60, Math.min(60, Number(delay) || 0)));
-  // Procura legendas (.srt / .vtt) na mesma pasta do Drive quando o vídeo muda.
-  useEffect(() => {
-    if (!endpoint || !source) return;
-    let cancelled = false;
-    setRemoteSubs([]);
-    setSubSource("");
-    subtitle([]);
-    offset(0);
-    muteCaptions(false);
-    fetch(endpoint + "/api/play/" + source + "/subtitles")
-      .then((r) => (r.ok ? r.json() : []))
-      .then((list) => {
-        if (cancelled || !Array.isArray(list) || !list.length) return;
-        setRemoteSubs(list);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [endpoint, source]);
-  // Só baixa a legenda automática depois de confirmar o idioma do áudio.
-  useEffect(() => {
-    if (
-      !remoteSubs.length ||
-      subSource ||
-      subs.length ||
-      options.autoSub === false ||
-      !language ||
-      language === "Verificando áudio…" ||
-      language.toLowerCase().includes("portugu")
-    )
-      return;
-    const preferred =
-      remoteSubs.find((s) =>
-        /pt[-_]?br|por|portugu/i.test(s.label || s.name),
-      ) || remoteSubs[0];
-    if (preferred) loadRemoteSub(preferred);
-  }, [remoteSubs, language, options.autoSub]);
-  async function loadRemoteSub(item) {
-    const requestedFor = source;
-    try {
-      const r = await fetch(
-        endpoint + "/api/play/" + requestedFor + "/subtitle/" + item.id,
-      );
-      if (!r.ok) throw Error();
-      const parsed = captions(await r.text());
-      if (currentSource.current !== requestedFor) return;
-      subtitle(parsed);
-      setSubSource(item.label || item.name);
-      muteCaptions(false);
-      offset(0);
-      tell(
-        parsed.length
-          ? "Legenda carregada: " + (item.label || item.name)
-          : "Nenhuma legenda compatível encontrada.",
-      );
-    } catch {
-      if (currentSource.current === requestedFor)
-        tell("Não foi possível carregar a legenda do Drive.");
-    }
-  }
   const skipped = useRef(false);
   useEffect(() => {
     if (
@@ -260,23 +189,6 @@ export function Extras({
   const average = scores.length
     ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) + "/5"
     : "";
-  async function loadText(e) {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-    if (file.size > 2e6) return tell("Escolha uma legenda de até 2 MB.");
-    try {
-      const parsed = captions(await file.text());
-      subtitle(parsed);
-      muteCaptions(false);
-      offset(0);
-      tell(
-        parsed.length ? file.name : "Nenhuma legenda compatível encontrada.",
-      );
-    } catch {
-      tell("Não foi possível ler a legenda.");
-    }
-  }
   async function pip() {
     try {
       if (document.pictureInPictureElement)
@@ -326,17 +238,7 @@ export function Extras({
           ))}
         </aside>
       )}
-      {!captionOff && cue && (
-        <div
-          className="subtitleLine"
-          style={{
-            fontSize: (options.font || 28) + "px",
-            color: options.color || "white",
-          }}
-        >
-          <span>{cue.text}</span>
-        </div>
-      )}
+      {subtitles.overlay}
       {!ended && (canSkip || credits) && (
         <button
           className="skipFilm secondary"
@@ -373,6 +275,7 @@ export function Extras({
         </div>
       )}
       <div className={"extraPanel" + (panel ? " expanded" : "")}>
+        {subtitles.button}
         <button aria-expanded={panel} onClick={() => show(!panel)}>
           {panel ? "Fechar opções" : room ? "Opções e sessão" : "Opções"}
         </button>
@@ -552,6 +455,16 @@ export function Extras({
             )}
             {activeTab === "room" && room && session && (
               <div className="extraSection" role="tabpanel">
+                {host && (
+                  <label>
+                    Pausar juntos se o anfitrião travar
+                    <input
+                      type="checkbox"
+                      checked={coordinated}
+                      onChange={(e) => setCoordinated(e.target.checked)}
+                    />
+                  </label>
+                )}
                 <h3>“Estou pronto” · {session.ready}</h3>
                 <small>
                   {session.locked
@@ -866,114 +779,8 @@ export function Extras({
             )}
             {activeTab === "audio" && (
               <div className="extraSection" role="tabpanel">
-                {video.current?.audioTracks?.length > 1 && (
-                  <label>
-                    Faixa de áudio
-                    <select
-                      defaultValue={Array.from(
-                        video.current.audioTracks,
-                      ).findIndex((t) => t.enabled)}
-                      onChange={(e) =>
-                        Array.from(video.current.audioTracks).forEach(
-                          (track, i) => (track.enabled = i === +e.target.value),
-                        )
-                      }
-                    >
-                      {Array.from(video.current.audioTracks).map((track, i) => (
-                        <option key={i} value={i}>
-                          {track.label || track.language || "Faixa " + (i + 1)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
                 {sound}
-                <h3>Legendas</h3>
-                <label>
-                  <span>Ativar legenda PT automaticamente</span>
-                  <input
-                    type="checkbox"
-                    checked={options.autoSub !== false}
-                    onChange={(e) =>
-                      patch("options", { autoSub: e.target.checked })
-                    }
-                  />
-                </label>
-                {remoteSubs.length > 0 && (
-                  <div className="extraSection">
-                    <small>Encontradas na pasta do Drive:</small>
-                    {remoteSubs.map((item) => (
-                      <button
-                        key={item.id}
-                        aria-pressed={subSource === (item.label || item.name)}
-                        onClick={() => loadRemoteSub(item)}
-                      >
-                        {item.label || item.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <label className="subtitleUpload">
-                  Carregar arquivo .srt ou .vtt
-                  <input
-                    aria-label="Legenda SRT ou VTT"
-                    type="file"
-                    accept=".vtt,.srt"
-                    onChange={(e) => {
-                      setSubSource("");
-                      loadText(e);
-                    }}
-                  />
-                </label>
-                {subs.length > 0 && (
-                  <>
-                    <label>
-                      Atraso (s)
-                      <input
-                        type="number"
-                        min="-60"
-                        max="60"
-                        step=".25"
-                        value={delay}
-                        onChange={(e) => offset(e.target.value)}
-                      />
-                    </label>
-                    <label>
-                      Tamanho
-                      <select
-                        value={options.font || 28}
-                        onChange={(e) =>
-                          patch("options", { font: +e.target.value })
-                        }
-                      >
-                        {[20, 24, 28, 32, 40, 48].map((n) => (
-                          <option key={n}>{n}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Cor
-                      <select
-                        value={options.color || "white"}
-                        onChange={(e) =>
-                          patch("options", { color: e.target.value })
-                        }
-                      >
-                        <option value="white">Branco</option>
-                        <option value="yellow">Amarelo</option>
-                        <option value="cyan">Azul-claro</option>
-                      </select>
-                    </label>
-                    <button
-                      onClick={() => {
-                        subtitle([]);
-                        setSubSource("");
-                      }}
-                    >
-                      Desativar legendas
-                    </button>
-                  </>
-                )}
+                {subtitles.menu}
               </div>
             )}
             <small role="status">{notice}</small>

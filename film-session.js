@@ -1,3 +1,4 @@
+import { validAvatar } from "./src/settings.js";
 // O protocolo guarda a chave de retorno fora do convite e do perfil público.
 const leadership = [
   "clock",
@@ -233,9 +234,7 @@ export function filmSession(peers, read, write, promote) {
       typeof value?.name === "string" &&
       value.name.trim().length > 0 &&
       value.name.length <= 40 &&
-      Number.isInteger(value.avatar) &&
-      value.avatar >= 0 &&
-      value.avatar < 9
+      validAvatar(value.avatar)
     ) {
       s.name = value.name
         .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "")
@@ -420,6 +419,13 @@ export function filmSession(peers, read, write, promote) {
     if (!packet.sample) return;
     const { clock, gate } = read(peers[0]);
     if (gate) {
+      if (now >= gate.deadline + 18000 &&
+          !peers.some((p) => read(p).bufferedFor === gate.id)) {
+        write(peers[0], { ...read(peers[0]), gate: null });
+        for (const p of peers)
+          send(p, { cancelStart: true, timedOut: true, time: gate.time, paused: true });
+        return;
+      }
       if (
         now >= gate.deadline &&
         peers.some((p) => read(p).bufferedFor === gate.id)

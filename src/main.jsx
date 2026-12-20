@@ -161,21 +161,44 @@ function Row({ name, Icon, items, card, more }) {
     () => typeof IntersectionObserver === "undefined",
   );
   const [edge, setEdge] = use({ start: true, end: false, scroll: true });
+  const hasItems = items.length > 0;
   useEffect(() => {
     const el = sectionRef.current;
-    if (!el || revealed || typeof IntersectionObserver === "undefined") return;
+    if (
+      !hasItems ||
+      !el ||
+      revealed ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
+    const revealIfVisible = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top <= window.innerHeight + 240) {
+        setRevealed(true);
+        return true;
+      }
+      return false;
+    };
+    if (revealIfVisible()) return;
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
+        if (
+          entry.isIntersecting ||
+          entry.boundingClientRect.top <= window.innerHeight + 240
+        ) {
           setRevealed(true);
           io.disconnect();
         }
       },
-      { rootMargin: "120px 0px", threshold: 0.01 },
+      { rootMargin: "240px 0px", threshold: 0 },
     );
     io.observe(el);
-    return () => io.disconnect();
-  }, [revealed]);
+    window.addEventListener("scroll", revealIfVisible, { passive: true });
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", revealIfVisible);
+    };
+  }, [revealed, hasItems]);
   const updateEdge = useCallback(() => {
     const el = rail.current;
     if (!el) return;

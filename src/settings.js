@@ -13,21 +13,38 @@ export const avatars = [
   "Lua",
   "Jade",
   "Jazz",
+  "Pipoca",
+  "Nuvem",
+  "Vento",
+  "Coruja",
+  "Byte",
+  "Shiba",
+  "Coral",
+  "Sora",
+  "Sombra",
+  "Neon",
+  "Café",
+  "Bento",
+  "Tuco",
 ];
 export const validAvatar = (n) =>
   Number.isInteger(n) && n >= 0 && n < avatars.length;
 export function portrait(n) {
-  const classic = n < 4,
-    index = classic ? n : n - 4,
-    cols = classic ? 2 : 3;
+  if (n < 4) {
+    return {
+      backgroundImage: "url(/elenco.png)",
+      backgroundSize: "200% 200%",
+      backgroundPosition: (n % 2) * 100 + "% " + Math.floor(n / 2) * 100 + "%",
+    };
+  }
+  const sheet =
+    n < 10 ? "/estrelas.png" : n < 16 ? "/galeria.jpg" : "/artes.jpg";
+  const index = n < 10 ? n - 4 : n < 16 ? n - 10 : n - 16;
   return {
-    backgroundImage: classic ? "url(/elenco.png)" : "url(/estrelas.png)",
-    backgroundSize: cols * 100 + "% 200%",
+    backgroundImage: `url(${sheet})`,
+    backgroundSize: "300% 200%",
     backgroundPosition:
-      ((index % cols) * 100) / (cols - 1) +
-      "% " +
-      Math.floor(index / cols) * 100 +
-      "%",
+      ((index % 3) * 100) / 2 + "% " + Math.floor(index / 3) * 100 + "%",
   };
 }
 export const defaults = { quality: 1080, volume: 100, speed: 1 };

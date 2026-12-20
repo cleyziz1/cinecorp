@@ -671,11 +671,18 @@ form h2 {
 }
 .avatars {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px 22px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px 12px;
+  max-height: clamp(138px, 24vh, 212px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff30 transparent;
 }
 .avatars .avatar {
-  width: clamp(44px, 7vh, 62px);
+  width: clamp(42px, 5.8vh, 54px);
 }
 .avatars button[aria-pressed="true"] span {
   outline: 3px solid var(--accent);
@@ -1066,7 +1073,9 @@ center .primary {
   font-weight: 800;
   font-size: 14px;
   letter-spacing: 0.01em;
-  transition: filter 0.16s, transform 0.16s;
+  transition:
+    filter 0.16s,
+    transform 0.16s;
 }
 .authEntry:hover,
 .authEntry:focus-visible {
@@ -1111,10 +1120,10 @@ dialog:has(.authTabs) .profileFields :is(.bot, .mascotPreview) {
   height: clamp(56px, 9vh, 82px);
 }
 dialog:has(.authTabs) .avatars {
-  gap: 8px 20px;
+  gap: 8px 10px;
 }
 dialog:has(.authTabs) .avatars .avatar {
-  width: clamp(40px, 6vh, 52px);
+  width: clamp(38px, 5.4vh, 48px);
 }
 dialog:has(.authTabs) .profileFields input,
 dialog:has(.authTabs) .nickname input {
@@ -1204,7 +1213,7 @@ dialog:has(.authTabs) .nickname input {
     font-size: 22px;
   }
   .avatars {
-    gap: 11px 20px;
+    gap: 8px 10px;
   }
 }
 .liveLanding,

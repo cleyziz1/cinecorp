@@ -599,7 +599,7 @@ test("origem e avatar inválidos", async () => {
     403,
   );
   assert.equal(
-    (await post("register", { ...creds, avatar: 9 })).statusCode,
+    (await post("register", { ...creds, avatar: 22 })).statusCode,
     400,
   );
 });
@@ -614,9 +614,9 @@ test("cadastro, login e senha incorreta", async () => {
   );
   cookie = (await post("login", creds)).headers["set-cookie"].split(";")[0];
 });
-test("apelido, nove avatares e preferências por conta", async () => {
+test("apelido, avatares e preferências por conta", async () => {
   const preferences = { quality: 720, volume: 37, speed: 1.25 };
-  for (let avatar = 0; avatar < 9; avatar++)
+  for (let avatar = 0; avatar < 22; avatar++)
     assert.equal(
       (await post("save", { avatar, name: "  Sol ", preferences }, cookie))
         .statusCode,
@@ -624,17 +624,17 @@ test("apelido, nove avatares e preferências por conta", async () => {
     );
   for (const change of [
     { name: " " },
-    { avatar: 9 },
+    { avatar: 22 },
     { preferences: { ...preferences, volume: 110 } },
     { preferences: { ...preferences, quality: 900 } },
   ])
     assert.equal(
-      (await post("save", { avatar: 8, ...change }, cookie)).statusCode,
+      (await post("save", { avatar: 21, ...change }, cookie)).statusCode,
       400,
     );
   const { user } = (await post("login", creds)).json();
   assert.equal(user.name, "Sol");
-  assert.equal(user.avatar, 8);
+  assert.equal(user.avatar, 21);
   assert.deepEqual(user.preferences, preferences);
 });
 test("lista, posição, avatar e isolamento", async () => {

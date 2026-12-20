@@ -7,6 +7,7 @@ import { aiMovies, detailPlan } from "./detailPlan";
 import { renderMovie } from "./movieDetail";
 import { prepareMovie } from "./portuguese";
 import { attachAnimeAudio } from "./animeAudio";
+import { createMkvSubtitleReader } from "./mkvSubs";
 import React, { useEffect, useRef, useState as use } from "react";
 import {
   Play,
@@ -49,6 +50,56 @@ export default function Player({
   const frame = useRef();
   const [audioTracks, setAudioTracks] = use([]);
   const [activeAudio, setActiveAudio] = use(0);
+  const [animeSubOn, setAnimeSubOn] = use(() => {
+    try {
+      return localStorage.getItem("cinecorp.animeAudioPref") === "original";
+    } catch {
+      return false;
+    }
+  });
+  const [hasAnimeSub, setHasAnimeSub] = use(false);
+  const [animeCue, setAnimeCue] = use("");
+  const mkvSubRef = useRef(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !movie.isAnime || detached) {
+      mkvSubRef.current = null;
+      setHasAnimeSub(false);
+      setAnimeCue("");
+      return;
+    }
+    let cancelled = false;
+    const reader = createMkvSubtitleReader(endpoint + "/api/play/" + source);
+    mkvSubRef.current = reader;
+    reader.init().then((track) => {
+      if (cancelled) return;
+      if (track) {
+        setHasAnimeSub(true);
+        reader.loadAround(v.currentTime || 0);
+      }
+    });
+    const onTick = () => {
+      if (cancelled || !mkvSubRef.current) return;
+      const t = v.currentTime || 0;
+      if (animeSubOn) {
+        reader.loadAround(t);
+        setAnimeCue(reader.cueAt(t));
+      } else {
+        setAnimeCue("");
+      }
+    };
+    const onSeeked = () => {
+      if (cancelled || !animeSubOn) return;
+      reader.loadAround(v.currentTime || 0);
+    };
+    v.addEventListener("timeupdate", onTick);
+    v.addEventListener("seeked", onSeeked);
+    return () => {
+      cancelled = true;
+      v.removeEventListener("timeupdate", onTick);
+      v.removeEventListener("seeked", onSeeked);
+    };
+  }, [movie.isAnime, source, endpoint, detached, animeSubOn]);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
@@ -77,18 +128,17 @@ export default function Player({
   function selectAudioTrack(idx) {
     const v = ref.current;
     if (!v) return;
-    const chosen = audioTracks[idx];
+    const chosen = audioTracks.find((t) => t.index === idx) || audioTracks[idx];
     setActiveAudio(idx);
+    const isOrig = chosen?.pref === "original";
     try {
-      if (chosen?.name?.startsWith("Português")) {
-        localStorage.setItem("cinecorp.animeAudioPref", "pt");
-      } else if (
-        chosen?.name?.includes("Original") ||
-        /^(ja|jp|jpn|zh|zho|chi|cmn|ko|kor)/i.test(chosen?.language || "")
-      ) {
-        localStorage.setItem("cinecorp.animeAudioPref", "original");
-      }
+      localStorage.setItem(
+        "cinecorp.animeAudioPref",
+        isOrig ? "original" : "pt",
+      );
     } catch {}
+    // Liga legenda PT automaticamente no áudio original (JP/ZH/KO) e desliga no dublado (PT)
+    setAnimeSubOn(isOrig);
     v.dispatchEvent(new CustomEvent("cine-audio-pref", { detail: idx }));
   }
   const versions =
@@ -1291,6 +1341,13 @@ export default function Player({
         )
       )}
       <div className="bar">
+        {movie.isAnime && animeSubOn && animeCue && (
+          <div className="animeSubtitleOverlay" aria-live="polite">
+            {animeCue.split("\n").map((line, i) => (
+              <span key={i}>{line}</span>
+            ))}
+          </div>
+        )}
         <div className="movieInfo">
           {(message || language) && <small>{message || language}</small>}
         </div>
@@ -1440,21 +1497,40 @@ export default function Player({
                 </div>
               );
             })()}
-          {movie.isAnime && audioTracks.length > 1 && (
-            <select
-              className="copySelect"
-              aria-label="Áudio (Dublado ou Original)"
-              value={activeAudio}
-              onFocus={() => setChoosing(true)}
-              onBlur={() => setChoosing(false)}
-              onChange={(e) => selectAudioTrack(Number(e.target.value))}
+          {movie.isAnime && (audioTracks.length > 0 || hasAnimeSub) && (
+            <div
+              className="animeLangPills"
+              role="group"
+              aria-label="Idioma e legenda"
             >
               {audioTracks.map((t) => (
-                <option key={t.index} value={t.index}>
-                  {t.name}
-                </option>
+                <button
+                  key={t.code}
+                  type="button"
+                  title={t.title}
+                  aria-pressed={activeAudio === t.index}
+                  className={activeAudio === t.index ? "active" : ""}
+                  onClick={() => selectAudioTrack(t.index)}
+                >
+                  {t.code}
+                </button>
               ))}
-            </select>
+              {hasAnimeSub && (
+                <button
+                  type="button"
+                  title={
+                    animeSubOn
+                      ? "Desativar legenda PT-BR"
+                      : "Ativar legenda PT-BR"
+                  }
+                  aria-pressed={animeSubOn}
+                  className={animeSubOn ? "active subOn" : ""}
+                  onClick={() => setAnimeSubOn((x) => !x)}
+                >
+                  CC
+                </button>
+              )}
+            </div>
           )}
           <select
             aria-label="Velocidade"

@@ -1,18 +1,25 @@
 import { Input, UrlSource, ALL_FORMATS, AudioBufferSink } from "mediabunny";
-import {
-  chooseAudioTrack,
-  trackDisplayName,
-  portugueseTrack,
-  originalAnimeTrack,
-} from "./audioChoice";
+import { portugueseScore, originalAnimeScore } from "./audioChoice";
 
 let ac3Decoder;
 const dolby = (c) => c === "ac3" || c === "eac3";
 
+function shortAnimeCode(track) {
+  const code = String(track?.language || "").toLowerCase();
+  const name = String(track?.label || "").toLowerCase();
+  if (portugueseScore(track) > 0) return "PT";
+  if (/^(ja|jp|jpn|japanese|japones)\b/.test(code) || /japanese|japones|nihongo/.test(name))
+    return "JP";
+  if (/^(zh|zho|chi|cmn|yue|chinese|chines|mandarin)\b/.test(code) || /chinese|chines|mandarin/.test(name))
+    return "ZH";
+  if (/^(ko|kor|korean|coreano)\b/.test(code) || /korean|coreano/.test(name))
+    return "KO";
+  return "";
+}
+
 // Robô dedicado EXCLUSIVAMENTE para animes.
-// Não interfere no robô dos filmes (src/portuguese.js).
-// Lê todas as faixas de áudio (Dublado PT-BR + Original JP/ZH/KO) via mediabunny
-// e permite alternar entre elas em tempo real, mesmo dentro do Assistir junto.
+// NÃO mexe no robô dos filmes (src/portuguese.js).
+// Exibe APENAS Português (PT) e o idioma original do anime (JP / ZH / KO).
 export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
   const controller = new AbortController();
   const signal = controller.signal;
@@ -25,7 +32,8 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
   } catch {}
 
   let input = null;
-  let options = [];
+  let allOptions = [];
+  let exposedTracks = []; // apenas PT + JP/ZH/KO
   let context = null;
   let gain = null;
   let sink = null;
@@ -34,8 +42,8 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
   let playing = false;
   let timer = null;
   let prepared = null;
-  let activeIndex = 0;
   let owned = false;
+  let userMuted = false;
   const nodes = new Set();
 
   function clearQueue() {
@@ -62,14 +70,21 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
       gain = null;
     }
     if (owned) {
-      video.muted = false;
+      video.muted = userMuted;
       delete video.cineDecoded;
       owned = false;
     }
   }
 
   function syncVolume() {
-    if (gain) gain.gain.value = video.muted ? 0 : video.volume;
+    if (!owned) {
+      userMuted = video.muted;
+    }
+    // BUG FIX: quando owned=true, fomos NÓS que mutamos o <video> para silenciar
+    // a faixa nativa (ex.: JP). O gain do Web Audio NÃO pode ser zerado por causa disso!
+    if (gain) {
+      gain.gain.value = userMuted ? 0 : Math.max(0, Math.min(1, video.volume));
+    }
   }
 
   function prime() {
@@ -121,7 +136,11 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
       nodes.add(node);
       node.onended = () => nodes.delete(node);
       node.start(when);
-      while (when - context.currentTime > 1.2 && seq === epoch && !signal.aborted) {
+      while (
+        when - context.currentTime > 1.5 &&
+        seq === epoch &&
+        !signal.aborted
+      ) {
         await new Promise((r) => setTimeout(r, 120));
       }
     }
@@ -140,74 +159,109 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
     const seq = epoch;
     timer = setTimeout(() => {
       if (seq === epoch && !signal.aborted) {
-        releaseAudioContext();
-        report?.("Usando áudio padrão do vídeo.");
+        report?.("Áudio PT carregando…");
       }
-    }, 16000);
+    }, 15000);
     pump(seq, ready).catch(() => {
       if (seq === epoch && !signal.aborted) {
         releaseAudioContext();
-        report?.("Usando áudio padrão do vídeo.");
+        report?.("Falha ao decodificar faixa. Tente novamente.");
       }
     });
   }
 
-  async function applyTrack(indexOrPref) {
-    if (signal.aborted || !options.length) return;
-    const chosen =
-      typeof indexOrPref === "number" && options[indexOrPref]
-        ? options[indexOrPref]
-        : chooseAudioTrack(options, indexOrPref);
-    if (!chosen) return;
+  function buildExposedTracks(list) {
+    let bestPt = null,
+      bestPtScore = 0;
+    let bestOrig = null,
+      bestOrigScore = 0;
+    for (const t of list) {
+      const ps = portugueseScore(t);
+      if (ps > bestPtScore) {
+        bestPtScore = ps;
+        bestPt = t;
+      }
+      const os = originalAnimeScore(t);
+      if (os > bestOrigScore) {
+        bestOrigScore = os;
+        bestOrig = t;
+      }
+    }
+    const out = [];
+    if (bestPt) {
+      out.push({
+        index: list.indexOf(bestPt),
+        code: "PT",
+        name: "PT",
+        title: "Português (Dublado)",
+        pref: "pt",
+        trackObj: bestPt,
+      });
+    }
+    if (bestOrig && bestOrig !== bestPt) {
+      const c = shortAnimeCode(bestOrig) || "JP";
+      out.push({
+        index: list.indexOf(bestOrig),
+        code: c,
+        name: c,
+        title:
+          c === "ZH"
+            ? "Chinês (Original)"
+            : c === "KO"
+              ? "Coreano (Original)"
+              : "Japonês (Original)",
+        pref: "original",
+        trackObj: bestOrig,
+      });
+    }
+    return out;
+  }
 
-    const idx = options.indexOf(chosen);
-    activeIndex = idx;
-    const label = trackDisplayName(chosen, idx);
-    report?.(label);
+  async function applyChoice(choiceObj) {
+    if (signal.aborted || !choiceObj) return;
+    const rawIdx = choiceObj.index;
+    const chosen = choiceObj.trackObj;
+    report?.(choiceObj.code);
     onTracks?.(
-      options.map((t, i) => ({
-        index: i,
-        name: trackDisplayName(t, i),
-        language: t.language || "",
-        codec: t.codec || "",
-        isPortuguese: t === portugueseTrack([t]),
-        isOriginal: t === originalAnimeTrack([t]),
+      exposedTracks.map(({ index, code, name, title, pref }) => ({
+        index,
+        code,
+        name,
+        title,
+        pref,
       })),
-      idx,
+      rawIdx,
     );
 
-    // Se há apenas 1 faixa e o codec não é Dolby, deixa o browser tocar direto
     const needsDecode =
-      dolby(chosen.codec) ||
-      (options.length > 1 && idx !== 0);
+      dolby(chosen.codec) || (allOptions.length > 1 && rawIdx !== 0);
 
     if (!needsDecode) {
       releaseAudioContext();
-      // Se o browser suportar audioTracks nativo, ativa a faixa 0
       const nativeTracks = Array.from(video.audioTracks || []);
-      if (nativeTracks.length > 1 && nativeTracks[idx]) {
+      if (nativeTracks.length > 1 && nativeTracks[rawIdx]) {
         nativeTracks.forEach((t, i) => {
-          t.enabled = i === idx;
+          t.enabled = i === rawIdx;
         });
       }
       return;
     }
 
-    // Tenta troca nativa primeiro se o navegador suportar (Safari/alguns Chrome)
+    // Tenta troca nativa se o navegador suportar (Safari, etc.)
     const nativeTracks = Array.from(video.audioTracks || []);
-    if (!dolby(chosen.codec) && nativeTracks.length === options.length) {
+    if (!dolby(chosen.codec) && nativeTracks.length === allOptions.length) {
       try {
         nativeTracks.forEach((t, i) => {
-          t.enabled = i === idx;
+          t.enabled = i === rawIdx;
         });
-        if (nativeTracks[idx]?.enabled) {
+        if (nativeTracks[rawIdx]?.enabled) {
           releaseAudioContext();
           return;
         }
       } catch {}
     }
 
-    // Caso contrário, decodifica a faixa escolhida via mediabunny + Web Audio
+    // Decodifica a faixa escolhida (ex.: PT em MKV onde JP é a faixa 0) via mediabunny + Web Audio
     releaseAudioContext();
     try {
       if (dolby(chosen.codec)) {
@@ -217,14 +271,18 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
         await ac3Decoder;
       }
       if (signal.aborted) return;
+      userMuted = video.muted;
       owned = true;
       video.muted = true;
       video.cineDecoded = true;
       sink = new AudioBufferSink(chosen.track);
       context = new AudioContext();
+      if (context.state === "suspended") {
+        await context.resume().catch(() => {});
+      }
       gain = context.createGain();
+      gain.gain.value = userMuted ? 0 : Math.max(0, Math.min(1, video.volume));
       gain.connect(context.destination);
-      syncVolume();
       playing = !video.paused && !video.seeking && video.readyState >= 2;
       startPlayback();
     } catch {
@@ -247,6 +305,10 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
   }
   on("ratechange", startPlayback);
   on("volumechange", syncVolume);
+  on("cine-user-mute", (e) => {
+    userMuted = !!e.detail;
+    if (gain) gain.gain.value = userMuted ? 0 : Math.max(0, Math.min(1, video.volume));
+  });
   on("cine-delay", (e) => {
     if (Number.isFinite(e.detail)) {
       delay = Math.max(-3, Math.min(3, e.detail));
@@ -255,31 +317,40 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
   });
   on("cine-audio-pref", (e) => {
     const next = e.detail;
+    if (!exposedTracks.length) return;
     if (next === "pt" || next === "original") {
       preferred = next;
       try {
         localStorage.setItem("cinecorp.animeAudioPref", next);
       } catch {}
-      applyTrack(next);
+      const pick =
+        exposedTracks.find((t) => t.pref === next) || exposedTracks[0];
+      applyChoice(pick);
     } else if (typeof next === "number") {
-      applyTrack(next);
+      const pick =
+        exposedTracks.find((t) => t.index === next) || exposedTracks[0];
+      preferred = pick.pref;
+      try {
+        localStorage.setItem("cinecorp.animeAudioPref", preferred);
+      } catch {}
+      applyChoice(pick);
     }
   });
 
   async function init() {
     if (!url) return;
-    report?.("Lendo faixas de áudio…");
+    report?.("Carregando áudio…");
     input = new Input({
       formats: ALL_FORMATS,
       source: new UrlSource(url, {
         parallelism: 1,
-        maxCacheSize: 8 * 1024 ** 2,
+        maxCacheSize: 12 * 1024 ** 2,
         getRetryDelay: () => null,
       }),
     });
     const tracks = await input.getAudioTracks();
     if (signal.aborted) return;
-    options = await Promise.all(
+    allOptions = await Promise.all(
       tracks.map(async (track) => {
         const disposition = await track.getDisposition();
         return {
@@ -294,15 +365,18 @@ export function attachAnimeAudio(video, url, { report, onTracks } = {}) {
       }),
     );
     if (signal.aborted) return;
-    if (!options.length) {
-      report?.("Áudio do vídeo");
+    exposedTracks = buildExposedTracks(allOptions);
+    if (!exposedTracks.length) {
+      report?.("Áudio");
       return;
     }
-    await applyTrack(preferred);
+    const pick =
+      exposedTracks.find((t) => t.pref === preferred) || exposedTracks[0];
+    await applyChoice(pick);
   }
 
   init().catch(() => {
-    if (!signal.aborted) report?.("Áudio do vídeo");
+    if (!signal.aborted) report?.("Áudio");
   });
 
   return () => {

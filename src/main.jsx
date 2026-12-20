@@ -763,7 +763,9 @@ function App() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(
-              route === "save" ? { ...data, accountId: user?.id } : data,
+              route === "save"
+                ? { ...data, accountId: data.accountId ?? user?.id }
+                : data,
             ),
             keepalive: true,
           }
@@ -856,11 +858,45 @@ function App() {
       show("room");
     }
   }, [films]);
-  function open(type, m = film) {
+  useEffect(() => {
+    if (modal === "play" && resolved && !user) {
+      saveAfter({
+        type: "play",
+        movie: film,
+        restart,
+        roomKey: location.hash && room ? room : "",
+      });
+      pinCatalog(null);
+      show("login");
+      fail("");
+    }
+  }, [modal, resolved, user, film, restart, room]);
+  function open(type, m = film, opts = {}) {
     entry.current = null;
+    if (type === "play" && !user && !opts.authorized) {
+      if (!modal) focusReturn.current = document.activeElement;
+      saveAfter({
+        type: "play",
+        movie: m,
+        restart: !!opts.restart,
+        roomKey: opts.roomKey ?? (location.hash && room ? room : ""),
+      });
+      pinCatalog(null);
+      select(m);
+      show("login");
+      fail("");
+      choose(0);
+      tab(false);
+      return;
+    }
+    if (type === "login" || type === "register") {
+      if (!opts.keepPending) saveAfter(null);
+    } else if (type !== "play") {
+      saveAfter(null);
+    }
     pinCatalog(type === "play" ? films : null);
     if (!modal) focusReturn.current = document.activeElement;
-    resetPosition(false);
+    resetPosition(!!opts.restart);
     select(m);
     if (type === "info" || type === "room") preparePlan(m);
     if (type === "info") history.replaceState(null, "", "/?filme=" + m.id);
@@ -904,8 +940,8 @@ function App() {
   }
   function save(m) {
     if (!user) {
-      saveAfter(m);
-      open("register", m);
+      saveAfter({ type: "save", movie: m });
+      open("register", m, { keepPending: true });
       return;
     }
     api("save", { movie: m.id, saved: !status(m).saved }).catch((e) =>
@@ -915,6 +951,11 @@ function App() {
   function together(m) {
     entry.current = null;
     const key = crypto.randomUUID();
+    if (!user) {
+      saveAfter({ type: "room", movie: m, roomKey: key });
+      open("login", m, { keepPending: true });
+      return;
+    }
     setRoom(key);
     history.replaceState(null, "", "#" + m.id + "/" + key);
     open("room", m);
@@ -925,12 +966,44 @@ function App() {
     fail("");
     try {
       const values = Object.fromEntries(new FormData(e.currentTarget));
-      await api(modal === "profile" ? "save" : modal, {
+      const authMode = modal === "profile" ? "save" : modal;
+      const signedUser = await api(authMode, {
         ...values,
         avatar,
         ...(modal === "profile" ? { preferences: prefs } : {}),
       });
-      if (pending) await api("save", { movie: pending.id, saved: true });
+      if (modal !== "profile" && pending && signedUser) {
+        const intent = pending;
+        saveAfter(null);
+        if (intent.type === "save") {
+          await api("save", {
+            movie: intent.movie.id,
+            saved: true,
+            accountId: signedUser.id,
+          });
+          close();
+          return;
+        }
+        if (intent.roomKey) {
+          setRoom(intent.roomKey);
+          history.replaceState(
+            null,
+            "",
+            "/#" + intent.movie.id + "/" + intent.roomKey,
+          );
+        }
+        if (intent.type === "play") {
+          open("play", intent.movie, {
+            authorized: true,
+            restart: intent.restart,
+          });
+          return;
+        }
+        if (intent.type === "room") {
+          open("room", intent.movie, { authorized: true });
+          return;
+        }
+      }
       close();
     } catch (e) {
       fail(e.message);
@@ -990,10 +1063,7 @@ function App() {
         {detail && status(m).resume && (
           <button
             className="secondary"
-            onClick={() => {
-              open("play", m);
-              resetPosition(true);
-            }}
+            onClick={() => open("play", m, { restart: true })}
           >
             Do início
           </button>
@@ -1384,7 +1454,7 @@ function App() {
           Google Drive
         </a>
       </footer>
-      {modal === "play" ? (
+      {modal === "play" && user ? (
         <Player
           key={film.id + ":" + (user?.id ?? "guest")}
           movie={film}
@@ -1547,6 +1617,57 @@ function App() {
                     </button>
                   </div>
                 )}
+                {(modal === "login" || modal === "register") && (
+                  <div className="tabs authTabs" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={modal === "login"}
+                      aria-pressed={modal === "login"}
+                      onClick={() => open("login", film, { keepPending: true })}
+                    >
+                      Entrar
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={modal === "register"}
+                      aria-pressed={modal === "register"}
+                      onClick={() =>
+                        open("register", film, { keepPending: true })
+                      }
+                    >
+                      Criar conta
+                    </button>
+                  </div>
+                )}
+                {pending && (modal === "login" || modal === "register") && (
+                  <div className="authIntent" role="status">
+                    {(pending.movie.poster || pending.movie.backdrop) && (
+                      <img
+                        src={pending.movie.poster || pending.movie.backdrop}
+                        alt=""
+                      />
+                    )}
+                    <div>
+                      <span className="authIntentLabel">
+                        {pending.type === "save"
+                          ? "Minha lista"
+                          : pending.type === "room"
+                            ? "Assistir junto"
+                            : "Acesso para membros"}
+                      </span>
+                      <strong>{pending.movie.title}</strong>
+                      <small>
+                        {pending.type === "save"
+                          ? "Entre ou crie uma conta para salvar este filme."
+                          : pending.type === "room"
+                            ? "Entre ou crie uma conta para entrar na sala."
+                            : "Entre ou crie uma conta para assistir agora."}
+                      </small>
+                    </div>
+                  </div>
+                )}
                 <div className="profileFields" hidden={settings}>
                   {modal === "login" ? (
                     <Suspense fallback={<div className="bot" />}>
@@ -1569,11 +1690,6 @@ function App() {
                         ? "Criar conta"
                         : "Entrar no CineCorp"}
                   </h2>
-                  {pending && (
-                    <small>
-                      Entre ou crie uma conta para salvar {pending.title}.
-                    </small>
-                  )}
                   {modal !== "login" && (
                     <>
                       <small>
@@ -1702,7 +1818,9 @@ function App() {
                   <button
                     type="button"
                     onClick={() =>
-                      open(modal === "register" ? "login" : "register")
+                      open(modal === "register" ? "login" : "register", film, {
+                        keepPending: true,
+                      })
                     }
                   >
                     {modal === "register"

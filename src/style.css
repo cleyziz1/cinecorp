@@ -1057,6 +1057,86 @@ center .primary {
   background: #484850;
   color: white;
 }
+.authTabs {
+  align-self: stretch;
+  margin-right: 44px;
+  gap: 4px;
+}
+.authTabs button {
+  flex: 1;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+.authTabs button[aria-pressed="true"] {
+  background: #484850;
+  color: white;
+}
+dialog:has(.authTabs) .pad {
+  padding: 20px 26px 22px;
+  gap: 10px;
+}
+dialog:has(.authTabs) .profileFields {
+  gap: 8px;
+}
+dialog:has(.authTabs) .profileFields :is(.bot, .mascotPreview) {
+  height: clamp(56px, 9vh, 82px);
+}
+dialog:has(.authTabs) .avatars {
+  gap: 8px 20px;
+}
+dialog:has(.authTabs) .avatars .avatar {
+  width: clamp(40px, 6vh, 52px);
+}
+dialog:has(.authTabs) .profileFields input,
+dialog:has(.authTabs) .nickname input {
+  height: 42px;
+}
+.authIntent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #241918, #1d1d26);
+  border: 1px solid #ff582d44;
+  text-align: left;
+}
+.authIntent img {
+  width: 44px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: none;
+  background: #26262e;
+}
+.authIntent > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.authIntentLabel {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ff947b;
+}
+.authIntent strong {
+  font-size: 15px;
+  line-height: 1.25;
+  color: white;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.authIntent small {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #b6b1c2;
+}
 .pref {
   align-items: stretch;
   gap: 16px;

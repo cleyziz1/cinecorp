@@ -1198,15 +1198,15 @@ export default function Player({
               onBlur={() => setChoosing(false)}
               onChange={(e) => jumpToEpisode(e.target.value)}
             >
-              {[...new Set(episodes.map((e) => e.season || 1))]
+              {[...new Set(episodes.map((e) => e.season ?? 1))]
                 .sort((a, b) => a - b)
                 .map((s) => (
-                  <optgroup key={s} label={`Temporada ${s}`}>
+                  <optgroup key={s} label={s === 0 ? "Especiais" : `Temporada ${s}`}>
                     {episodes
-                      .filter((ep) => (ep.season || 1) === s)
+                      .filter((ep) => (ep.season ?? 1) === s)
                       .map((ep) => (
                         <option key={ep.id} value={ep.id}>
-                          T{ep.season || 1}·E{String(ep.episode).padStart(2, "0")}
+                          T{ep.season ?? 1}·E{String(ep.episode).padStart(2, "0")}
                           {ep.episodeTitle ? " · " + ep.episodeTitle : ""}
                         </option>
                       ))}

@@ -41,12 +41,12 @@ export async function createApp(path = "cine.sqlite", source = globalThis) {
           if (!/^[a-f0-9]{12}$/.test(key)) return false;
           const r = await fetch(siteAPI + "/api/catalog");
           if (r.ok && (await r.json()).some((m) => m.id === key)) return true;
-          const a = await fetch(siteAPI + "/api/animes");
-          if (!a.ok) return false;
-          const data = await a.json();
-          return (data.animes || []).some((anime) =>
-            (anime.episodes || []).some((ep) => ep.id === key),
-          );
+          for (const [path, field] of [["animes", "animes"], ["series", "shows"]]) {
+            const response = await fetch(siteAPI + "/api/" + path);
+            if (response.ok && (await response.json())[field]?.some((show) =>
+              show.episodes?.some((ep) => ep.id === key))) return true;
+          }
+          return false;
         },
       };
   const site = process.env.PUBLIC_ORIGIN
@@ -324,6 +324,8 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
   });
   for (const route of [
     "/api/catalog",
+    "/api/series",
+    "/api/series-cover/:id",
     "/api/animes",
     "/api/anime-cover/:id",
     "/api/play/:id",
@@ -336,6 +338,8 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       const pathOnly = req.url.split("?")[0];
       const useUpstream =
         !testAdapter ||
+        pathOnly === "/api/series" ||
+        pathOnly.startsWith("/api/series-cover/") ||
         pathOnly === "/api/animes" ||
         pathOnly.startsWith("/api/anime-cover/");
       const response = useUpstream

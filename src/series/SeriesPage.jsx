@@ -1,535 +1,129 @@
-import React, {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { ArrowLeft, Check, Heart, Play, Search, WifiOff } from "lucide-react";
-import { readShelf, shelfKey } from "../library";
-import { findShows, library, locate, nextEpisode } from "./library";
-import {
-  continueWatching,
-  createStore,
-  progressKey,
-  setFavorite,
-  setWatched,
-} from "./progress";
-import EpisodePlayer from "./EpisodePlayer";
-import "../animes.css";
-import "./series.css";
+import React, { useState } from "react";
+import { ArrowLeft, Check, Clapperboard, Heart, Play, RefreshCw, Search, UsersRound } from "lucide-react";
+import { matches } from "../library";
+import "./driveSeries.css";
 
-const kinds = [
-  ["", "Tudo"],
-  ["series", "Séries"],
-  ["anime", "Animes"],
-  ["favorites", "Favoritas"],
-];
-const network = (notify) => {
-  window.addEventListener("online", notify);
-  window.addEventListener("offline", notify);
-  return () => {
-    window.removeEventListener("online", notify);
-    window.removeEventListener("offline", notify);
-  };
-};
-const guest = (id) => id == null || id === "" || id === "guest";
-const minutes = (s) => Math.max(1, Math.round(s / 60)) + " min";
-const languageBadge = (show) => {
-  const langs = show.seasons.map((s) => String(s.language || "").toLowerCase());
-  const dub = langs.some((l) => l.includes("dub") || l.includes("portugu"));
-  const leg = langs.some((l) => l.includes("leg"));
-  if (dub && leg) return "DUB · LEG";
-  if (dub) return "DUB";
-  if (leg) return "LEG";
-  return "";
-};
-const count = (show) => show.seasons.reduce((n, s) => n + s.episodes.length, 0);
-const watchedInEpisodes = (episodes, data) =>
-  episodes.filter((ep) => data.episodes[ep.id]?.done).length;
-const watchedInShow = (show, data) =>
-  show.seasons.reduce((n, s) => n + watchedInEpisodes(s.episodes, data), 0);
-const only = (text) => {
-  const found = text.trim() ? findShows(text) : [];
-  return found.length === 1 ? found[0].id : null;
-};
-
-// O perfil entra na chave: a troca de conta descarta player e estado anteriores.
-export default function SeriesPage(props) {
-  return <Library key={progressKey(props.profileId)} {...props} />;
+const seasonName = n => n === 0 ? "Especiais" : "Temporada " + n;
+const code = ep => "T" + ep.season + " · E" + String(ep.episode).padStart(2, "0");
+const amount = (n, noun) => n + " " + noun + (n === 1 ? "" : "s");
+const progress = entry => entry.done ? 100 : entry.duration > 0
+  ? Math.min(100, Math.round(100 * entry.position / entry.duration)) : 0;
+function Image({ src, fallback, title, eager = false }) {
+  const [bad, failed] = useState("");
+  const url = bad === src ? fallback : src || fallback;
+  return bad !== "*" && url && url !== bad
+    ? <img alt="" src={url} loading={eager ? "eager" : "lazy"}
+        referrerPolicy="no-referrer" onError={() => failed(url === fallback ? "*" : url)} style={bad === "*" ? { display: "none" } : undefined} />
+    : <span className="dsInitial">{title.slice(0, 1)}</span>;
+}
+function suggestion(show, status) {
+  const resume = show.episodes.filter(e => status(e).resume)
+    .sort((a,b) => (status(b).stamp || 0) - (status(a).stamp || 0))[0];
+  return resume || show.episodes.find(e => !status(e).done) || show.episodes[0];
 }
 
-function Library({ profileId, query, onClose, markSource = null }) {
-  const wanted = query || "";
-  const store = useMemo(() => createStore(profileId), [profileId]);
-  const data = useSyncExternalStore(store.subscribe, store.get);
-  const issue = useSyncExternalStore(store.subscribe, store.issue);
-  const online = useSyncExternalStore(network, () => navigator.onLine);
-  useEffect(() => {
-    const changed = (e) => {
-      if (e.key === store.key || e.key === null) store.reload();
-    };
-    window.addEventListener("storage", changed);
-    return () => window.removeEventListener("storage", changed);
-  }, [store]);
-  // Respeita o modo privado escolhido em Seu CineCorp.
-  const isPrivate = () =>
-    !!readShelf(shelfKey(guest(profileId) ? null : { id: profileId })).options
-      ?.private;
-
-  const [text, search] = useState(wanted);
-  const [kind, filter] = useState("");
-  const [sort, setSort] = useState("");
-  const [opened, open] = useState(() => only(wanted));
-  const [playing, play] = useState(null);
-  const [asked, setAsked] = useState(wanted);
-  if (asked !== wanted) {
-    setAsked(wanted);
-    search(wanted);
-    filter("");
-    open(only(wanted));
-    play(null);
-  }
-  const heading = useRef(null);
-  const origin = useRef("");
-  const mounted = useRef(false);
-  useEffect(() => {
-    if (!mounted.current) {
-      mounted.current = true;
-      return;
-    }
-    const card =
-      !opened && document.querySelector(`[data-show="${origin.current}"]`);
-    if (!card) window.scrollTo(0, 0);
-    (card || heading.current)?.focus();
-  }, [opened]);
-  const show = opened && library.find((s) => s.id === opened);
-  function enter(id, episode = null) {
-    origin.current = id;
-    open(id);
-    play(episode);
-  }
-  const notices = (
-    <>
-      {!online && (
-        <p className="seriesNotice" role="status">
-          <WifiOff size={18} aria-hidden="true" />
-          Sem conexão. Os vídeos voltam quando a internet retornar. O progresso
-          salvo neste aparelho continua disponível.
-        </p>
-      )}
-      {issue && (
-        <p className="seriesNotice" role="status">
-          {issue === "version"
-            ? "O progresso foi salvo por uma versão mais nova do CineCorp. Recarregue a página para usá-lo. Nada foi alterado."
-            : "Este navegador não permite salvar dados. O progresso vale só até fechar a página."}
-        </p>
-      )}
-      {isPrivate() && (
-        <p className="seriesNotice" role="status">
-          Modo privado ativo. O progresso das séries não será salvo.
-        </p>
-      )}
-    </>
-  );
-  if (show)
-    return (
-      <main className="seriesPage">
-        <button
-          className="backLink"
-          onClick={() => {
-            origin.current = show.id;
-            play(null);
-            open(null);
-          }}
-        >
-          <ArrowLeft size={18} aria-hidden="true" />
-          Todas as séries
-        </button>
-        {notices}
-        <Show
-          key={show.id}
-          {...{ show, data, store, playing, play, isPrivate, markSource }}
-          heading={heading}
-        />
-      </main>
-    );
-
-  const totalShows = library.length;
-  const totalEpisodes = library.reduce((n, s) => n + count(s), 0);
-  const favoriteCount = library.filter((s) => data.favorites[s.id]).length;
-  const found = findShows(text)
-    .filter((s) =>
-      kind === "favorites" ? data.favorites[s.id] : !kind || s.kind === kind,
-    )
-    .sort((a, b) => {
-      if (sort === "az") return a.title.localeCompare(b.title, "pt-BR");
-      if (sort === "episodes") return count(b) - count(a);
-      if (sort === "progress")
-        return watchedInShow(b, data) - watchedInShow(a, data);
-      return 0;
-    });
-  const resume =
-    text.trim() || kind ? [] : continueWatching(data, locate, nextEpisode);
-  return (
-    <main className="seriesPage">
-      <div className="seriesTop">
-        <div>
-          <div className="eyebrow">
-            <span aria-hidden="true">///</span> CINECORP
-          </div>
-          <h2 ref={heading} tabIndex={-1}>
-            Séries
-          </h2>
-          <p className="showSubtitle">
-            {totalShows} {totalShows === 1 ? "título" : "títulos"} ·{" "}
-            {totalEpisodes} episódios
-            {favoriteCount > 0 &&
-              ` · ${favoriteCount} ${favoriteCount === 1 ? "favorita" : "favoritas"}`}
-          </p>
-        </div>
-        {onClose && (
-          <button className="secondary" onClick={onClose}>
-            <ArrowLeft size={18} aria-hidden="true" />
-            Voltar ao início
-          </button>
-        )}
-      </div>
-      {notices}
-      <div className="seriesTools">
-        <label>
-          <Search size={20} aria-hidden="true" />
-          <input
-            type="search"
-            name="series"
-            autoComplete="off"
-            aria-label="Buscar séries"
-            placeholder="Buscar série ou canal…"
-            value={text}
-            onChange={(e) => search(e.target.value)}
-          />
-        </label>
-        <div className="choiceRow" role="group" aria-label="Tipo">
-          {kinds.map(([value, label]) => (
-            <button
-              key={value}
-              aria-pressed={kind === value}
-              onClick={() => filter(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <select
-          className="seriesSort"
-          aria-label="Ordenar séries"
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-        >
-          <option value="">Ordem padrão</option>
-          <option value="az">A–Z</option>
-          <option value="episodes">Mais episódios</option>
-          <option value="progress">Mais assistidos</option>
-        </select>
-      </div>
-      {resume.length > 0 && (
-        <section aria-labelledby="series-resume">
-          <h3 id="series-resume">Continuar assistindo</h3>
-          <ul className="showGrid">
-            {resume.slice(0, 6).map((item) => {
-              const { episode, season } = locate(item.id);
-              return (
-                <li key={item.show.id}>
-                  <button
-                    className="showCard"
-                    onClick={() => enter(item.show.id, item.id)}
-                  >
-                    <Cover image={episode.image} row={item.row} />
-                    <b>{item.show.title}</b>
-                    <small>
-                      {item.resume ? "Retomar" : "Próximo"} ·{" "}
-                      {item.show.seasons.length > 1 && season.label + " · "}
-                      Episódio {episode.number}
-                    </small>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-      <p className="srOnly" role="status">
-        {found.length === 1
-          ? "1 título encontrado"
-          : found.length + " títulos encontrados"}
-      </p>
-      {!found.length && (
-        <div className="seriesEmpty">
-          <p>
-            {kind === "favorites" && !text.trim()
-              ? "Você ainda não tem favoritas. Abra uma série e use Favoritar."
-              : "Nenhum título encontrado. Tente outro nome ou escolha Tudo."}
-          </p>
-          {(text.trim() || kind) && (
-            <button
-              className="secondary"
-              onClick={() => {
-                search("");
-                filter("");
-              }}
-            >
-              Limpar filtros
-            </button>
-          )}
-        </div>
-      )}
-      {[
-        ["series", "Séries"],
-        ["anime", "Animes"],
-      ].map(([type, label]) => {
-        const items = found.filter((s) => s.kind === type);
-        if (!items.length) return null;
-        return (
-          <section key={type} aria-labelledby={"group-" + type}>
-            <div className="seasonHead">
-              <h3 id={"group-" + type}>{label}</h3>
-              <span className="sectionCount">{items.length}</span>
-            </div>
-            <ul className="showGrid">
-              {items.map((s) => {
-                const total = count(s);
-                const seen = watchedInShow(s, data);
-                const ratio = total > 0 ? Math.min(1, seen / total) : 0;
-                return (
-                  <li key={s.id}>
-                    <button
-                      className="showCard"
-                      data-show={s.id}
-                      onClick={() => enter(s.id)}
-                    >
-                      <Cover
-                        image={s.seasons[0].episodes[0].image}
-                        row={
-                          ratio > 0 ? { position: seen, duration: total } : null
-                        }
-                      >
-                        {languageBadge(s) && (
-                          <span className="langBadge">{languageBadge(s)}</span>
-                        )}
-                        {data.favorites[s.id] && (
-                          <Heart
-                            className="favMark"
-                            size={20}
-                            fill="currentColor"
-                            role="img"
-                            aria-label="Favorita"
-                          />
-                        )}
-                      </Cover>
-                      <b>{s.title}</b>
-                      <small>
-                        {total} episódios · {s.seasons[0].language}
-                        {seen > 0 &&
-                          ` · ${seen} ${seen === 1 ? "visto" : "vistos"}`}
-                      </small>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-    </main>
-  );
-}
-
-function Cover({ image, row, children }) {
-  return (
-    <span className="showCover">
-      <img
-        alt=""
-        width="320"
-        height="180"
-        loading="lazy"
-        decoding="async"
-        src={image}
-        onError={(e) => (e.currentTarget.style.visibility = "hidden")}
-      />
-      {children}
-      <span className="coverPlay" aria-hidden="true">
-        <Play size={22} fill="currentColor" />
-      </span>
-      {row?.position > 0 && row.duration > 0 && (
-        <i
-          className="watchedBar"
-          style={{
-            transform: `scaleX(${Math.min(1, row.position / row.duration)})`,
-          }}
-        />
-      )}
-    </span>
-  );
-}
-
-function Show({
-  show,
-  data,
-  store,
-  playing,
-  play,
-  heading,
-  isPrivate,
-  markSource,
+export default function SeriesPage({
+  data, busy, refresh, view, setView, status, user, patch, shelf, mark, login, play, together, onClose,
 }) {
-  const suggestion = continueWatching(data, locate, nextEpisode).find(
-    (r) => r.show.id === show.id,
-  );
-  const target = suggestion?.id || show.seasons[0].episodes[0].id;
-  const place = locate(target);
-  const [chosen, choose] = useState(() => locate(playing || target).si);
-  const season = show.seasons[chosen];
-  const player = useRef(null);
-  const favorite = !!data.favorites[show.id];
-  const totalEpisodes = count(show);
-  const seenEpisodes = watchedInShow(show, data);
-  const pct =
-    totalEpisodes > 0 ? Math.round((seenEpisodes / totalEpisodes) * 100) : 0;
-  function start(id) {
-    choose(locate(id).si);
-    play(id);
-  }
-  useEffect(() => {
-    if (playing && !document.fullscreenElement)
-      player.current?.scrollIntoView({ block: "start" });
-  }, [playing]);
+  const shows = data.shows;
+  const selected = shows.find(s => s.id === view.id);
+  const change = (changes) => setView(v => ({...v, ...changes}));
+  const favorite = s => !!shelf[s.id]?.seriesFavorite;
+  const visible = shows.filter(s => (!view.favorites || favorite(s)) && matches(s, view.query || ""));
+  const open = (id) => {
+    change({ id, season: undefined });
+    window.scrollTo(0, 0);
+  };
+  const next = selected && suggestion(selected, status);
+  const season = selected?.seasons.includes(view.season) ? view.season : next?.season;
+  const episodes = selected?.episodes.filter(e => e.season === season) || [];
+  const latest = data.checked ? new Date(data.checked).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
   return (
-    <>
-      <div className="showHead">
-        <h2 ref={heading} tabIndex={-1}>
-          {show.title}
-        </h2>
-        <p className="showMeta">
-          {[
-            show.kind === "anime" ? "Anime" : "Série · " + show.genre,
-            show.year,
-            show.credit,
-            show.source,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-        {show.overview && <p>{show.overview}</p>}
-        <div className="showProgressWrap">
-          <div className="showProgressTrack" aria-hidden="true">
-            <i style={{ transform: `scaleX(${pct / 100})` }} />
+    <main className="dsPage">
+      <div className="dsToolbar">
+        <button onClick={() => selected ? open("") : onClose()}><ArrowLeft size={17}/>{selected ? "Todas as séries" : "Início"}</button>
+        <div className="dsRow">
+          <small role="status">{busy ? "Atualizando…" : latest && "Atualizado às " + latest}</small>
+          <button disabled={busy} onClick={refresh} aria-label="Atualizar séries"><RefreshCw size={16}/></button>
+        </div>
+      </div>
+      {data.issues?.map(issue => <p role="status" key={issue}>{issue}</p>)}
+      {!selected ? (
+        <>
+          <div className="dsToolbar dsHead">
+            <h1>Séries</h1>
+            <div className="dsRow">
+              <label className="dsSearch"><Search size={17}/><input type="search" aria-label="Buscar séries" placeholder="Buscar séries" value={view.query || ""} onChange={e => change({ query: e.target.value })}/></label>
+              {user && <button aria-pressed={!!view.favorites} onClick={() => change({ favorites: !view.favorites })}><Heart size={16}/> Favoritas</button>}
+            </div>
           </div>
-          <small>
-            {seenEpisodes} de {totalEpisodes} episódios vistos ({pct}%)
-          </small>
-        </div>
-        <div className="showActions">
-          {!playing && (
-            <button className="primary" onClick={() => start(target)}>
-              <Play size={18} fill="currentColor" aria-hidden="true" />
-              {suggestion?.resume ? "Retomar " : "Assistir ao "}
-              {show.seasons.length > 1 && place.season.label + " · "}
-              episódio {place.episode.number}
-            </button>
-          )}
-          <button
-            className="secondary"
-            aria-pressed={favorite}
-            onClick={() => setFavorite(store, show.id, !favorite)}
-          >
-            <Heart
-              size={18}
-              fill={favorite ? "currentColor" : "none"}
-              aria-hidden="true"
-            />
-            Favoritar
-          </button>
-        </div>
-      </div>
-      <div ref={player} className="playerAnchor">
-        {playing && (
-          <EpisodePlayer
-            id={playing}
-            choose={start}
-            {...{ store, data, isPrivate, markSource }}
-          />
-        )}
-      </div>
-      {show.seasons.length > 1 && (
-        <div className="choiceRow" role="group" aria-label="Temporadas">
-          {show.seasons.map((s, i) => (
-            <button
-              key={s.id}
-              aria-pressed={i === chosen}
-              onClick={() => choose(i)}
-            >
-              {s.label} · {s.language}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="seasonHead">
-        <h3>{season.label}</h3>
-        <span className="sectionCount">
-          {watchedInEpisodes(season.episodes, data)} de {season.episodes.length}{" "}
-          vistos
-        </span>
-      </div>
-      <ol className="episodeList">
-        {season.episodes.map((episode) => {
-          const row = data.episodes[episode.id];
-          const name = "Episódio " + episode.number;
-          const current = playing === episode.id || undefined;
-          const length = episode.duration || row?.duration;
-          return (
-            <li key={episode.id} data-current={current}>
-              <button
-                className="episodeOpen"
-                aria-current={current}
-                onClick={() => start(episode.id)}
-              >
-                <Cover image={episode.image} row={row} />
-                <span className="episodeText">
-                  <b>{name}</b>
-                  {episode.title && <span>{episode.title}</span>}
-                  <small>
-                    {[
-                      length > 0 && minutes(length),
-                      episode.license,
-                      row?.position > 0 ? "Em andamento" : row?.done && "Visto",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </small>
-                </span>
+          {!shows.length ? (
+            <section className="dsEmpty">
+              <Clapperboard size={40}/>
+              <h2>{busy ? "Buscando séries…" : data.issues?.length ? "Catálogo indisponível" : "Sua coleção começa aqui"}</h2>
+              {!busy && !data.issues?.length && <p>{user?.admin ? "No Drive, coloque uma pasta por série dentro de Séries. Use subpastas como Temporada 1 ou nomes como S01E01.mkv." : "Ainda não há séries disponíveis."}</p>}
+            </section>
+          ) : !visible.length ? <p>Nenhuma série encontrada com esses filtros.</p> :
+            <section className="dsGrid" aria-label="Catálogo de séries">
+              {visible.map(s => {
+                const ep = suggestion(s, status);
+                const done = s.episodes.filter(e => status(e).done).length;
+                return <button className="dsCard" key={s.id} onClick={() => open(s.id)}>
+                  <div className="dsArt">
+                    <Image src={s.poster} fallback={s.backdrop} title={s.title}/>
+                    {favorite(s) && <Heart size={18} fill="currentColor"/>}
+                    {status(ep).resume && <span>Continuar · {code(ep)}</span>}
+                    {done > 0 && <i style={{ width: (done / s.episodes.length * 100) + "%" }}/>}
+                  </div>
+                  <strong>{s.title}</strong>
+                  <small>{[s.year, amount(s.seasons.length,"temporada"), s.episodes.length + " ep."].filter(Boolean).join(" · ")}</small>
+                </button>;
+              })}
+            </section>}
+        </>
+      ) : (
+        <>
+          <section className="dsHero">
+            <div className="dsBackdrop"><Image key={selected.id} src={selected.backdrop} fallback={selected.poster} title={selected.title} eager/></div>
+            <div className="dsCopy">
+              <small>{[selected.year, amount(selected.seasons.length,"temporada"), amount(selected.episodes.length,"episódio"), selected.rating && "★ " + selected.rating].filter(Boolean).join("  ·  ")}</small>
+              <h1>{selected.title}</h1>
+              {selected.overview && <p>{selected.overview}</p>}
+              <div className="dsRow">
+                <button className="dsMain" onClick={() => play(next)}><Play size={17} fill="currentColor"/>{status(next).resume ? "Continuar" : status(next).done ? "Rever" : "Assistir"} · {code(next)}</button>
+                <button aria-pressed={favorite(selected)} onClick={() => user ? patch(selected.id, { seriesFavorite: !favorite(selected) }) : login()}><Heart size={17} fill={favorite(selected) ? "currentColor" : "none"}/>{favorite(selected) ? "Favorita" : "Favoritar"}</button>
+              </div>
+            </div>
+          </section>
+          <div className="dsToolbar dsSeason">
+            <h2>Episódios</h2>
+            <select aria-label="Temporada" value={season} onChange={e => change({ season: Number(e.target.value) })}>
+              {selected.seasons.map(n => <option key={n} value={n}>{seasonName(n)}</option>)}
+            </select>
+          </div>
+          {episodes.map(ep => {
+            const entry = status(ep);
+            const details = [code(ep), ep.minutes && ep.minutes + " min", ep.quality > 0 && ep.quality + "p", ep.date && ep.date.split("-").reverse().join("/"), ep.subtitleCount > 0 && "CC"];
+            return <article className="dsEpisode" key={ep.id}>
+              <button className="dsStill" aria-label={"Reproduzir " + code(ep)} onClick={() => play(ep)}>
+                <Image src={ep.still} fallback={selected.poster} title={ep.title}/>
+                <Play size={20} fill="currentColor"/>
+                {progress(entry) > 0 && <i style={{ width: progress(entry) + "%" }}/>}
               </button>
-              <button
-                className="watchedToggle"
-                aria-label={name + " visto"}
-                aria-pressed={!!row?.done}
-                title={
-                  row?.done ? "Marcar como não visto" : "Marcar como visto"
-                }
-                onClick={() => setWatched(store, episode.id, !row?.done)}
-              >
-                <Check size={19} aria-hidden="true" />
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      {show.kind === "series" && (
-        <p className="showCredit">
-          Vídeos do Wikimedia Commons, sob a licença indicada em cada episódio.
-          Durante a reprodução, abra “Página do arquivo” para ver a autoria e os
-          termos completos.
-        </p>
+              <div className="dsInfo">
+                <small>{details.filter(Boolean).join(" · ")}</small>
+                <h3>{ep.title}</h3>
+                {ep.overview && <p>{ep.overview}</p>}
+                <div className="dsRow">
+                  <button onClick={() => play(ep)}><Play size={15}/>{entry.resume ? "Continuar" : "Assistir"}</button>
+                  <button onClick={() => together(ep)}><UsersRound size={16}/>Assistir junto</button>
+                  {user && <button aria-pressed={entry.done} onClick={() => mark(ep,!entry.done)}><Check size={15}/>{entry.done ? "Assistido" : "Marcar como visto"}</button>}
+                </div>
+              </div>
+            </article>;
+          })}
+        </>
       )}
-    </>
+    </main>
   );
 }

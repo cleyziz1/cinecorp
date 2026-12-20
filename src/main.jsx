@@ -629,6 +629,43 @@ function App() {
       return [...byId.values()];
     });
   };
+  const [seriesData, setSeries] = use({ shows: [], checked: 0, issues: [] });
+  const [seriesView, setSeriesView] = use({});
+  const [readingSeries, setReadingSeries] = use(false);
+  const seriesRequest = useRef(null);
+  const refreshSeries = useCallback(async () => {
+    if (seriesRequest.current || document.hidden) return;
+    const ctl = new AbortController();
+    seriesRequest.current = ctl;
+    const timeout = setTimeout(() => ctl.abort(), 45000);
+    setReadingSeries(true);
+    try {
+      const res = await fetch("/api/series", { cache: "no-store", signal: ctl.signal });
+      if (!res.ok) throw Error();
+      const data = await res.json();
+      if (!Array.isArray(data.shows)) throw Error();
+      setSeries(data);
+    } catch {
+      setSeries(old => ({ ...old, issues: ["Não foi possível atualizar as séries agora."] }));
+    } finally {
+      clearTimeout(timeout);
+      seriesRequest.current = null;
+      setReadingSeries(false);
+    }
+  }, []);
+  const seriesIndex = useMemo(() => {
+    const map = new Map();
+    for (const show of seriesData.shows) {
+      for (const ep of show.episodes) {
+        map.set(ep.id, {
+          ...ep, title: show.title + " · T" + ep.season + " E" + ep.episode + " · " + ep.title,
+          poster: show.poster, backdrop: ep.still || show.backdrop,
+          year: show.year, genres: ["Série"], overview: ep.overview || show.overview,
+        });
+      }
+    }
+    return map;
+  }, [seriesData]);
   const [animesData, setAnimesData] = use({
     animes: [],
     checked: 0,
@@ -660,8 +697,9 @@ function App() {
     for (const [id, ep] of animeById) {
       if (!map.has(id)) map.set(id, ep);
     }
+    for (const [id, ep] of seriesIndex) map.set(id, ep);
     return map;
-  }, [films, animeById]);
+  }, [films, animeById, seriesIndex]);
   const available = (ids) => ids.map((id) => byId.get(id)).filter(Boolean);
   const picks = useMemo(
     () => selection.map((id) => byId.get(id)).filter(Boolean),
@@ -693,6 +731,18 @@ function App() {
     [busy, wait] = use(false),
     [room, setRoom] = use(""),
     [pending, saveAfter] = use(null);
+  useEffect(() => {
+    const active = ["Séries", "Busca", "Assistir junto", "Minha lista"].includes(page);
+    if (!active && !location.hash && !location.search) return;
+    if (modal === "play") return;
+    refreshSeries();
+    const id = setInterval(refreshSeries, 60000);
+    document.addEventListener("visibilitychange", refreshSeries);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", refreshSeries);
+    };
+  }, [page, modal, refreshSeries]);
   const [resolved, resolveSession] = use(false);
   const [monitor, enableMonitor] = use(false);
   const health = useMemo(
@@ -786,7 +836,12 @@ function App() {
     query,
     genre,
   );
+  const seriesEpisodes = seriesData.shows.find(s => s.id === film?.seriesId)?.episodes;
   const next = useMemo(() => {
+    if (film?.isSeries) {
+      const i = seriesEpisodes?.findIndex(ep => ep.id === film.id) ?? -1;
+      return i >= 0 ? seriesIndex.get(seriesEpisodes[i+1]?.id) || null : null;
+    }
     if (film?.isAnime && film.animeId) {
       const anime = (animesData.animes || []).find(
         (a) => a.id === film.animeId,
@@ -811,7 +866,7 @@ function App() {
         .sort(orderBySaga)[0] ||
       recommend(films, [film], status).find((m) => !status(m).started)
     );
-  }, [film, films, animesData, animeById, status]);
+  }, [film, films, animesData, animeById, status, seriesEpisodes, seriesIndex]);
   function mark(m, done) {
     if (!user) return;
     const data = {
@@ -1027,6 +1082,7 @@ function App() {
       open("login");
       return;
     }
+    if (p === "Séries") setSeriesView({ id: destination });
     setTarget(destination);
     scroll.current.set(page, window.scrollY);
     close();
@@ -1235,9 +1291,24 @@ function App() {
       ) : page === "Séries" && SeriesPage ? (
         <Suspense fallback={<p role="status">Carregando séries…</p>}>
           <SeriesPage
-            profileId={user?.id || "guest"}
-            query={target}
-            onClose={() => go("Início")}
+                data={seriesData}
+                busy={readingSeries}
+                refresh={refreshSeries}
+                view={seriesView}
+                setView={setSeriesView}
+                status={status}
+                user={user}
+                patch={patch}
+                shelf={shelf}
+                mark={mark}
+                login={() => open("login")}
+                play={(ep) => {
+                  setRoom("");
+                  if (location.hash) history.replaceState(null, "", "/");
+                  open("play", seriesIndex.get(ep.id), { roomKey: "" });
+                }}
+                together={ep => together(seriesIndex.get(ep.id))}
+                onClose={() => go("Início")}
           />
         </Suspense>
       ) : page === "Instalar" && InstallPage ? (
@@ -1514,7 +1585,8 @@ function App() {
               query={query}
               items={webItems}
               openVideo={(key) => go("Lives", key)}
-              openSeries={(title) => go("Séries", title)}
+                  driveShows={seriesData.shows}
+                  openSeries={(id) => go("Séries", id)}
             />
           )}
           <Filters
@@ -1640,7 +1712,7 @@ function App() {
           patch={patch}
           films={films}
           episodes={
-            film?.isAnime && film.animeId
+            film?.isSeries ? seriesEpisodes || [] : film?.isAnime && film.animeId
               ? (animesData.animes || []).find((a) => a.id === film.animeId)
                   ?.episodes || []
               : []

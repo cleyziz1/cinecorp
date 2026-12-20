@@ -1,3 +1,4 @@
+import { scanSeries } from "./series-drive.mjs";
 import { reconcile } from "./inventory.mjs";
 import { converted } from "./drive.mjs";
 import { Metadata } from "./metadata.mjs";
@@ -402,7 +403,62 @@ export class Directory {
     })();
     return this.animeBusy;
   }
+  loadSeries() {
+    if (this.seriesCache) return this.seriesCache;
+    const db = this.storage.kv;
+    const n = db.get("series_pages") || 0;
+    this.seriesCache = n
+      ? JSON.parse(Array.from({ length: n }, (_, i) => db.get("series_part" + i)).join(""))
+      : { checked: 0, shows: [], covers: {}, rows: {}, issues: [] };
+    return this.seriesCache;
+  }
+  async refreshSeries() {
+    if (this.seriesJob) return this.seriesJob;
+    const prior = this.loadSeries();
+    if (Date.now() - prior.checked < 30000) return prior;
+    if (Date.now() < this.retrySeriesAt)
+      return { ...prior, issues: ["Falha ao atualizar o Drive. Tente novamente em instantes."] };
+    this.seriesJob = (async () => {
+      try {
+        const data = await scanSeries(this.env, children, prior.metadata);
+        const db = this.storage.kv;
+        const json = JSON.stringify(data);
+        const pages = Math.ceil(json.length / 24000);
+        const old = db.get("series_pages") || 0;
+        this.storage.transactionSync(() => {
+          for (let i = 0; i < pages; i++) {
+            const part = json.slice(i * 24000, (i + 1) * 24000);
+            if (db.get("series_part" + i) !== part) db.put("series_part" + i, part);
+          }
+          for (let i = pages; i < old; i++) db.delete("series_part" + i);
+          db.put("series_pages", pages);
+        });
+        this.seriesCache = data;
+        return data;
+      } catch {
+        this.retrySeriesAt = Date.now() + 30000;
+        return { ...prior, issues: ["Falha ao atualizar o Drive. Tente novamente em instantes."] };
+      }
+    })();
+    try {
+      return await this.seriesJob;
+    } finally {
+      this.seriesJob = null;
+    }
+  }
   async respond(action, data, keepAlive) {
+    if (action === "series") {
+      if (!this.env.CINECORP_READER)
+        return Response.json({ shows: [], checked: 0, issues: ["Drive não configurado."] });
+      const { shows, checked, issues } = await this.refreshSeries();
+      return Response.json({ shows, checked, issues });
+    }
+    if (/^seriesCover:[a-f0-9]{12}$/.test(action))
+      return Response.json({ file: this.loadSeries().covers[action.slice(12)] || null });
+    if (/^[a-f0-9]{12}$/.test(action)) {
+      const row = this.loadSeries().rows[action];
+      if (row) return Response.json(row);
+    }
     if (action === "animes" || action === "syncAnimes") {
       if (!this.env.CINECORP_READER)
         return Response.json({

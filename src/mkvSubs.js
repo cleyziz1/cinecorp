@@ -73,23 +73,52 @@ export function cleanAssText(raw, codec) {
     .trim();
 }
 
-function scorePortugueseSub(t) {
-  const lang = String(t.lang || "").toLowerCase();
+export function shortSubCode(t) {
+  const lang = String(t?.langBcp || t?.lang || "").toLowerCase();
+  const rawLang = String(t?.lang || "").toLowerCase();
+  const name = String(t?.name || "").toLowerCase();
+  if (
+    /^(por|pob|pt|pt-br|pt-pt)$/.test(rawLang) ||
+    /^pt\b/.test(lang) ||
+    /portugu|brasil|brazil/.test(name)
+  )
+    return "PT";
+  if (/^(eng|en)$/.test(rawLang) || /^en\b/.test(lang) || /english|ingl/.test(name))
+    return "EN";
+  if (/^(spa|es|esp)$/.test(rawLang) || /^es\b/.test(lang) || /spanish|espanh/.test(name))
+    return "ES";
+  if (/^(fre|fra|fr)$/.test(rawLang) || /^fr\b/.test(lang) || /french|fran[cç]/.test(name))
+    return "FR";
+  if (/^(ita|it)$/.test(rawLang) || /^it\b/.test(lang) || /italian/.test(name))
+    return "IT";
+  if (/^(ger|deu|de)$/.test(rawLang) || /^de\b/.test(lang) || /german|alem/.test(name))
+    return "DE";
+  if (/^(jpn|ja|jp)$/.test(rawLang) || /^ja\b/.test(lang) || /japanese|japon/.test(name))
+    return "JP";
+  return rawLang ? rawLang.slice(0, 2).toUpperCase() : "SUB";
+}
+
+function scoreSub(t) {
+  const code = shortSubCode(t);
+  const lang = String(t.langBcp || t.lang || "").toLowerCase();
   const name = String(t.name || "").toLowerCase();
-  const isPt =
-    lang === "por" ||
-    lang === "pob" ||
-    lang === "pt" ||
-    lang === "pt-br" ||
-    /portugu|brasil|brazil/.test(name);
-  if (!isPt) return 0;
-  let score = 20;
-  if (/brasil|brazil|pt[- ]?br|pob/.test(lang + " " + name)) score += 10;
+  let score = 0;
+  if (code === "PT") {
+    score = 20;
+    if (/brasil|brazil|pt[- ]?br|pob/.test(lang + " " + name)) score += 10;
+  } else if (code === "EN") score = 15;
+  else if (code === "ES") score = 14;
+  else if (code === "FR") score = 13;
+  else score = 10;
   if (t.default) score += 2;
   // Evita faixas apenas de placas/títulos (Signs/Forced) quando há legenda completa
   if (/\b(signs?|songs?|forced|placas?|for[cç]ad[ao])\b/i.test(name) || t.forced)
     score -= 12;
   return score;
+}
+
+function scorePortugueseSub(t) {
+  return shortSubCode(t) === "PT" ? scoreSub(t) : 0;
 }
 
 export function parseMkvHeader(buf) {
@@ -146,6 +175,7 @@ export function parseMkvHeader(buf) {
       let num = 0,
         type = 0,
         lang = "",
+        langBcp = "",
         name = "",
         codec = "",
         def = false,
@@ -154,6 +184,7 @@ export function parseMkvHeader(buf) {
         if (c.id === 0xd7) num = readUint(buf, c.start, c.end);
         else if (c.id === 0x83) type = readUint(buf, c.start, c.end);
         else if (c.id === 0x22b59c) lang = td.decode(buf.subarray(c.start, c.end));
+        else if (c.id === 0x22b59d) langBcp = td.decode(buf.subarray(c.start, c.end));
         else if (c.id === 0x536e) name = td.decode(buf.subarray(c.start, c.end));
         else if (c.id === 0x86) codec = td.decode(buf.subarray(c.start, c.end));
         else if (c.id === 0x88) def = readUint(buf, c.start, c.end) === 1;
@@ -163,18 +194,30 @@ export function parseMkvHeader(buf) {
         type === 17 &&
         /^S_TEXT\/(ASS|SSA|UTF8|WEBVTT)$/i.test(codec)
       ) {
-        subTracks.push({ num, lang, name, codec, default: def, forced });
+        const entry = { num, lang, langBcp, name, codec, default: def, forced };
+        subTracks.push({
+          ...entry,
+          code: shortSubCode(entry),
+          isPt: shortSubCode(entry) === "PT",
+        });
       }
     }
   }
 
   let bestPt = null,
-    bestScore = 0;
+    bestPtScore = 0;
+  let bestTrack = null,
+    bestScore = -Infinity;
   for (const t of subTracks) {
-    const s = scorePortugueseSub(t);
+    const ps = scorePortugueseSub(t);
+    if (ps > bestPtScore) {
+      bestPtScore = ps;
+      bestPt = t;
+    }
+    const s = scoreSub(t);
     if (s > bestScore) {
       bestScore = s;
-      bestPt = t;
+      bestTrack = t;
     }
   }
 
@@ -185,6 +228,7 @@ export function parseMkvHeader(buf) {
     cuesPos,
     subTracks,
     ptTrack: bestPt,
+    bestTrack: bestPt || bestTrack,
   };
 }
 
@@ -300,6 +344,7 @@ export function createMkvSubtitleReader(url, request = fetch, onUpdate = null) {
   const loadedRanges = [];
   const cues = [];
   const seenKeys = new Set();
+  let activeTrack = null;
   let busy = false;
   let readyPromise = null;
 
@@ -321,12 +366,16 @@ export function createMkvSubtitleReader(url, request = fetch, onUpdate = null) {
       try {
         const headBuf = await rangeFetch(0, 131071);
         header = parseMkvHeader(headBuf);
-        if (!header?.ptTrack) return false;
+        if (!header?.bestTrack) return false;
+        activeTrack = header.bestTrack;
         if (header.cuesPos && fileSize > header.cuesPos) {
           try {
             const end = Math.min(fileSize - 1, header.cuesPos + 262143);
             const cuesBuf = await rangeFetch(header.cuesPos, end);
             cuePoints = parseCues(cuesBuf, header.segStart, header.timeScale);
+            if (!header.firstCluster && cuePoints.length) {
+              header.firstCluster = cuePoints[0].offset;
+            }
           } catch {
             cuePoints = [];
           }
@@ -366,8 +415,8 @@ export function createMkvSubtitleReader(url, request = fetch, onUpdate = null) {
     loadedRanges.push({ start, end });
     const parsed = extractSubtitlesFromClusterChunk(
       chunk,
-      header.ptTrack.num,
-      header.ptTrack.codec,
+      activeTrack.num,
+      activeTrack.codec,
       header.timeScale,
     );
     addCues(parsed);
@@ -390,7 +439,7 @@ export function createMkvSubtitleReader(url, request = fetch, onUpdate = null) {
   async function loadAround(timeSec) {
     if (busy) return;
     const ok = await ensureInit().catch(() => false);
-    if (!ok || !header?.ptTrack) return;
+    if (!ok || !activeTrack) return;
 
     const currentOffset = offsetForTime(timeSec);
     const nextOffset = offsetForTime(timeSec + 10);
@@ -416,9 +465,10 @@ export function createMkvSubtitleReader(url, request = fetch, onUpdate = null) {
   return {
     async init() {
       const ok = await ensureInit().catch(() => false);
-      return ok ? header.ptTrack : null;
+      return ok ? activeTrack : null;
     },
-    getTrack: () => header?.ptTrack || null,
+    getTrack: () => activeTrack || null,
+    getTracks: () => header?.subTracks || [],
     getCues: () => cues,
     loadAround,
     cueAt(timeSec) {

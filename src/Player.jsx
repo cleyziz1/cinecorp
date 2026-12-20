@@ -58,6 +58,7 @@ export default function Player({
     }
   });
   const [hasAnimeSub, setHasAnimeSub] = use(false);
+  const [animeSubTrack, setAnimeSubTrack] = use(null);
   const [animeCue, setAnimeCue] = use("");
   const mkvSubRef = useRef(null);
   const animeSubOnRef = useRef(animeSubOn);
@@ -296,6 +297,7 @@ export default function Player({
     if (!v || !movie.isAnime || detached) {
       mkvSubRef.current = null;
       setHasAnimeSub(false);
+      setAnimeSubTrack(null);
       setAnimeCue("");
       return;
     }
@@ -314,6 +316,7 @@ export default function Player({
       if (cancelled) return;
       if (track) {
         setHasAnimeSub(true);
+        setAnimeSubTrack(track);
         if (animeSubOnRef.current) reader.loadAround(v.currentTime || 0);
       }
     });
@@ -1533,15 +1536,21 @@ export default function Player({
                 <button
                   type="button"
                   title={
-                    animeSubOn
-                      ? "Desativar legenda PT-BR"
-                      : "Ativar legenda PT-BR"
+                    animeSubTrack && !animeSubTrack.isPt
+                      ? animeSubOn
+                        ? `Desativar legenda ${animeSubTrack.name || animeSubTrack.code} (arquivo sem PT-BR)`
+                        : `Ativar legenda ${animeSubTrack.name || animeSubTrack.code} (arquivo sem PT-BR)`
+                      : animeSubOn
+                        ? "Desativar legenda PT-BR"
+                        : "Ativar legenda PT-BR"
                   }
                   aria-pressed={animeSubOn}
                   className={animeSubOn ? "active subOn" : ""}
                   onClick={() => setAnimeSubOn((x) => !x)}
                 >
-                  CC
+                  {animeSubTrack && !animeSubTrack.isPt
+                    ? `CC · ${animeSubTrack.code}`
+                    : "CC"}
                 </button>
               )}
             </div>

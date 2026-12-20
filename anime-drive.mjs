@@ -738,15 +738,25 @@ export async function scanAnimes(
             if (!info) continue;
             if (!ep.still && info.still) ep.still = info.still;
             if (!ep.episodeTitle && info.name) {
-              ep.episodeTitle = info.name;
-              ep.title = `Episódio ${ep.episode} · ${info.name}`;
+              const generic =
+                info.name.trim().toLowerCase() === `episódio ${ep.episode}`;
+              ep.episodeTitle = generic ? `Episódio ${ep.episode}` : info.name;
+              ep.title = generic
+                ? `Episódio ${ep.episode}`
+                : `Episódio ${ep.episode} · ${info.name}`;
             }
             if (!ep.minutes && info.runtime) ep.minutes = info.runtime;
             const row = scanned.rows.find((r) => r.movie.id === ep.id);
             if (row) {
               if (!row.movie.episodeTitle && info.name) {
-                row.movie.episodeTitle = info.name;
-                row.movie.title = `${scanned.anime.title} · Episódio ${ep.episode} · ${info.name}`;
+                const generic =
+                  info.name.trim().toLowerCase() === `episódio ${ep.episode}`;
+                row.movie.episodeTitle = generic
+                  ? `Episódio ${ep.episode}`
+                  : info.name;
+                row.movie.title = generic
+                  ? `${scanned.anime.title} · Episódio ${ep.episode}`
+                  : `${scanned.anime.title} · Episódio ${ep.episode} · ${info.name}`;
               }
               if (!row.movie.minutes && info.runtime)
                 row.movie.minutes = info.runtime;

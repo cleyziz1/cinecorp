@@ -103,6 +103,37 @@ export function enrich(items) {
             : m.overview,
       };
     }
+    // Mulan (1998, IMDb tt0120762, TMDB 10674, 88 min). Preserva a capa escolhida no painel.
+    if (m.id === "840960b3c3a9" && !m.poster && (!m.year || m.year === "1998")) {
+      m = {
+        ...m,
+        title: "Mulan",
+        originalTitle: m.originalTitle || "Mulan",
+        year: "1998",
+        minutes: m.minutes || 88,
+        genres: m.genres?.length
+          ? m.genres
+          : ["Animação", "Aventura", "Família"],
+        rating: m.rating || "7.7",
+        poster: "https://images.metahub.space/poster/medium/tt0120762/img",
+        backdrop:
+          m.backdrop ||
+          "https://images.metahub.space/background/large/tt0120762/img",
+        overview:
+          !m.overview || m.overview === "Sinopse em processamento."
+            ? "Para salvar seu pai idoso e doente de lutar na guerra, a jovem Mulan se disfarça de homem e se alista no exército imperial chinês, contando com a ajuda do dragão Mushu em uma jornada de coragem e honra."
+            : m.overview,
+        extra: {
+          ...(m.extra || {}),
+          director: m.extra?.director || "Tony Bancroft, Barry Cook",
+          cast: m.extra?.cast?.length
+            ? m.extra.cast
+            : ["Ming-Na Wen", "Eddie Murphy", "BD Wong"],
+          saga: m.extra?.saga || "Mulan: Coleção",
+          tmdb: m.extra?.tmdb || "10674",
+        },
+      };
+    }
     if (m.enriched) return m;
     const fixed =
       ["860dd8e1ff6c", "bfb2c7d1b5e7"].includes(m.id) &&

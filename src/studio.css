@@ -65,10 +65,20 @@
 .catalog .refine select[aria-label="Coleções"] {
   width: 140px;
 }
+@keyframes panelReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 .catalog > .utility {
   margin-inline: var(--pad);
-  gap: 10px;
-  margin-top: 16px;
+  gap: 8px;
+  margin-top: 14px;
 }
 .catalog > .utility > details {
   width: auto;
@@ -76,91 +86,117 @@
 }
 .catalog > .utility > details[open] {
   flex-basis: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(18, 18, 24, 0.56);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  padding: 14px 18px;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 16px 18px 14px;
   border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: panelReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .catalog > .utility summary,
 .pad .utility summary,
 .studio summary {
   list-style: none;
-  font-weight: 650;
-  color: #ece9e8;
-  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: rgba(242, 239, 238, 0.86);
+  transition: color 0.22s ease, background 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
 }
 .catalog > .utility summary:before,
 .pad .utility summary:before,
 .studio summary:before {
   content: "+";
-  color: #ff7048;
-  margin-right: 9px;
+  color: #ff7a52;
+  margin-right: 8px;
+  display: inline-block;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .catalog > .utility details[open] > summary:before,
 .pad .utility details[open] > summary:before,
 .studio details[open] > summary:before {
   content: "−";
+  transform: rotate(180deg);
 }
 .catalog > .utility > details:not([open]) > summary {
   border-radius: 999px;
-  padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.055);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  padding: 8px 15px;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
 }
 .catalog > .utility > details:not([open]) > summary:hover {
-  background: rgba(255, 88, 45, 0.14);
-  border-color: rgba(255, 112, 72, 0.45);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 122, 82, 0.38);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
 }
 .catalog > .utility summary:hover,
 .pad .utility summary:hover,
 .studio summary:hover {
-  color: #ff9c7a;
+  color: #fff;
 }
 .utility details[open] :is(button, select) {
   margin: 6px 6px 4px 0;
   height: auto;
   border-radius: 999px;
   padding: 8px 15px;
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  color: #f2efef;
-  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  color: rgba(245, 242, 242, 0.92);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.22s ease, border-color 0.22s ease, color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
 }
 .utility details[open] :is(button, select):hover {
-  background: rgba(255, 88, 45, 0.16);
-  border-color: rgba(255, 112, 72, 0.5);
+  background: rgba(255, 88, 45, 0.14);
+  border-color: rgba(255, 122, 82, 0.42);
   color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(255, 88, 45, 0.14);
+}
+.utility details[open] :is(button, select):active {
+  transform: scale(0.96);
 }
 .utility details[open] input[type="file"] {
   width: 100%;
-  margin: 8px 0;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px dashed rgba(255, 255, 255, 0.18);
-  color: #c7c4c4;
+  margin: 10px 0 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  color: rgba(220, 217, 217, 0.8);
   font-size: 13px;
+  transition: border-color 0.22s ease, background 0.22s ease;
+}
+.utility details[open] input[type="file"]:hover {
+  border-color: rgba(255, 122, 82, 0.45);
+  background: rgba(255, 255, 255, 0.045);
 }
 .utility details[open] input[type="file"]::file-selector-button {
   margin-right: 12px;
-  padding: 7px 14px;
+  padding: 7px 15px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
   color: #fff;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease;
+  transition: background 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
 }
 .utility details[open] input[type="file"]::file-selector-button:hover {
-  background: rgba(255, 88, 45, 0.25);
-  border-color: rgba(255, 112, 72, 0.55);
+  background: rgba(255, 88, 45, 0.24);
+  border-color: rgba(255, 122, 82, 0.55);
+  transform: translateY(-1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalog > .utility > details[open] {
+    animation: none;
+  }
 }
 .studio input[type="checkbox"],
 .utility input[type="checkbox"] {

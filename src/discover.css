@@ -20,38 +20,53 @@
 .miniActions button,
 .extraBody :is(select, button, input:not([type="checkbox"])),
 .extraPanel > button {
-  font-size: 13.5px;
-  min-height: 38px;
+  font-size: 13px;
+  min-height: 36px;
   height: auto;
   width: auto;
-  padding: 8px 14px;
+  padding: 7px 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.055);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: #f0ecea;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgba(244, 241, 240, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   max-width: 100%;
-  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  transition:
+    background 0.22s ease,
+    border-color 0.22s ease,
+    color 0.22s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease;
 }
 .refine input {
   max-width: 92px;
-  border-radius: 12px;
+  border-radius: 999px;
 }
 .miniActions button[aria-pressed="true"],
 .refine select:has(option:checked:not(:first-child)),
 .extraPanel.expanded > button {
-  background: rgba(255, 88, 45, 0.18);
-  border-color: rgba(255, 112, 72, 0.65);
-  color: #ffc2b0;
+  background: rgba(255, 88, 45, 0.16);
+  border-color: rgba(255, 122, 82, 0.58);
+  color: #ffcab9;
+  box-shadow: 0 4px 18px rgba(255, 88, 45, 0.16);
 }
 .refine button:hover,
+.refine select:hover,
 .miniActions button:hover,
 .extraBody button:hover,
 .extraPanel > button:hover {
-  background: rgba(255, 88, 45, 0.22);
-  border-color: rgba(255, 112, 72, 0.55);
+  background: rgba(255, 88, 45, 0.16);
+  border-color: rgba(255, 122, 82, 0.45);
   color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26);
+}
+.refine button:active,
+.miniActions button:active,
+.extraBody button:active,
+.extraPanel > button:active {
+  transform: scale(0.96);
 }
 .moreFilm {
   margin-top: 20px;

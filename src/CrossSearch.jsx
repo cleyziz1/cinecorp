@@ -2,16 +2,13 @@ import React, { useState } from "react";
 import { filterSeries } from "./freeAnime";
 import { liveKey, liveSource } from "./live";
 import { webMatches } from "./listParser";
-const extensions = import.meta.glob("./series/search.js", { eager: true });
-export default function CrossSearch({ query, items, openVideo, openSeries }) {
+import { matches } from "./library";
+export default function CrossSearch({ query, items, openVideo, openSeries, driveShows = [] }) {
   const [active, set] = useState("");
   const shows = filterSeries(query, "");
   const direct = liveKey(query);
   const web = webMatches(items, query);
-  const series =
-    extensions["./series/search.js"]
-      ?.searchSeries(query)
-      .filter((x) => x.kind === "series") || [];
+  const series = driveShows.filter(s => matches(s, query));
   if (!shows.length && !web.length && !direct && !series.length) return null;
   return (
     <section className="webShelf" aria-label="Outros resultados">
@@ -52,7 +49,7 @@ export default function CrossSearch({ query, items, openVideo, openSeries }) {
         <>
           <h3>Séries · {series.length}</h3>
           {series.map((s) => (
-            <button key={s.id} onClick={() => openSeries(s.title)}>
+            <button key={s.id} onClick={() => openSeries(s.id)}>
               {s.title}
             </button>
           ))}

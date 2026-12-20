@@ -584,6 +584,7 @@ export async function fetchAnimeSeasonEpisodes(
           : "",
         overview: String(ep.overview || "").trim().slice(0, 400),
         runtime: Number(ep.runtime) || null,
+        date: String(ep.air_date || "").slice(0, 10),
       };
     }
     return map;

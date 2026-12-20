@@ -345,6 +345,7 @@ export class Room extends DurableObject {
     try {
       const state = await dir.refresh();
       more = await dir.meta.process(state.rows, false, true);
+      if (Date.now() - dir.loadSeries().checked >= 900000) await dir.refreshSeries();
     } finally {
       await this.ctx.storage.setAlarm(Date.now() + (more ? 30000 : 900000));
     }
@@ -592,12 +593,12 @@ export default {
         },
         key,
       ).catch(() => bad("Erro de conversão", 502));
-    if (op === "animes" && r.method === "GET" && pathname === "/api/animes") {
+    if ((op === "animes" || op === "series") && r.method === "GET" && pathname === "/api/" + op) {
       let response;
       try {
-        response = json(await index(ctx, "animes"));
+        response = json(await index(ctx, op));
       } catch {
-        response = bad("Animes temporariamente indisponíveis.", 503);
+        response = bad("Catálogo temporariamente indisponível.", 503);
       }
       if (r.headers.has("Origin")) {
         response.headers.set(
@@ -611,6 +612,16 @@ export default {
         response.headers.set("Vary", "Origin");
       }
       return response;
+    }
+    if (op === "series-cover" && r.method === "GET") {
+      const match = /^\/api\/series-cover\/([a-f0-9]{12})$/.exec(pathname);
+      if (!match) return bad("Não encontrado", 404);
+      try {
+        const { file } = await index(ctx, "seriesCover:" + match[1]);
+        return file ? await coverStream(env, file, r.signal) : bad("Não encontrado", 404);
+      } catch {
+        return bad("Capa indisponível", 502);
+      }
     }
     if (op === "anime-cover" && r.method === "GET") {
       const m = /^\/api\/anime-cover\/([\w-]{10,128})$/.exec(pathname);

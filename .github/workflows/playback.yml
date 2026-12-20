@@ -5,6 +5,12 @@ on:
       - "src/**"
       - "qa/**"
       - "film-session.js"
+      - "series-drive.mjs"
+      - "anime-drive.mjs"
+      - "reader.mjs"
+      - "worker.js"
+      - "server.mjs"
+      - "vercel.json"
       - "package*.json"
       - ".github/workflows/playback.yml"
 permissions:
@@ -22,6 +28,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: node --test qa/playback.test.mjs qa/audio-clock.test.mjs qa/mkv-reader.test.mjs
+      - run: node --check worker.js && node --check server.mjs
       - run: npm run build
       - run: npm test
       - name: Preparar mídia sintética no runner
@@ -31,3 +38,4 @@ jobs:
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
       - run: node qa/browser-playback.mjs
+      - run: node qa/browser-series.mjs

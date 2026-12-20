@@ -60,58 +60,6 @@ export default function Player({
   const [hasAnimeSub, setHasAnimeSub] = use(false);
   const [animeCue, setAnimeCue] = use("");
   const mkvSubRef = useRef(null);
-  useEffect(() => {
-    const v = ref.current;
-    if (!v || !movie.isAnime || detached) {
-      mkvSubRef.current = null;
-      setHasAnimeSub(false);
-      setAnimeCue("");
-      return;
-    }
-    let cancelled = false;
-    const reader = createMkvSubtitleReader(endpoint + "/api/play/" + source);
-    mkvSubRef.current = reader;
-    reader.init().then((track) => {
-      if (cancelled) return;
-      if (track) {
-        setHasAnimeSub(true);
-        reader.loadAround(v.currentTime || 0);
-      }
-    });
-    const onTick = () => {
-      if (cancelled || !mkvSubRef.current) return;
-      const t = v.currentTime || 0;
-      if (animeSubOn) {
-        reader.loadAround(t);
-        setAnimeCue(reader.cueAt(t));
-      } else {
-        setAnimeCue("");
-      }
-    };
-    const onSeeked = () => {
-      if (cancelled || !animeSubOn) return;
-      reader.loadAround(v.currentTime || 0);
-    };
-    v.addEventListener("timeupdate", onTick);
-    v.addEventListener("seeked", onSeeked);
-    return () => {
-      cancelled = true;
-      v.removeEventListener("timeupdate", onTick);
-      v.removeEventListener("seeked", onSeeked);
-    };
-  }, [movie.isAnime, source, endpoint, detached, animeSubOn]);
-  useEffect(() => {
-    const v = ref.current;
-    if (!v) return;
-    const onTracks = (e) => {
-      if (Array.isArray(e.detail?.tracks)) {
-        setAudioTracks(e.detail.tracks);
-        setActiveAudio(e.detail.activeIndex ?? 0);
-      }
-    };
-    v.addEventListener("cine-audio-tracks", onTracks);
-    return () => v.removeEventListener("cine-audio-tracks", onTracks);
-  }, [movie.id]);
   const epIndex = episodes.findIndex((e) => e.id === movie.id);
   const nextEp =
     epIndex >= 0 && epIndex + 1 < episodes.length ? episodes[epIndex + 1] : null;
@@ -341,6 +289,46 @@ export default function Player({
     )
       patch(movie.id, { audio: language });
   }, [language]);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !movie.isAnime || detached) {
+      mkvSubRef.current = null;
+      setHasAnimeSub(false);
+      setAnimeCue("");
+      return;
+    }
+    let cancelled = false;
+    const reader = createMkvSubtitleReader(endpoint + "/api/play/" + source);
+    mkvSubRef.current = reader;
+    reader.init().then((track) => {
+      if (cancelled) return;
+      if (track) {
+        setHasAnimeSub(true);
+        reader.loadAround(v.currentTime || 0);
+      }
+    });
+    const onTick = () => {
+      if (cancelled || !mkvSubRef.current) return;
+      const t = v.currentTime || 0;
+      if (animeSubOn) {
+        reader.loadAround(t);
+        setAnimeCue(reader.cueAt(t));
+      } else {
+        setAnimeCue("");
+      }
+    };
+    const onSeeked = () => {
+      if (cancelled || !animeSubOn) return;
+      reader.loadAround(v.currentTime || 0);
+    };
+    v.addEventListener("timeupdate", onTick);
+    v.addEventListener("seeked", onSeeked);
+    return () => {
+      cancelled = true;
+      v.removeEventListener("timeupdate", onTick);
+      v.removeEventListener("seeked", onSeeked);
+    };
+  }, [movie.isAnime, source, endpoint, detached, animeSubOn]);
   useEffect(() => {
     if (detached) return undefined;
     // Robô dedicado apenas para animes: não mexe no robô dos filmes (prepareMovie).

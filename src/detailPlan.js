@@ -15,6 +15,27 @@ export function detailPlan(
   if (!width || !height) return null;
   const capped = limit > 0 && height > limit;
   const low = width < 1280 && height < 720;
+  if (!capped && mode === "ai" && !fallback) {
+    const cap = Math.min(limit || 1080, 1080);
+    const scale =
+      height < cap ? Math.min(1920 / width, cap / height) : 1;
+    if (scale >= 1)
+      return {
+        width: 2 * Math.round((width * scale) / 2),
+        height: 2 * Math.round((height * scale) / 2),
+        ai: true,
+      };
+  }
+  if (!capped && mode === "upscale1080") {
+    const cap = Math.min(limit || 1080, 1080);
+    const scale = height < cap ? Math.min(1920 / width, cap / height) : 1;
+    return {
+      width: 2 * Math.round((width * scale) / 2),
+      height: 2 * Math.round((height * scale) / 2),
+      strength: height < cap ? 0.72 : 0.55,
+      upscaled: height < cap,
+    };
+  }
   if (!capped && low && aiMovies.has(movieId) && mode === "auto" && !fallback) {
     const scale = Math.min(
       1920 / width,

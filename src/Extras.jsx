@@ -408,7 +408,11 @@ export function Extras({
                   <b>
                     {width && height ? `${width} × ${height}` : "Carregando…"}
                   </b>
-                  {plan?.ai ? ` · IA → ${plan.width} × ${plan.height}` : ""}
+                  {plan?.ai
+                    ? ` · IA → ${plan.width} × ${plan.height}`
+                    : plan?.upscaled
+                      ? ` · Upscale → ${plan.width} × ${plan.height}`
+                      : ""}
                 </small>
                 {!unavailable && changeMode && (
                   <label>
@@ -425,12 +429,16 @@ export function Extras({
                       <option value="off">Original</option>
                       <option value="light">Leve</option>
                       <option value="strong">Forte</option>
+                      <option value="upscale1080">Upscale 1080p</option>
+                      <option value="ai">Upscale IA · 1080p</option>
                     </select>
                   </label>
                 )}
-                {aiFailed && mode === "auto" && !unavailable && (
-                  <small>IA indisponível neste dispositivo.</small>
-                )}
+                {aiFailed &&
+                  (mode === "auto" || mode === "ai") &&
+                  !unavailable && (
+                    <small>IA indisponível neste dispositivo.</small>
+                  )}
                 {Object.entries({
                   light: "Brilho",
                   contrast: "Contraste",

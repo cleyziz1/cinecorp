@@ -38,18 +38,29 @@ const image = (f) => /^[\w-]{10,128}$/.test(f.id) && /\.(jpe?g|webp|png)$/i.test
 const online = (s) => /^https:\/\/[a-z0-9.-]+\//i.test(s || "") ? s : "";
 const art = (path, size) => /^\/[\w.-]+$/.test(path || "") ? "https://image.tmdb.org/t/p/" + size + path : "";
 
+const LOOKUP_VERSION = 2;
+const sharpStill = (url) => String(url || "").replace("https://image.tmdb.org/t/p/w300/", "https://image.tmdb.org/t/p/w780/");
+
 async function lookup(title, year, env, request) {
   const key = normalize(title);
   const token = env.TMDB_TOKEN?.trim();
   async function json(url, headers = {}) {
-    const response = await request(url, { headers, signal: AbortSignal.timeout(4500), redirect: "error" });
+    const response = await request(url, { headers, signal: AbortSignal.timeout(4500), redirect: "manual" });
     if (!response.ok) throw Error("metadata");
     return response.json();
   }
   const choose = (list) => {
     const exact = list.filter((r) => [r.name, r.original_name].some(n => normalize(n) === key) &&
       (!year || yearOf(r.first_air_date || r.releaseInfo || r.year) === year));
-    return exact.length === 1 ? exact[0] : null;
+    if (exact.length === 1) return exact[0];
+    if (exact.length > 1) {
+      return [...exact].sort((a, b) =>
+        (Number(Boolean(b.poster_path || b.poster)) - Number(Boolean(a.poster_path || a.poster))) ||
+        ((Number(b.vote_count) || 0) - (Number(a.vote_count) || 0)) ||
+        ((Number(b.popularity) || 0) - (Number(a.popularity) || 0))
+      )[0];
+    }
+    return null;
   };
   if (token) {
     try {
@@ -151,10 +162,11 @@ export async function scanSeries(env, list, previous = {}, request = fetch) {
     const prior = previous[id];
     const identity = group.name.trim();
     const current = prior?.identity === identity ? structuredClone(prior) : null;
-    const expired = !current || Date.now() - current.at > (current.name ? 86400000 : 900000);
+    const expired = !current || current.v !== LOOKUP_VERSION ||
+      Date.now() - current.at > (current.name && current.poster ? 86400000 : 900000);
     const found = expired ? await lookup(title,year,env,request) : null;
-    const meta = result.metadata[id] = found ? { ...found, identity, at: Date.now() }
-      : { ...current, identity, at: expired ? Date.now() : current.at };
+    const meta = result.metadata[id] = found ? { ...found, identity, v: LOOKUP_VERSION, at: Date.now() }
+      : { ...current, identity, v: current?.v || 0, at: expired ? Date.now() : current.at };
     meta.seasons ||= {};
     const seasons = [...new Set(scan.rows.map(r => source.get(r.file).season))].sort((a,b)=>a-b);
     if (meta.tmdbId) for (const season of seasons) {
@@ -181,7 +193,7 @@ export async function scanSeries(env, list, previous = {}, request = fetch) {
         title: label, episodeTitle: label, overview: data.overview || "", date: data.date || "",
         quality: row.movie.quality, minutes: row.movie.minutes || data.runtime || null,
         avi: row.movie.avi, addedAt: row.movie.addedAt, roomDirect: row.movie.roomDirect,
-        still: pictures.get(key) || data.still || pictures.get("season:"+season) || backdrop,
+        still: pictures.get(key) || sharpStill(data.still) || pictures.get("season:"+season) || backdrop,
         subtitleCount: row.subtitles.length };
       const old = best.get(key);
       if (old) {

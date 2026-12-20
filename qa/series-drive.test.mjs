@@ -111,6 +111,40 @@ test("Índice conserva o último catálogo após falha e só serve capas indexad
   assert.equal((await (await dir.respond(ep.id)).json()).file,"duplicate-1");
 });
 
+test("Desempata múltiplas séries com o mesmo nome e atualiza cache antigo sem capa", async () => {
+  const showTree = {
+    root: tree.root,
+    "series-root": [folder("series-loki", "Loki - Todas as temporadas")],
+    "series-loki": [folder("season-one", "Temporada 1")],
+    "season-one": [file("loki-episode-01", "Loki - S01E01 - Glorioso Propósito.mp4")],
+  };
+  const staleMeta = {
+    // Sem v / sem capa (simula cache antigo que falhou por ambiguidade)
+  };
+  const data = await scanSeries(env, async (_, id) => structuredClone(showTree[id]), staleMeta, async (url) => {
+    if (url.includes("/search/tv")) {
+      return Response.json({
+        results: [
+          { id: 100, name: "Loki", first_air_date: "2010-01-01", vote_count: 2, popularity: 1.2 },
+          { id: 84958, name: "Loki", first_air_date: "2021-06-09", poster_path: "/loki-poster.jpg", backdrop_path: "/loki-bg.jpg", overview: "Deus da Trapaça.", vote_count: 12000, popularity: 90, vote_average: 8.2 },
+        ],
+      });
+    }
+    return Response.json({
+      episodes: [
+        { episode_number: 1, name: "Glorioso Propósito", overview: "Sinopse ep 1.", runtime: 51, air_date: "2021-06-09", still_path: "/loki-ep1.jpg" },
+      ],
+    });
+  });
+  const [show] = data.shows;
+  assert.equal(show.poster, "https://image.tmdb.org/t/p/w500/loki-poster.jpg");
+  assert.equal(show.backdrop, "https://image.tmdb.org/t/p/w1280/loki-bg.jpg");
+  assert.equal(show.year, "2021");
+  assert.equal(show.rating, "8.2");
+  assert.equal(show.episodes[0].still, "https://image.tmdb.org/t/p/w780/loki-ep1.jpg");
+  assert.equal(show.episodes[0].overview, "Sinopse ep 1.");
+});
+
 test("Pasta Todas as temporadas com outra pasta de mesmo título mostra apenas os arquivos enviados", async () => {
   const nested = {
     root: tree.root,

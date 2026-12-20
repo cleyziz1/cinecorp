@@ -1197,7 +1197,7 @@ export default function Player({
           <ArrowLeft />
         </button>
         <b>{movie.title}</b>
-        {episodes.length > 1 && !movie.isSeries && (!room || host.current) && (
+        {episodes.length > 1 && !movie.isSeries && !movie.isAnime && (!room || host.current) && (
           <>
             <select
               className="copySelect"

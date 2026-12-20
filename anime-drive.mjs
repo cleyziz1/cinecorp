@@ -35,15 +35,14 @@ export function cleanAnimeTitle(raw) {
     String(raw || "")
       .replace(/\.[a-z0-9]{2,4}$/i, "")
       .replace(/\[[^\]]*]/g, " ")
-      .replace(
-        /\(\s*(?:\d{3,4}p|4k|dublado|legendado|dual|bd|web[- ]?dl|bluray|hevc|x26[45]|full\s*hd|hd|sd)[^)]*\)/gi,
-        " ",
-      )
+      .replace(/\(\s*(?:cr|nf|hidive|amz|dsnp|fun|sub|dub|\d{3,4}p|4k|dublado|legendado|dual|bd|web[- ]?dl|bluray|hevc|x26[45]|full\s*hd|hd|sd)[^)]*\)/gi, " ")
       .replace(/[._]+/g, " ")
       .replace(
-        /\b(?:blu[ -]?ray|web[ -]?dl|brrip|remux|dual(?:\s+audio)?|dublado|legendado|x26[45]|h\.?26[45]|hevc|aac|flac|10bit|[248]k|(?:480|720|1080|1440|2160)p)\b/gi,
+        /\b(?:s0*\d{1,2}(?:e0*\d{1,4})?|season\s*0*\d{1,2}|temporada\s*0*\d{1,2}|vostfr|multi(?:sub|audio)?|msubs?|web(?:[- ]?dl|rip)?|blu[ -]?ray|brrip|remux|dual(?:\s+audio)?|dublado|legendado|x26[45]|h\.?26[45]|hevc|aac(?:\d+\s*\d+)?|flac|10bit|cr|nf|[248]k|(?:480|720|1080|1440|2160)p)\b/gi,
         " ",
       )
+      .replace(/\s*-[A-Za-z0-9]+-[A-Za-z0-9]+\s*$/g, "")
+      .replace(/\s*-(?:Tsundere-Raws|ToonsHub|SubsPlease|Erai-raws|Judas|ASW|EMBER|HorribleSubs|Yameii|LostYears)\b.*$/gi, "")
       .replace(/\s+-\s*$/g, "")
       .replace(/\s+/g, " ")
       .trim()

@@ -1328,14 +1328,14 @@ export default function Player({
           </button>
         )
       )}
+      {movie.isAnime && animeSubOn && animeCue && (
+        <div className="animeSubtitleOverlay" aria-live="polite">
+          {animeCue.split("\n").map((line, i) => (
+            <span key={i}>{line}</span>
+          ))}
+        </div>
+      )}
       <div className="bar">
-        {movie.isAnime && animeSubOn && animeCue && (
-          <div className="animeSubtitleOverlay" aria-live="polite">
-            {animeCue.split("\n").map((line, i) => (
-              <span key={i}>{line}</span>
-            ))}
-          </div>
-        )}
         <div className="movieInfo">
           {(message || language) && <small>{message || language}</small>}
         </div>

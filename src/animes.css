@@ -1015,31 +1015,35 @@
   color: #111;
 }
 
-/* Cinema subtitle overlay for embedded MKV PT-BR subs */
+/* Cinema subtitle overlay for embedded MKV PT-BR subs (lives outside .bar so it never fades with controls) */
 .animeSubtitleOverlay {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 18px);
+  bottom: 108px;
   transform: translateX(-50%);
-  max-width: min(86vw, 900px);
+  max-width: min(88vw, 960px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   text-align: center;
   pointer-events: none;
-  z-index: 25;
+  z-index: 30;
+  transition: bottom 0.25s ease;
+}
+.player.hidden .animeSubtitleOverlay {
+  bottom: 42px;
 }
 .animeSubtitleOverlay span {
   display: inline-block;
-  padding: 3px 12px;
+  padding: 4px 14px;
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.68);
+  background: rgba(0, 0, 0, 0.76);
   color: #fff;
-  font-size: clamp(16px, 2.2vw, 24px);
-  font-weight: 600;
+  font-size: clamp(16px, 2.3vw, 26px);
+  font-weight: 700;
   line-height: 1.35;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
 }
 .animeEpInfo {
   flex: 1;

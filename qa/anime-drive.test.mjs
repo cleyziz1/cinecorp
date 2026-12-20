@@ -55,6 +55,14 @@ test("cleanAnimeTitle strips release tags and brackets", () => {
     "Attack on Titan",
   );
   assert.equal(cleanAnimeTitle("Jujutsu Kaisen [WEB-DL]"), "Jujutsu Kaisen");
+  assert.equal(
+    cleanAnimeTitle("Bungo Stray Dogs Wan! S01 VOSTFR WEB -Tsundere-Raws (CR)"),
+    "Bungo Stray Dogs Wan!",
+  );
+  assert.equal(
+    cleanAnimeTitle("That Time I Got Reincarnated as a Slime S04"),
+    "That Time I Got Reincarnated as a Slime",
+  );
 });
 
 test("detectSeasonNumber detects Portuguese and English season folders", () => {

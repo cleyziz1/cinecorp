@@ -345,12 +345,30 @@ export function createMkvSubtitleReader(url, request = fetch) {
     cues.sort((a, b) => a.start - b.start);
   }
 
-  async function loadAround(timeSec) {
-    if (busy) return;
-    const ok = await ensureInit().catch(() => false);
-    if (!ok || !header?.ptTrack) return;
+  async function fetchChunkAt(targetOffset) {
+    if (
+      loadedRanges.some(
+        (r) => targetOffset >= r.start && targetOffset <= r.end - 512000,
+      )
+    )
+      return;
+    const chunkSize = 6 * 1024 * 1024; // 6 MB carrega rápido e cobre vários clusters
+    const start = Math.max(header.firstCluster || 0, targetOffset);
+    const end = fileSize
+      ? Math.min(fileSize - 1, start + chunkSize - 1)
+      : start + chunkSize - 1;
+    const chunk = await rangeFetch(start, end);
+    loadedRanges.push({ start, end });
+    const parsed = extractSubtitlesFromClusterChunk(
+      chunk,
+      header.ptTrack.num,
+      header.ptTrack.codec,
+      header.timeScale,
+    );
+    addCues(parsed);
+  }
 
-    // Descobre o offset aproximado pelo índice de Cues
+  function offsetForTime(timeSec) {
     let targetOffset = header.firstCluster || header.segStart;
     if (cuePoints.length) {
       let best = cuePoints[0];
@@ -360,31 +378,28 @@ export function createMkvSubtitleReader(url, request = fetch) {
       }
       targetOffset = best.offset;
     }
+    return targetOffset;
+  }
 
-    // Evita buscar o mesmo bloco duas vezes
-    if (
-      loadedRanges.some(
-        (r) => targetOffset >= r.start && targetOffset <= r.end - 512000,
-      )
-    )
-      return;
+  async function loadAround(timeSec) {
+    if (busy) return;
+    const ok = await ensureInit().catch(() => false);
+    if (!ok || !header?.ptTrack) return;
+
+    const currentOffset = offsetForTime(timeSec);
+    const nextOffset = offsetForTime(timeSec + 10);
+    const needCurrent = !loadedRanges.some(
+      (r) => currentOffset >= r.start && currentOffset <= r.end - 512000,
+    );
+    const needNext = !loadedRanges.some(
+      (r) => nextOffset >= r.start && nextOffset <= r.end - 512000,
+    );
+    if (!needCurrent && !needNext) return;
 
     busy = true;
     try {
-      const chunkSize = 10 * 1024 * 1024; // 10 MB cobre vários clusters consecutivos
-      const start = Math.max(header.firstCluster || 0, targetOffset);
-      const end = fileSize
-        ? Math.min(fileSize - 1, start + chunkSize - 1)
-        : start + chunkSize - 1;
-      const chunk = await rangeFetch(start, end);
-      loadedRanges.push({ start, end });
-      const parsed = extractSubtitlesFromClusterChunk(
-        chunk,
-        header.ptTrack.num,
-        header.ptTrack.codec,
-        header.timeScale,
-      );
-      addCues(parsed);
+      if (needCurrent) await fetchChunkAt(currentOffset);
+      if (needNext && nextOffset !== currentOffset) await fetchChunkAt(nextOffset);
     } catch {
       /* ignora falha temporária de rede */
     } finally {

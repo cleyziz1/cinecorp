@@ -698,8 +698,10 @@ function App() {
     return s.saved || s.favorite;
   });
   const browseFilms = (mode) => browse(films, status, { mode }, "", "");
-  const progress = browseFilms("resume").filter((m) => !status(m).hide);
-  const historyItems = browseFilms("history");
+  const progress = user
+    ? browseFilms("resume").filter((m) => !status(m).hide)
+    : [];
+  const historyItems = user ? browseFilms("history") : [];
   const thisYear = new Date().getFullYear();
   const annual = historyItems.filter(
     (m) => new Date(status(m).stamp).getFullYear() === thisYear,
@@ -739,18 +741,16 @@ function App() {
       .sort(orderBySaga)[0] ||
     recommend(films, [film], status).find((m) => !status(m).started);
   function mark(m, done) {
+    if (!user) return;
     const data = {
       position: 0,
       duration: done ? status(m).duration || m.minutes * 60 || 0 : 0,
     };
-    const changes = { done, stamp: done ? Date.now() : 0 };
-    if (user)
-      api("save", { movie: m.id, ...data })
-        .then(() =>
-          patch(m.id, { done: done && !data.duration ? true : undefined }),
-        )
-        .catch((e) => fail(e.message));
-    else patch(m.id, { ...data, ...changes });
+    api("save", { movie: m.id, ...data })
+      .then(() =>
+        patch(m.id, { done: done && !data.duration ? true : undefined }),
+      )
+      .catch((e) => fail(e.message));
   }
   async function api(route, data) {
     const requestEpoch = ["login", "register", "logout"].includes(route)
@@ -1034,8 +1034,8 @@ function App() {
             {m.genres.slice(0, 2).join(" · ")}
           </span>
         </span>
-        {s.done && <span className="seenMovie">✓ Assistido</span>}
-        {s.resume && <progress value={s.position} max={s.duration} />}
+        {user && s.done && <span className="seenMovie">✓ Assistido</span>}
+        {user && s.resume && <progress value={s.position} max={s.duration} />}
       </Preview>
     );
   }
@@ -1488,6 +1488,7 @@ function App() {
           room={location.hash ? room : ""}
           preferences={user?.preferences || defaults}
           start={
+            user &&
             !(location.hash && room) &&
             !shelf.options?.private &&
             !restart &&
@@ -1497,17 +1498,12 @@ function App() {
           }
           onSave={(data) => {
             if (shelf.options?.private) return;
-            const changes = {
-              stamp: Date.now(),
-              done: data.position === 0 || data.position >= data.duration - 8,
-            };
-            if (user) {
-              if (shelf[film.id]?.done != null)
-                patch(film.id, { done: undefined });
-              api("save", { movie: film.id, ...data }).catch(() =>
-                fail("Não foi possível salvar o progresso."),
-              );
-            } else patch(film.id, { ...data, ...changes });
+            if (!user) return;
+            if (shelf[film.id]?.done != null)
+              patch(film.id, { done: undefined });
+            api("save", { movie: film.id, ...data }).catch(() =>
+              fail("Não foi possível salvar o progresso."),
+            );
           }}
           close={close}
         />

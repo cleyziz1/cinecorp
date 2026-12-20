@@ -693,7 +693,10 @@ function App() {
     (id) => patch(id, { favorite: !shelfRef.current[id]?.favorite }),
     [patch],
   );
-  const keep = films.filter((m) => status(m).saved);
+  const keep = films.filter((m) => {
+    const s = status(m);
+    return s.saved || s.favorite;
+  });
   const browseFilms = (mode) => browse(films, status, { mode }, "", "");
   const progress = browseFilms("resume").filter((m) => !status(m).hide);
   const historyItems = browseFilms("history");

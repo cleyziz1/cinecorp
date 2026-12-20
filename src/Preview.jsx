@@ -58,6 +58,7 @@ function Preview({
   const closeTimer = useRef();
   const exitTimer = useRef();
   const portalVideo = useRef();
+  const initialSeekRef = useRef(false);
   const scrollAnchor = useRef({ y: 0, x: 0 });
   const [failed, mark] = useState([]);
   const art = [movie.poster, movie.backdrop].find(
@@ -94,6 +95,7 @@ function Preview({
   const hardStop = () => {
     clearTimeout(closeTimer.current);
     clearTimeout(exitTimer.current);
+    initialSeekRef.current = false;
     load(false);
     show(false);
     setClosing(false);
@@ -109,6 +111,7 @@ function Preview({
   const stop = (immediate = false) => {
     clearTimeout(closeTimer.current);
     clearTimeout(exitTimer.current);
+    initialSeekRef.current = false;
     load(false);
     show(false);
     const v = portalVideo.current;
@@ -257,7 +260,19 @@ function Preview({
 
   const playPreviewVideo = (e) => {
     const v = e.currentTarget;
+    const target = sceneTime(v.duration, 0);
+    if (target > 0) {
+      initialSeekRef.current = true;
+      try {
+        v.currentTime = target;
+      } catch {
+        initialSeekRef.current = false;
+      }
+    } else {
+      initialSeekRef.current = false;
+    }
     v.play().catch(() => {
+      initialSeekRef.current = false;
       load(false);
       show(false);
     });
@@ -328,10 +343,7 @@ function Preview({
             onPointerEnter={cancelStop}
             onPointerLeave={scheduleStop}
           >
-            <div
-              className="nfStage"
-              onClick={() => openWithHandoff("info")}
-            >
+            <div className="nfStage" onClick={() => openWithHandoff("info")}>
               {(movie.backdrop || art) && (
                 <img alt="" decoding="async" src={movie.backdrop || art} />
               )}
@@ -345,9 +357,20 @@ function Preview({
                   crossOrigin="anonymous"
                   aria-hidden="true"
                   onLoadedMetadata={playPreviewVideo}
+                  onSeeked={(e) => {
+                    if (initialSeekRef.current) {
+                      initialSeekRef.current = false;
+                      if (!e.currentTarget.paused) {
+                        load(false);
+                        show(true);
+                      }
+                    }
+                  }}
                   onPlaying={() => {
-                    load(false);
-                    show(true);
+                    if (!initialSeekRef.current) {
+                      load(false);
+                      show(true);
+                    }
                   }}
                   onError={() => {
                     load(false);
@@ -440,6 +463,7 @@ function Preview({
 export function ModalPreview({ movie }) {
   const videoRef = useRef(null);
   const handoffRef = useRef(null);
+  const initialSeekRef = useRef(false);
   const [failedArt, setFailedArt] = useState([]);
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -476,6 +500,7 @@ export function ModalPreview({ movie }) {
     prevMovieId.current = movie.id;
     const h = takePreviewHandoff(movie.id);
     handoffRef.current = h;
+    initialSeekRef.current = false;
     setReady(false);
     setLoading(false);
     setVideoFailed(false);
@@ -564,28 +589,43 @@ export function ModalPreview({ movie }) {
             const v = e.currentTarget;
             const h = handoffRef.current;
             handoffRef.current = null;
-            if (
+            const target =
               h &&
               h.currentTime > 0 &&
               Number.isFinite(v.duration) &&
               h.currentTime < v.duration - 5
-            ) {
+                ? h.currentTime
+                : sceneTime(v.duration, h ? h.sceneIdx : sceneIdx);
+            if (target > 0) {
+              initialSeekRef.current = true;
               try {
-                v.currentTime = h.currentTime;
-              } catch {}
-            } else if (h && h.sceneIdx > 0 && canSeekScene(v)) {
-              try {
-                v.currentTime = sceneTime(v.duration, h.sceneIdx);
-              } catch {}
+                v.currentTime = target;
+              } catch {
+                initialSeekRef.current = false;
+              }
+            } else {
+              initialSeekRef.current = false;
             }
             v.play().catch(() => {
+              initialSeekRef.current = false;
               setLoading(false);
               setVideoFailed(true);
             });
           }}
+          onSeeked={(e) => {
+            if (initialSeekRef.current) {
+              initialSeekRef.current = false;
+              if (!e.currentTarget.paused) {
+                setLoading(false);
+                setReady(true);
+              }
+            }
+          }}
           onPlaying={() => {
-            setLoading(false);
-            setReady(true);
+            if (!initialSeekRef.current) {
+              setLoading(false);
+              setReady(true);
+            }
           }}
           onError={() => {
             setLoading(false);

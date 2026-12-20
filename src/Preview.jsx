@@ -67,7 +67,7 @@ export default function Preview({
     }, 220);
     const timer = setTimeout(async () => {
       try {
-        if (movie.avi) return;
+        if (movie.avi || movie.roomDirect === false) return;
         load(true);
         // Se o stream não iniciar rápido, oculta o spinner e mantém a arte limpa.
         stallTimer = setTimeout(() => load(false), 4500);

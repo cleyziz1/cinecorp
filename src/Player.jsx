@@ -252,7 +252,7 @@ export default function Player({
             },
             pending,
             movie.addedAt,
-            !movie.avi,
+            movie.roomDirect === true && !movie.avi,
           ),
     [source, detached],
   );
@@ -968,7 +968,11 @@ export default function Player({
             resumeTimer.current = setTimeout(retry, 2000 * n);
             return;
           }
-          if (e.target.error?.code === 1 || !e.target.hasAttribute("src"))
+          if (
+            e.target.error?.code === 1 ||
+            e.target.cinePlanPending ||
+            !e.target.hasAttribute("src")
+          )
             return;
           if (!options.private) playbackSignal(movie.id, "failure");
           const backup = versions.find(

@@ -15,6 +15,13 @@ import { mediaOrigin } from "./settings";
 const origin = mediaOrigin(location.origin);
 const fmtDuration = (m) =>
   m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`;
+const SCENE_POINTS = [0.18, 0.38, 0.58, 0.78];
+function sceneTime(duration, index) {
+  if (!Number.isFinite(duration) || duration <= 0) return 0;
+  const target = duration * SCENE_POINTS[index % SCENE_POINTS.length];
+  if (duration < 60) return Math.min(duration * 0.5, target);
+  return Math.max(30, Math.min(duration - 30, target));
+}
 
 function Preview({
   movie,
@@ -38,7 +45,28 @@ function Preview({
   const [closing, setClosing] = useState(false);
   const [loading, load] = useState(false);
   const [ready, show] = useState(false);
+  const [sceneIdx, setSceneIdx] = useState(0);
   const expanded = !!(active && rect && !disabled);
+
+  useEffect(() => {
+    if (!expanded || !ready) {
+      setSceneIdx(0);
+      return;
+    }
+    const id = setInterval(() => {
+      setSceneIdx((i) => {
+        const next = (i + 1) % SCENE_POINTS.length;
+        const v = portalVideo.current;
+        if (v && Number.isFinite(v.duration) && v.duration > 30) {
+          try {
+            v.currentTime = sceneTime(v.duration, next);
+          } catch {}
+        }
+        return next;
+      });
+    }, 3500);
+    return () => clearInterval(id);
+  }, [expanded, ready]);
 
   const hardStop = () => {
     clearTimeout(closeTimer.current);
@@ -201,6 +229,15 @@ function Preview({
 
   const playPreviewVideo = (e) => {
     const v = e.currentTarget;
+    if (
+      Number.isFinite(v.duration) &&
+      v.duration > 30 &&
+      v.seekable?.length > 0
+    ) {
+      try {
+        v.currentTime = sceneTime(v.duration, 0);
+      } catch {}
+    }
     v.play().catch(() => {
       load(false);
       show(false);
@@ -304,13 +341,17 @@ function Preview({
                     show(false);
                   }}
                   onEnded={() => stop(false)}
-                  onTimeUpdate={(e) => {
-                    if (e.currentTarget.currentTime >= 12) stop(false);
-                  }}
                 />
               )}
               {loading && !ready && (
                 <span className="preview-wait" aria-hidden="true" />
+              )}
+              {ready && (
+                <div className="sceneBars" aria-hidden="true">
+                  {SCENE_POINTS.map((_, i) => (
+                    <span key={i} className={i === sceneIdx ? "active" : ""} />
+                  ))}
+                </div>
               )}
               <span className="nfTitle">{movie.title}</span>
             </div>
@@ -391,6 +432,7 @@ export function ModalPreview({ movie }) {
   const [loading, setLoading] = useState(false);
   const [sound, setSound] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [sceneIdx, setSceneIdx] = useState(0);
   const art = [movie.backdrop, movie.poster].find(
     (url) => url && !failedArt.includes(url),
   );
@@ -401,13 +443,41 @@ export function ModalPreview({ movie }) {
     !navigator.connection?.saveData &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  const jumpScene = (idx) => {
+    setSceneIdx(idx);
+    const v = videoRef.current;
+    if (v && Number.isFinite(v.duration) && v.duration > 30) {
+      try {
+        v.currentTime = sceneTime(v.duration, idx);
+      } catch {}
+    }
+  };
+
   useEffect(() => {
     setReady(false);
     setLoading(false);
     setVideoFailed(false);
     setSound(false);
+    setSceneIdx(0);
     setFailedArt([]);
   }, [movie.id]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const id = setInterval(() => {
+      setSceneIdx((i) => {
+        const next = (i + 1) % SCENE_POINTS.length;
+        const v = videoRef.current;
+        if (v && Number.isFinite(v.duration) && v.duration > 30) {
+          try {
+            v.currentTime = sceneTime(v.duration, next);
+          } catch {}
+        }
+        return next;
+      });
+    }, 5000);
+    return () => clearInterval(id);
+  }, [ready]);
 
   useEffect(() => {
     if (!canStream) return;
@@ -451,6 +521,7 @@ export function ModalPreview({ movie }) {
     <div className="modalPreview">
       {art ? (
         <img
+          className="modalPreviewArt"
           src={art}
           alt=""
           decoding="async"
@@ -468,7 +539,17 @@ export function ModalPreview({ movie }) {
           crossOrigin="anonymous"
           aria-hidden="true"
           onLoadedMetadata={(e) => {
-            e.currentTarget.play().catch(() => {
+            const v = e.currentTarget;
+            if (
+              Number.isFinite(v.duration) &&
+              v.duration > 30 &&
+              v.seekable?.length > 0
+            ) {
+              try {
+                v.currentTime = sceneTime(v.duration, 0);
+              } catch {}
+            }
+            v.play().catch(() => {
               setLoading(false);
               setVideoFailed(true);
             });
@@ -487,14 +568,33 @@ export function ModalPreview({ movie }) {
         <span className="preview-wait" aria-hidden="true" />
       )}
       {ready && (
-        <button
-          type="button"
-          className="modalPreviewSound"
-          aria-label={sound ? "Silenciar prévia" : "Ativar som da prévia"}
-          onClick={() => setSound((s) => !s)}
-        >
-          {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
-        </button>
+        <>
+          <div
+            className="sceneBars modal"
+            role="tablist"
+            aria-label="Cenas do filme"
+          >
+            {SCENE_POINTS.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                role="tab"
+                aria-selected={i === sceneIdx}
+                aria-label={`Cena ${i + 1}`}
+                className={i === sceneIdx ? "active" : ""}
+                onClick={() => jumpScene(i)}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            className="modalPreviewSound"
+            aria-label={sound ? "Silenciar prévia" : "Ativar som da prévia"}
+            onClick={() => setSound((s) => !s)}
+          >
+            {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </button>
+        </>
       )}
     </div>
   );

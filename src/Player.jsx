@@ -187,6 +187,26 @@ export default function Player({
   }
   const [[width, height], dimensions] = use([0, 0]);
   const [limit, setLimit] = use(() => preferences.quality || 0);
+  const [qualityOpen, setQualityOpen] = use(false);
+  const qualityRef = useRef(null);
+  useEffect(() => {
+    if (!qualityOpen) return;
+    const onDoc = (e) => {
+      if (!qualityRef.current?.contains(e.target)) setQualityOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setQualityOpen(false);
+    };
+    document.addEventListener("pointerdown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [qualityOpen]);
+  useEffect(() => {
+    if (hidden) setQualityOpen(false);
+  }, [hidden]);
   const detailKey = aiMovies.has(movie.id)
     ? "cinecorp.movieDetail.barbie"
     : "cinecorp.movieDetail";
@@ -1242,38 +1262,74 @@ export default function Player({
               ? "−" + clock(Math.max(0, duration - time))
               : clock(duration)}
           </button>
-          {width > 0 && height > 0 && (
-            <select
-              className="qualitySelect"
-              aria-label="Qualidade do filme"
-              title={`Resolução original (${width} × ${height})`}
-              value={limit > 0 && limit < height ? limit : 0}
-              onChange={(e) => setLimit(+e.target.value)}
-            >
-              <option value={0}>
-                {height >= 2160 || width >= 3800
+          {width > 0 &&
+            height > 0 &&
+            (() => {
+              const labelFor = (q) =>
+                q >= 2160
+                  ? "4K"
+                  : q >= 1440
+                    ? "2K"
+                    : q >= 1080
+                      ? "Full HD"
+                      : q + "p";
+              const nativeLabel =
+                height >= 2160 || width >= 3800
                   ? "4K"
                   : height >= 1440 || width >= 2500
                     ? "2K"
                     : height >= 1080 || width >= 1880
                       ? "Full HD"
-                      : height + "p"}
-              </option>
-              {[2160, 1440, 1080, 720, 480, 360]
-                .filter((q) => q < height)
-                .map((q) => (
-                  <option value={q} key={q}>
-                    {q >= 2160
-                      ? "4K"
-                      : q >= 1440
-                        ? "2K"
-                        : q >= 1080
-                          ? "Full HD"
-                          : q + "p"}
-                  </option>
-                ))}
-            </select>
-          )}
+                      : height + "p";
+              const activeValue = limit > 0 && limit < height ? limit : 0;
+              const choices = [
+                { value: 0, label: nativeLabel, sub: `${width} × ${height}` },
+                ...[2160, 1440, 1080, 720, 480, 360]
+                  .filter((q) => q < height)
+                  .map((q) => ({ value: q, label: labelFor(q), sub: q + "p" })),
+              ];
+              return (
+                <div className="qualityMenu" ref={qualityRef}>
+                  <button
+                    type="button"
+                    className="qualityTrigger"
+                    aria-haspopup="listbox"
+                    aria-expanded={qualityOpen}
+                    aria-label="Qualidade do filme"
+                    title={`Qualidade (${width} × ${height})`}
+                    onClick={() => setQualityOpen((o) => !o)}
+                  >
+                    {activeValue ? labelFor(activeValue) : nativeLabel}
+                  </button>
+                  {qualityOpen && (
+                    <div
+                      className="qualityPopover"
+                      role="listbox"
+                      aria-label="Escolher qualidade"
+                    >
+                      {choices.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="option"
+                          aria-selected={activeValue === opt.value}
+                          className={
+                            activeValue === opt.value ? "selected" : ""
+                          }
+                          onClick={() => {
+                            setLimit(opt.value);
+                            setQualityOpen(false);
+                          }}
+                        >
+                          <span>{opt.label}</span>
+                          <small>{opt.sub}</small>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           <select
             aria-label="Velocidade"
             disabled={!!room}

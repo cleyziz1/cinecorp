@@ -105,8 +105,9 @@
   right: 4%;
   z-index: 6;
   text-align: right;
+  transition: opacity 0.3s ease;
 }
-.player.hidden .extraPanel:not(.expanded) {
+.player.hidden .extraPanel:not(:focus-within) {
   opacity: 0;
   pointer-events: none;
 }
@@ -236,11 +237,101 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.bar .qualitySelect:hover {
-  border-color: var(--accent);
+.bar .qualityMenu {
+  position: relative;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
 }
-.bar .qualitySelect + select {
+.bar .qualityTrigger {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #ffffff38;
+  color: #f4f4f5;
+  background: #1c1c22;
+  white-space: nowrap;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.bar .qualityTrigger:hover,
+.bar .qualityTrigger[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: #ff582d1f;
+  color: #ffb09c;
+}
+.bar .qualityPopover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  min-width: 158px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid #ffffff28;
+  background: rgba(18, 18, 22, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 14px 40px #000c;
+  display: grid;
+  gap: 3px;
+  z-index: 12;
+  transform-origin: bottom right;
+  animation: qualityPop 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes qualityPop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.bar .qualityPopover button {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e4e2ea;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bar .qualityPopover button small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9e9aa8;
+}
+.bar .qualityPopover button:hover {
+  background: #ffffff14;
+  color: #fff;
+}
+.bar .qualityPopover button.selected {
+  background: #ff582d24;
+  border-color: #ff582d80;
+  color: #ffb09c;
+}
+.bar .qualityPopover button.selected small {
+  color: #ffb09c;
+}
+.bar .qualityMenu + select {
   margin-left: 0;
+}
+.player.hidden .qualityPopover {
+  opacity: 0;
+  pointer-events: none;
 }
 .extraBody :is(small, h3, label, details) {
   flex-basis: 100%;

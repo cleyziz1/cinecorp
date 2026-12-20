@@ -261,6 +261,7 @@ function Preview({
       className={"card" + (ready && !disabled ? " previewing" : "")}
       onPointerEnter={handleEnter}
       onPointerLeave={stop}
+      onMouseLeave={stop}
       onPointerCancel={stop}
     >
       <button

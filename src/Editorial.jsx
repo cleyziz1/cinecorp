@@ -1,4 +1,3 @@
-import Trailer from "./Trailer";
 import React, { useState } from "react";
 import { collection } from "./library";
 export { enrich } from "../curated.mjs";
@@ -7,28 +6,10 @@ export function orderBySaga(a, b) {
     ? a.extra.order - b.extra.order
     : a.year - b.year;
 }
-function trailerLabel(extra) {
-  if (extra.trailerKind) return extra.trailerKind;
-  if (extra.unverified) return "Trailer";
-  const code = extra.trailerLanguage;
-  if (!code || code === "pt" || !/^[a-z]{2,3}$/.test(code))
-    return "Trailer oficial";
-  return (
-    "Trailer oficial · " +
-    new Intl.DisplayNames(["pt-BR"], { type: "language" }).of(code)
-  );
-}
 export function Editorial({ film, films, open, entry, patch }) {
-  const [watch, start] = useState(false);
   const [note, set] = useState("");
   const [person, selectPerson] = useState(null);
-  const {
-    director,
-    cast = [],
-    country,
-    certificate,
-    trailer,
-  } = film.extra || {};
+  const { director, cast = [], country, certificate } = film.extra || {};
   const same = films.filter(
     (m) =>
       m.id !== film.id &&
@@ -56,7 +37,15 @@ export function Editorial({ film, films, open, entry, patch }) {
     <section className="utility">
       {film.qualityHeight > 0 && (
         <small>
-          Arquivo selecionado · {film.qualityHeight}p
+          Arquivo selecionado ·{" "}
+          {film.qualityHeight >= 2160
+            ? "4K · "
+            : film.qualityHeight >= 1440
+              ? "2K · "
+              : film.qualityHeight >= 1080
+                ? "Full HD · "
+                : ""}
+          {film.qualityHeight}p
           {film.dimensions ? " · " + film.dimensions : " (pelo nome)"}
         </small>
       )}
@@ -135,16 +124,6 @@ export function Editorial({ film, films, open, entry, patch }) {
         </a>
       )}
       {certificate && <small>Classificação · {certificate}</small>}
-      {/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(trailer) &&
-        (navigator.connection?.saveData ||
-          matchMedia("(prefers-reduced-motion: reduce)").matches) &&
-        (watch ? (
-          <Trailer movie={film} />
-        ) : (
-          <button onClick={() => start(true)}>
-            {trailerLabel(film.extra)}
-          </button>
-        ))}
       <button
         onClick={async () => {
           const link = location.origin + "/?filme=" + film.id;

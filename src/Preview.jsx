@@ -1,4 +1,12 @@
-import { Star, Play, Check, Plus, ChevronDown } from "lucide-react";
+import {
+  Star,
+  Play,
+  Check,
+  Plus,
+  ChevronDown,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { getPlan, preparePlan } from "./playbackPlan";
 import React, { memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -373,6 +381,122 @@ function Preview({
           document.body,
         )}
     </article>
+  );
+}
+
+export function ModalPreview({ movie }) {
+  const videoRef = useRef(null);
+  const [failedArt, setFailedArt] = useState([]);
+  const [ready, setReady] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [sound, setSound] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const art = [movie.backdrop, movie.poster].find(
+    (url) => url && !failedArt.includes(url),
+  );
+  const canStream =
+    !movie.avi &&
+    movie.roomDirect !== false &&
+    !videoFailed &&
+    !navigator.connection?.saveData &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  useEffect(() => {
+    setReady(false);
+    setLoading(false);
+    setVideoFailed(false);
+    setSound(false);
+    setFailedArt([]);
+  }, [movie.id]);
+
+  useEffect(() => {
+    if (!canStream) return;
+    const el = videoRef.current;
+    if (!el) return;
+    const abort = new AbortController();
+    let stallTimer;
+    setLoading(true);
+    stallTimer = setTimeout(() => setLoading(false), 4500);
+    getPlan(movie.id)
+      .then((plan) => {
+        if (abort.signal.aborted) return;
+        if (plan.converting || plan.drivePending) {
+          setLoading(false);
+          return;
+        }
+        el.src =
+          origin + "/api/play/" + movie.id + (plan.compat ? "/compat.mp4" : "");
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) {
+          setLoading(false);
+          setVideoFailed(true);
+        }
+      });
+    return () => {
+      abort.abort();
+      clearTimeout(stallTimer);
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+    };
+  }, [movie.id, canStream]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (el) el.muted = !sound;
+  }, [sound, ready]);
+
+  return (
+    <div className="modalPreview">
+      {art ? (
+        <img
+          src={art}
+          alt=""
+          decoding="async"
+          onError={() => setFailedArt((prev) => [...prev, art])}
+        />
+      ) : null}
+      {canStream && (
+        <video
+          ref={videoRef}
+          className={ready ? "ready" : ""}
+          muted={!sound}
+          playsInline
+          loop
+          preload="auto"
+          crossOrigin="anonymous"
+          aria-hidden="true"
+          onLoadedMetadata={(e) => {
+            e.currentTarget.play().catch(() => {
+              setLoading(false);
+              setVideoFailed(true);
+            });
+          }}
+          onPlaying={() => {
+            setLoading(false);
+            setReady(true);
+          }}
+          onError={() => {
+            setLoading(false);
+            setVideoFailed(true);
+          }}
+        />
+      )}
+      {loading && !ready && (
+        <span className="preview-wait" aria-hidden="true" />
+      )}
+      {ready && (
+        <button
+          type="button"
+          className="modalPreviewSound"
+          aria-label={sound ? "Silenciar prévia" : "Ativar som da prévia"}
+          onClick={() => setSound((s) => !s)}
+        >
+          {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+        </button>
+      )}
+    </div>
   );
 }
 

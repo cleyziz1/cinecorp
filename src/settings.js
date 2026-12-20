@@ -30,7 +30,7 @@ export function portrait(n) {
       "%",
   };
 }
-export const defaults = { quality: 0, volume: 100, speed: 1 };
+export const defaults = { quality: 1080, volume: 100, speed: 1 };
 export const qualityName = (n) =>
   n === 2160 ? "4K · 2160p" : n ? n + "p" : "Original";
 export const displayLevels = (height) => qualities.filter((n) => n <= height);

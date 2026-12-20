@@ -49,7 +49,17 @@ export default function Player({
     room || !Array.isArray(movie.versions)
       ? []
       : movie.versions.filter((v) => /^[a-f0-9]{12}$/.test(v?.key));
-  const [source, chooseSource] = use(movie.id);
+  const [source, chooseSource] = use(() => {
+    if (room || versions.length < 2) return movie.id;
+    const fullHd = versions
+      .filter((v) => (v.height || 0) >= 1080)
+      .sort(
+        (a, b) =>
+          (b.prepared ? 1 : 0) - (a.prepared ? 1 : 0) ||
+          Math.abs((a.height || 0) - 1080) - Math.abs((b.height || 0) - 1080),
+      )[0];
+    return fullHd?.key || movie.id;
+  });
   const [detached, setDetached] = use(false);
   const tried = useRef(new Set([movie.id]));
   const [remaining, toggleRemaining] = use(false);
@@ -1058,7 +1068,15 @@ export default function Player({
             {versions.map((v, i) => (
               <option key={v.key} value={v.key}>
                 {i ? "Cópia " + i : "Principal"}
-                {v.height ? " · " + v.height + "p" : ""}
+                {v.height
+                  ? v.height >= 2160
+                    ? " · 4K"
+                    : v.height >= 1440
+                      ? " · 2K"
+                      : v.height >= 1080
+                        ? " · Full HD"
+                        : " · " + v.height + "p"
+                  : ""}
                 {v.prepared ? " · PT" : ""}
               </option>
             ))}

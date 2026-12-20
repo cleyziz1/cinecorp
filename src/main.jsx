@@ -1,6 +1,5 @@
 import { mediaOrigin } from "./settings";
 import { forgetLiveHost } from "./liveConnection";
-import Trailer, { trailerId } from "./Trailer";
 import { Pulse } from "./Pulse";
 import { LibraryTools, ListChoice, Explore } from "./LibraryTools";
 import { preparePlan } from "./playbackPlan";
@@ -9,7 +8,7 @@ import { Security, Dashboard, usePresence } from "./Control";
 import "./studio.css";
 import { useCarousel } from "./useCarousel";
 import HeroPreview from "./HeroPreview";
-import Preview from "./Preview";
+import Preview, { ModalPreview } from "./Preview";
 import React, {
   useState as use,
   useRef,
@@ -1018,8 +1017,12 @@ function App() {
   const home = page === "Início";
   return (
     <>
-      <div className="scrollProgress" aria-hidden="true" />
-      <SiteHeader page={page} go={go} open={open} user={user} />
+      {modal !== "play" && (
+        <>
+          <div className="scrollProgress" aria-hidden="true" />
+          <SiteHeader page={page} go={go} open={open} user={user} />
+        </>
+      )}
       {page === "Lives" ? (
         <Lives
           key={(user?.id || "guest") + ":" + target}
@@ -1455,29 +1458,7 @@ function App() {
               user?.admin && <Dashboard films={films} update={setFilms} />
             ) : modal === "info" ? (
               <>
-                {trailerId(film) &&
-                !navigator.connection?.saveData &&
-                !matchMedia("(prefers-reduced-motion: reduce)").matches ? (
-                  <Trailer key={film.id} movie={film} />
-                ) : (
-                  (film.backdrop || film.poster) && (
-                    <img
-                      key={film.backdrop || film.poster}
-                      alt=""
-                      className="still"
-                      src={film.backdrop || film.poster}
-                      onError={(e) => {
-                        const el = e.currentTarget;
-                        if (
-                          film.poster &&
-                          el.getAttribute("src") !== film.poster
-                        )
-                          el.src = film.poster;
-                        else el.hidden = true;
-                      }}
-                    />
-                  )
-                )}
+                <ModalPreview key={film.id} movie={film} />
                 <div className="pad">
                   <h2>{film.title}</h2>
                   <Meta m={film} />

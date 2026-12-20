@@ -2114,3 +2114,71 @@ test("Sala pré-carrega sem trocar a mídia e aguarda o último plano", () => {
     }
   }
 });
+
+test("Espectador sai e reentra com anfitrião aguardando ou reproduzindo mantendo sincronia", () => {
+  const peer = (id) => ({
+    state: { memberId: id, ticket: "film." + crypto.randomUUID() },
+    sent: [],
+    send(raw) {
+      this.last = JSON.parse(raw);
+      this.sent.push(this.last);
+    },
+  });
+  const host = peer("host");
+  const viewer1 = peer("viewer-1");
+  const peers = [host, viewer1];
+  const room = filmSession(
+    peers,
+    (p) => p.state,
+    (p, s) => (p.state = s),
+  );
+
+  // 1. Ambos iniciam o filme juntos em t=10s (at=1000)
+  room.playback(host, { time: 10, paused: false, transit: 0.04 }, 1000);
+  assert.equal(viewer1.last.time, 10);
+  assert.equal(viewer1.last.paused, false);
+
+  // 2. Espectador sai e anfitrião continua reproduzindo/aguardando por 8.5s
+  peers.pop();
+  const viewer2 = peer("viewer-1");
+  peers.push(viewer2);
+  room.roster(viewer2, 9500);
+  assert.equal(viewer2.last.paused, false);
+  assert.equal(viewer2.last.time, 18.5);
+  assert.equal(viewer2.last.transit, 0.04);
+
+  // Verifica que a correção inicial do espectador que voltou atrasado (t=0) busca o ponto exato
+  const lateVideo = { readyState: 4, currentTime: 0, duration: 7200 };
+  const initialFix = filmCorrection(lateVideo, viewer2.last, 0.05, Infinity);
+  assert.equal(initialFix.seek, 18.59);
+
+  // 3. Anfitrião pausa em t=22s com pauseRoom (projeta relógio + transit = 22.04), espectador sai e reentra
+  room.playback(host, { time: 22, paused: true, pauseRoom: true }, 13000);
+  peers.pop();
+  const viewer3 = peer("viewer-1");
+  peers.push(viewer3);
+  room.roster(viewer3, 20000);
+  assert.equal(viewer3.last.paused, true);
+  assert.equal(viewer3.last.time, 22.04);
+  const pausedFix = filmCorrection(
+    { readyState: 4, currentTime: 25, duration: 7200 },
+    viewer3.last,
+    0.05,
+    0,
+  );
+  assert.deepEqual(pausedFix, { rate: 1, seek: 22.04 });
+
+  // 4. Anfitrião retoma com salto deliberado para t=40s
+  room.playback(host, { time: 40, paused: false, jump: true }, 21000);
+  assert.equal(viewer3.last.time, 40);
+  assert.equal(viewer3.last.jump, true);
+  assert.deepEqual(
+    filmCorrection(
+      { readyState: 4, currentTime: 22, duration: 7200 },
+      viewer3.last,
+      0.05,
+      100,
+    ),
+    { rate: 1, seek: 40.05 },
+  );
+});

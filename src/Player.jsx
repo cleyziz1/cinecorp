@@ -455,17 +455,28 @@ export default function Player({
         latency.current.seconds,
         now - lastSeek,
       );
-      if (joining && !data.paused && Math.abs(v.currentTime - data.time) > 0.5)
-        correction.seek = Math.min(
-          v.duration || Infinity,
-          data.time + latency.current.seconds + (data.transit || 0),
-        );
+      const compensated = data.paused
+        ? data.time
+        : Math.min(
+            v.duration || Infinity,
+            data.time + latency.current.seconds + (data.transit || 0),
+          );
+      if (
+        joining &&
+        !data.paused &&
+        Math.abs(v.currentTime - compensated) > 0.5
+      )
+        correction.seek = compensated;
       const entering = joining && !data.paused;
       joining = false;
+      if (alignEntry && !data.paused && !data.jump) {
+        const expected = alignEntry.target + (now - alignEntry.at) / 1000;
+        if (Math.abs(compensated - expected) <= 0.6) return;
+      }
       if (Number.isFinite(correction.seek)) {
         if (entering && v.paused) {
           // Após a primeira busca, compense uma vez o tempo gasto baixando o trecho.
-          alignEntry = { target: correction.seek, at: now };
+          alignEntry = { target: correction.seek, at: now, tries: 0 };
         } else alignEntry = null;
         v.currentTime = correction.seek;
         lastSeek = now;
@@ -507,7 +518,9 @@ export default function Player({
       const pending = gate.current;
       if (!pending) {
         if (v.readyState >= 2 && !v.seeking && !alignEntry) load(false);
-        setBufferingScene(v.paused && v.readyState < 2 && !prepared(v, v.currentTime));
+        setBufferingScene(
+          v.paused && v.readyState < 2 && !prepared(v, v.currentTime),
+        );
         applyClock();
         if (
           alignEntry &&
@@ -515,16 +528,22 @@ export default function Player({
           v.readyState >= 3 &&
           !v.seeking
         ) {
-          const target =
-            alignEntry.target + (performance.now() - alignEntry.at) / 1000;
+          const now = performance.now();
+          const target = alignEntry.target + (now - alignEntry.at) / 1000;
           const ahead = buffered(v),
             lag = target - v.currentTime;
           if (lag > 0.25 && ahead <= lag + 0.4 && lag < 3 && !v.ended) return;
+          const tries = alignEntry.tries || 0;
+          if (Math.abs(lag) > 0.25 && tries < 2 && !v.ended) {
+            const clamped = Number.isFinite(v.duration)
+              ? Math.max(0, Math.min(target, v.duration))
+              : Math.max(0, target);
+            alignEntry = { target: clamped, at: now, tries: tries + 1 };
+            lastSeek = now;
+            v.currentTime = clamped;
+            return;
+          }
           alignEntry = null;
-          if (lag > 0.25)
-            v.currentTime = Number.isFinite(v.duration)
-              ? Math.min(target, v.duration)
-              : target;
           playSynced();
         }
         return;

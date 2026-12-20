@@ -576,6 +576,31 @@
   background: rgba(255, 86, 48, 0.9);
   border-color: transparent;
 }
+.animeLangBadge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(12, 12, 16, 0.88);
+  border: 1px solid #ffffff2a;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  backdrop-filter: blur(6px);
+  z-index: 2;
+}
+.animeLangBadge.isDub {
+  background: rgba(255, 86, 48, 0.92);
+  border-color: transparent;
+  color: #fff;
+}
+.animeLangBadge.isLeg {
+  background: rgba(56, 189, 248, 0.92);
+  border-color: transparent;
+  color: #0b1120;
+}
 .animeCardOverlay {
   position: absolute;
   inset: 0;

@@ -694,6 +694,23 @@ export default function Animes({
               >
                 <div className="animePosterWrap">
                   <Poster anime={anime} />
+                  {anime.language && (
+                    <span
+                      className={`animeLangBadge ${
+                        anime.language === "Dublado"
+                          ? "isDub"
+                          : anime.language === "Legendado"
+                            ? "isLeg"
+                            : ""
+                      }`}
+                    >
+                      {anime.language === "Dublado"
+                        ? "DUB"
+                        : anime.language === "Legendado"
+                          ? "LEG"
+                          : anime.language}
+                    </span>
+                  )}
                   <span className="animeEpBadge">
                     {anime.episodeCount}{" "}
                     {anime.episodeCount === 1 ? "ep." : "eps."}

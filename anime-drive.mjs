@@ -618,9 +618,48 @@ export async function scanAnimes(
     );
     if (animesRoot) {
       const subItems = await listChildren(env, animesRoot.id);
-      autoFolders = subItems
-        .filter((f) => f.mimeType === folderMime && safeId.test(f.id))
-        .map((f) => ({ id: f.id, name: f.name, source: "drive" }));
+      const collected = [];
+      for (const f of subItems) {
+        if (f.mimeType !== folderMime || !safeId.test(f.id)) continue;
+        const trimmed = f.name.trim();
+        if (/^(?:legendados?|sub)$/i.test(trimmed)) {
+          const legItems = await listChildren(env, f.id);
+          for (const lf of legItems) {
+            if (lf.mimeType === folderMime && safeId.test(lf.id)) {
+              collected.push({
+                id: lf.id,
+                name: lf.name,
+                language: "Legendado",
+                source: "drive",
+              });
+            }
+          }
+        } else if (/^(?:dublados?|dub)$/i.test(trimmed)) {
+          const dubItems = await listChildren(env, f.id);
+          for (const df of dubItems) {
+            if (df.mimeType === folderMime && safeId.test(df.id)) {
+              collected.push({
+                id: df.id,
+                name: df.name,
+                language: "Dublado",
+                source: "drive",
+              });
+            }
+          }
+        } else {
+          collected.push({
+            id: f.id,
+            name: f.name,
+            language: /\blegendado\b/i.test(trimmed)
+              ? "Legendado"
+              : /\bdublado\b/i.test(trimmed)
+                ? "Dublado"
+                : "",
+            source: "drive",
+          });
+        }
+      }
+      autoFolders = collected;
     }
   } catch (e) {
     issues.push("Não foi possível ler a pasta Animes: " + (e.message || "erro"));
@@ -781,7 +820,13 @@ export async function scanAnimes(
     }
   }
 
-  animes.sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
+  // Ordena por título e, quando houver duas versões, coloca Dublado e Legendado lado a lado
+  const langOrder = (l) => (l === "Dublado" ? 0 : l === "Legendado" ? 2 : 1);
+  animes.sort(
+    (a, b) =>
+      a.title.localeCompare(b.title, "pt-BR") ||
+      langOrder(a.language) - langOrder(b.language),
+  );
 
   return {
     checked: Date.now(),

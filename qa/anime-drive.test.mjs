@@ -427,3 +427,34 @@ test("Audio choice detects Portuguese dub and JP/ZH/KO original anime tracks", (
   assert.equal(trackDisplayName(koTracks[1], 1), "Coreano (Original)");
   assert.equal(originalAnimeTrack(koTracks).language, "kor");
 });
+
+test("scanAnimes detects Legendados and Dublados subfolders and orders them side by side", async () => {
+  const tree = {
+    ROOT_01: [
+      { id: "ANIMES_DIR_01", name: "Animes", mimeType: "application/vnd.google-apps.folder" },
+    ],
+    ANIMES_DIR_01: [
+      { id: "LEG_DIR_01", name: "Legendados", mimeType: "application/vnd.google-apps.folder" },
+      { id: "DUB_DIR_01", name: "Dublados", mimeType: "application/vnd.google-apps.folder" },
+    ],
+    LEG_DIR_01: [
+      { id: "FRIEREN_LEG_1", name: "Frieren", mimeType: "application/vnd.google-apps.folder" },
+    ],
+    DUB_DIR_01: [
+      { id: "FRIEREN_DUB_1", name: "Frieren", mimeType: "application/vnd.google-apps.folder" },
+    ],
+    FRIEREN_LEG_1: [
+      { id: "FILE_LEG_0001", name: "Frieren - 01.mp4", mimeType: "video/mp4", size: "1000", capabilities: { canDownload: true } },
+    ],
+    FRIEREN_DUB_1: [
+      { id: "FILE_DUB_0001", name: "Frieren - 01.mp4", mimeType: "video/mp4", size: "1000", capabilities: { canDownload: true } },
+    ],
+  };
+  const env = { CINECORP_READER: JSON.stringify({ folder: "ROOT_01" }) };
+  const res = await scanAnimes(env, [], async (_e, id) => tree[id] || []);
+  assert.equal(res.animes.length, 2);
+  assert.equal(res.animes[0].title, "Frieren");
+  assert.equal(res.animes[0].language, "Dublado");
+  assert.equal(res.animes[1].title, "Frieren");
+  assert.equal(res.animes[1].language, "Legendado");
+});

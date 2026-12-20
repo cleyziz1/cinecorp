@@ -121,6 +121,13 @@ export default function Animes({
   }, [fetchAnimes]);
 
   const animes = useMemo(() => data.animes || [], [data.animes]);
+  const progressByEp = useMemo(() => {
+    const map = new Map();
+    for (const row of user?.library || []) {
+      if (row?.movie) map.set(row.movie, row);
+    }
+    return map;
+  }, [user?.library]);
   const selected = useMemo(
     () => animes.find((a) => a.id === selectedId) || null,
     [animes, selectedId],
@@ -397,44 +404,105 @@ export default function Animes({
             </p>
           ) : (
             <ol className="animeEpisodeList">
-              {visibleEpisodes.map((ep) => (
-                <li key={ep.id} className="animeEpisodeRow">
-                  <div className="animeEpNumber">
-                    {String(ep.episode).padStart(2, "0")}
-                  </div>
-                  <div className="animeEpInfo">
-                    <strong>{ep.title}</strong>
-                    <div className="animeEpMeta">
-                      {ep.quality > 0 && <span>{ep.quality}p</span>}
-                      {ep.minutes > 0 && <span>{formatDuration(ep.minutes)}</span>}
-                      {ep.subtitles?.length > 0 && (
-                        <span className="animeSubBadge">
-                          <Subtitles size={13} />{" "}
-                          {ep.subtitles.map((s) => s.label).join(" · ")}
-                        </span>
-                      )}
-                      {ep.avi && <span className="animeWarnBadge">AVI</span>}
-                    </div>
-                  </div>
-                  <div className="animeEpActions">
-                    <button
-                      className="primary"
+              {visibleEpisodes.map((ep) => {
+                const prog = progressByEp.get(ep.id);
+                const pos = Number(prog?.position) || 0;
+                const dur =
+                  Number(prog?.duration) || (ep.minutes ? ep.minutes * 60 : 0);
+                const pct =
+                  dur > 0 && pos > 5
+                    ? Math.min(100, Math.round((pos / dur) * 100))
+                    : 0;
+                const done = pct >= 90;
+                const resume = pct > 0 && !done;
+                const thumb = ep.still || selected.backdrop || selected.poster;
+                return (
+                  <li key={ep.id} className="animeEpisodeRow">
+                    <div
+                      className="animeEpThumb"
                       onClick={() => playEpisode(ep, selected, false)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          playEpisode(ep, selected, false);
+                        }
+                      }}
                     >
-                      <Play size={15} fill="currentColor" />
-                      Assistir
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => playEpisode(ep, selected, true)}
-                      title="Abrir sala sincronizada para assistir junto"
-                    >
-                      <UsersRound size={15} />
-                      <span>Junto</span>
-                    </button>
-                  </div>
-                </li>
-              ))}
+                      {thumb ? (
+                        <img src={thumb} alt="" loading="lazy" />
+                      ) : (
+                        <div className="animeEpThumbFallback" />
+                      )}
+                      <span className="animeEpThumbNum">
+                        {String(ep.episode).padStart(2, "0")}
+                      </span>
+                      <span className="animeEpThumbPlay" aria-hidden="true">
+                        <Play size={16} fill="currentColor" />
+                      </span>
+                      {pct > 0 && (
+                        <div
+                          className="animeEpProgress"
+                          title={
+                            done
+                              ? "Episódio assistido"
+                              : `Parou em ${Math.floor(pos / 60)}:${String(
+                                  Math.floor(pos % 60),
+                                ).padStart(2, "0")} (${pct}%)`
+                          }
+                        >
+                          <div
+                            className={`animeEpProgressBar${
+                              done ? " isDone" : ""
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <div className="animeEpInfo">
+                      <strong>{ep.title}</strong>
+                      <div className="animeEpMeta">
+                        {ep.quality > 0 && <span>{ep.quality}p</span>}
+                        {ep.minutes > 0 && (
+                          <span>{formatDuration(ep.minutes)}</span>
+                        )}
+                        {done && (
+                          <span className="animeDoneBadge">Assistido</span>
+                        )}
+                        {resume && (
+                          <span className="animeResumeBadge">{pct}% visto</span>
+                        )}
+                        {ep.subtitles?.length > 0 && (
+                          <span className="animeSubBadge">
+                            <Subtitles size={13} />{" "}
+                            {ep.subtitles.map((s) => s.label).join(" · ")}
+                          </span>
+                        )}
+                        {ep.avi && <span className="animeWarnBadge">AVI</span>}
+                      </div>
+                    </div>
+                    <div className="animeEpActions">
+                      <button
+                        className="primary"
+                        onClick={() => playEpisode(ep, selected, false)}
+                      >
+                        <Play size={15} fill="currentColor" />
+                        {resume ? "Continuar" : "Assistir"}
+                      </button>
+                      <button
+                        className="secondary"
+                        onClick={() => playEpisode(ep, selected, true)}
+                        title="Abrir sala sincronizada para assistir junto"
+                      >
+                        <UsersRound size={15} />
+                        <span>Junto</span>
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           )}
         </section>

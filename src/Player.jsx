@@ -6,6 +6,7 @@ import Timeline from "./Timeline";
 import { aiMovies, detailPlan } from "./detailPlan";
 import { renderMovie } from "./movieDetail";
 import { prepareMovie } from "./portuguese";
+import { attachAnimeAudio } from "./animeAudio";
 import React, { useEffect, useRef, useState as use } from "react";
 import {
   Play,
@@ -80,12 +81,12 @@ export default function Player({
     setActiveAudio(idx);
     try {
       if (chosen?.name?.startsWith("Português")) {
-        localStorage.setItem("cinecorp.audioPref", "pt");
+        localStorage.setItem("cinecorp.animeAudioPref", "pt");
       } else if (
         chosen?.name?.includes("Original") ||
         /^(ja|jp|jpn|zh|zho|chi|cmn|ko|kor)/i.test(chosen?.language || "")
       ) {
-        localStorage.setItem("cinecorp.audioPref", "original");
+        localStorage.setItem("cinecorp.animeAudioPref", "original");
       }
     } catch {}
     v.dispatchEvent(new CustomEvent("cine-audio-pref", { detail: idx }));
@@ -290,44 +291,52 @@ export default function Player({
     )
       patch(movie.id, { audio: language });
   }, [language]);
-  useEffect(
-    () =>
-      detached
-        ? undefined
-        : prepareMovie(
-            ref.current,
-            endpoint,
-            source,
-            (message) => {
-              if (source === movie.id) {
-                if (
-                  movie.audioCheck === "pt" &&
-                  (!message ||
-                    message === "Áudio do arquivo · idioma não identificado")
-                )
-                  message = "Português";
-                if (
-                  movie.audioCheck === "review" &&
-                  (!message || message === "Português")
-                )
-                  message = "Idioma não confirmado";
-                if (movie.audioCheck === "silent")
-                  message = "Sem som nas amostras";
-                if (movie.audioCheck === "missing")
-                  message = "Arquivo sem faixa de áudio";
-              }
-              report(message);
-            },
-            () => {
-              load(true);
-              fail("");
-            },
-            pending,
-            movie.addedAt,
-            movie.roomDirect === true && !movie.avi,
-          ),
-    [source, detached],
-  );
+  useEffect(() => {
+    if (detached) return undefined;
+    // Robô dedicado apenas para animes: não mexe no robô dos filmes (prepareMovie).
+    if (movie.isAnime) {
+      const v = ref.current;
+      const streamUrl = endpoint + "/api/play/" + source;
+      if (!v.src) v.src = streamUrl;
+      return attachAnimeAudio(v, streamUrl, {
+        report,
+        onTracks: (tracks, idx) => {
+          setAudioTracks(tracks);
+          setActiveAudio(idx ?? 0);
+        },
+      });
+    }
+    return prepareMovie(
+      ref.current,
+      endpoint,
+      source,
+      (message) => {
+        if (source === movie.id) {
+          if (
+            movie.audioCheck === "pt" &&
+            (!message || message === "Áudio do arquivo · idioma não identificado")
+          )
+            message = "Português";
+          if (
+            movie.audioCheck === "review" &&
+            (!message || message === "Português")
+          )
+            message = "Idioma não confirmado";
+          if (movie.audioCheck === "silent") message = "Sem som nas amostras";
+          if (movie.audioCheck === "missing")
+            message = "Arquivo sem faixa de áudio";
+        }
+        report(message);
+      },
+      () => {
+        load(true);
+        fail("");
+      },
+      pending,
+      movie.addedAt,
+      movie.roomDirect === true && !movie.avi,
+    );
+  }, [source, detached]);
   useEffect(() => {
     const v = ref.current;
     v.volume = preferences.volume / 100;
@@ -1183,22 +1192,6 @@ export default function Player({
             )}
           </>
         )}
-        {audioTracks.length > 1 && (
-          <select
-            className="copySelect"
-            aria-label="Idioma do áudio"
-            value={activeAudio}
-            onFocus={() => setChoosing(true)}
-            onBlur={() => setChoosing(false)}
-            onChange={(e) => selectAudioTrack(Number(e.target.value))}
-          >
-            {audioTracks.map((t) => (
-              <option key={t.index} value={t.index}>
-                Áudio: {t.name}
-              </option>
-            ))}
-          </select>
-        )}
         {versions.length > 1 && (
           <select
             className="copySelect"
@@ -1447,6 +1440,22 @@ export default function Player({
                 </div>
               );
             })()}
+          {movie.isAnime && audioTracks.length > 1 && (
+            <select
+              className="copySelect"
+              aria-label="Áudio (Dublado ou Original)"
+              value={activeAudio}
+              onFocus={() => setChoosing(true)}
+              onBlur={() => setChoosing(false)}
+              onChange={(e) => selectAudioTrack(Number(e.target.value))}
+            >
+              {audioTracks.map((t) => (
+                <option key={t.index} value={t.index}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             aria-label="Velocidade"
             disabled={!!room}

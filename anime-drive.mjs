@@ -488,6 +488,7 @@ export async function fetchAnimeMetadata(title, env = {}, request = fetch) {
           if (poster || overview) {
             return {
               source: "TMDB",
+              tmdbId: match.id || null,
               poster,
               backdrop,
               overview,
@@ -554,6 +555,42 @@ export async function fetchAnimeMetadata(title, env = {}, request = fetch) {
     /* sem metadados externos */
   }
   return null;
+}
+
+export async function fetchAnimeSeasonEpisodes(
+  tmdbId,
+  seasonNumber,
+  env = {},
+  request = fetch,
+) {
+  const token = env.TMDB_TOKEN?.trim();
+  if (!token || !tmdbId || !Number.isInteger(seasonNumber)) return null;
+  try {
+    const url = `https://api.themoviedb.org/3/tv/${tmdbId}/season/${seasonNumber}?language=pt-BR`;
+    const r = await request(url, {
+      headers: { Authorization: "Bearer " + token },
+      redirect: "manual",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    const eps = Array.isArray(data?.episodes) ? data.episodes : [];
+    const map = {};
+    for (const ep of eps) {
+      if (!Number.isInteger(ep.episode_number)) continue;
+      map[ep.episode_number] = {
+        name: String(ep.name || "").trim().slice(0, 120),
+        still: ep.still_path
+          ? `https://image.tmdb.org/t/p/w300${ep.still_path}`
+          : "",
+        overview: String(ep.overview || "").trim().slice(0, 400),
+        runtime: Number(ep.runtime) || null,
+      };
+    }
+    return map;
+  } catch {
+    return null;
+  }
 }
 
 export async function scanAnimes(
@@ -668,6 +705,49 @@ export async function scanAnimes(
             for (const row of scanned.rows) row.movie.year = fetched.year;
           }
           if (fetched.rating) scanned.anime.rating = fetched.rating;
+          if (fetched.tmdbId) scanned.anime.tmdbId = fetched.tmdbId;
+        }
+      }
+      // Enriquece cada episódio com capa (still) e título oficial da temporada no TMDB
+      const effectiveTmdbId =
+        metaCache[item.id]?.tmdbId || scanned.anime.tmdbId || null;
+      if (effectiveTmdbId && scanned.anime.seasons?.length) {
+        const seasonMetaCache = (metaCache[item.id] ||= {});
+        const seasonsMap = (seasonMetaCache.seasons ||= {});
+        for (const sNum of scanned.anime.seasons) {
+          let epMeta = seasonsMap[sNum];
+          if (!epMeta || Date.now() - (epMeta._at || 0) > 86400000) {
+            const fetchedSeason = await fetchAnimeSeasonEpisodes(
+              effectiveTmdbId,
+              sNum,
+              env,
+            );
+            if (fetchedSeason) {
+              epMeta = { ...fetchedSeason, _at: Date.now() };
+              seasonsMap[sNum] = epMeta;
+            }
+          }
+          if (!epMeta) continue;
+          for (const ep of scanned.anime.episodes) {
+            if (ep.season !== sNum) continue;
+            const info = epMeta[ep.episode];
+            if (!info) continue;
+            if (!ep.still && info.still) ep.still = info.still;
+            if (!ep.episodeTitle && info.name) {
+              ep.episodeTitle = info.name;
+              ep.title = `Episódio ${ep.episode} · ${info.name}`;
+            }
+            if (!ep.minutes && info.runtime) ep.minutes = info.runtime;
+            const row = scanned.rows.find((r) => r.movie.id === ep.id);
+            if (row) {
+              if (!row.movie.episodeTitle && info.name) {
+                row.movie.episodeTitle = info.name;
+                row.movie.title = `${scanned.anime.title} · Episódio ${ep.episode} · ${info.name}`;
+              }
+              if (!row.movie.minutes && info.runtime)
+                row.movie.minutes = info.runtime;
+            }
+          }
         }
       }
       if (scanned.anime.episodeCount === 0) {

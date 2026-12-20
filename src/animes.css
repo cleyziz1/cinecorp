@@ -901,6 +901,76 @@
   border-color: #ffffff34;
   background: #1b1b24;
 }
+.animeEpThumb {
+  position: relative;
+  width: 148px;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #1c1c26;
+  border: 1px solid #ffffff1a;
+  cursor: pointer;
+}
+.animeEpThumb img,
+.animeEpThumbFallback {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.animeEpThumbFallback {
+  background: linear-gradient(145deg, #2b1d22, #171720);
+}
+.animeEpThumbNum {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(10, 10, 14, 0.85);
+  color: #fff;
+  font: 800 13px/1.2 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.04em;
+}
+.animeEpThumbPlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.38);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.animeEpThumb:hover .animeEpThumbPlay,
+.animeEpThumb:focus-visible .animeEpThumbPlay {
+  opacity: 1;
+}
+.animeEpProgress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.24);
+}
+.animeEpProgressBar {
+  height: 100%;
+  background: var(--accent);
+}
+.animeEpProgressBar.isDone {
+  background: #4ade80;
+}
+.animeDoneBadge {
+  color: #86efac;
+  font-weight: 600;
+}
+.animeResumeBadge {
+  color: #ffb199;
+  font-weight: 600;
+}
 .animeEpNumber {
   font: 800 22px/1 "Barlow Condensed", sans-serif;
   color: var(--accent);

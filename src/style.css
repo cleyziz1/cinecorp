@@ -1068,7 +1068,9 @@ center .primary {
   letter-spacing: 0.01em;
   transition: filter 0.16s, transform 0.16s;
 }
-.authEntry:hover {
+.authEntry:hover,
+.authEntry:focus-visible {
+  color: #fff;
   filter: brightness(1.08);
   transform: translateY(-1px);
 }

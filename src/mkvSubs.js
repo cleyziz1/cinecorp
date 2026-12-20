@@ -318,19 +318,24 @@ export function createMkvSubtitleReader(url, request = fetch, onUpdate = null) {
   async function ensureInit() {
     if (readyPromise) return readyPromise;
     readyPromise = (async () => {
-      const headBuf = await rangeFetch(0, 131071);
-      header = parseMkvHeader(headBuf);
-      if (!header?.ptTrack) return false;
-      if (header.cuesPos && fileSize > header.cuesPos) {
-        try {
-          const end = Math.min(fileSize - 1, header.cuesPos + 262143);
-          const cuesBuf = await rangeFetch(header.cuesPos, end);
-          cuePoints = parseCues(cuesBuf, header.segStart, header.timeScale);
-        } catch {
-          cuePoints = [];
+      try {
+        const headBuf = await rangeFetch(0, 131071);
+        header = parseMkvHeader(headBuf);
+        if (!header?.ptTrack) return false;
+        if (header.cuesPos && fileSize > header.cuesPos) {
+          try {
+            const end = Math.min(fileSize - 1, header.cuesPos + 262143);
+            const cuesBuf = await rangeFetch(header.cuesPos, end);
+            cuePoints = parseCues(cuesBuf, header.segStart, header.timeScale);
+          } catch {
+            cuePoints = [];
+          }
         }
+        return true;
+      } catch (err) {
+        readyPromise = null;
+        throw err;
       }
-      return true;
     })();
     return readyPromise;
   }

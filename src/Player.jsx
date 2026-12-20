@@ -60,6 +60,8 @@ export default function Player({
   const [hasAnimeSub, setHasAnimeSub] = use(false);
   const [animeCue, setAnimeCue] = use("");
   const mkvSubRef = useRef(null);
+  const animeSubOnRef = useRef(animeSubOn);
+  animeSubOnRef.current = animeSubOn;
   const epIndex = episodes.findIndex((e) => e.id === movie.id);
   const nextEp =
     epIndex >= 0 && epIndex + 1 < episodes.length ? episodes[epIndex + 1] : null;
@@ -302,7 +304,7 @@ export default function Player({
       endpoint + "/api/play/" + source,
       fetch,
       () => {
-        if (!cancelled && animeSubOn) {
+        if (!cancelled && animeSubOnRef.current) {
           setAnimeCue(reader.cueAt(v.currentTime || 0));
         }
       },
@@ -312,13 +314,13 @@ export default function Player({
       if (cancelled) return;
       if (track) {
         setHasAnimeSub(true);
-        reader.loadAround(v.currentTime || 0);
+        if (animeSubOnRef.current) reader.loadAround(v.currentTime || 0);
       }
     });
     const onTick = () => {
       if (cancelled || !mkvSubRef.current) return;
       const t = v.currentTime || 0;
-      if (animeSubOn) {
+      if (animeSubOnRef.current) {
         reader.loadAround(t);
         setAnimeCue(reader.cueAt(t));
       } else {
@@ -326,7 +328,7 @@ export default function Player({
       }
     };
     const onSeeked = () => {
-      if (cancelled || !animeSubOn) return;
+      if (cancelled || !animeSubOnRef.current) return;
       reader.loadAround(v.currentTime || 0);
     };
     v.addEventListener("timeupdate", onTick);
@@ -336,7 +338,20 @@ export default function Player({
       v.removeEventListener("timeupdate", onTick);
       v.removeEventListener("seeked", onSeeked);
     };
-  }, [movie.isAnime, source, endpoint, detached, animeSubOn]);
+  }, [movie.isAnime, source, endpoint, detached]);
+  useEffect(() => {
+    const v = ref.current;
+    const reader = mkvSubRef.current;
+    if (!animeSubOn) {
+      setAnimeCue("");
+      return;
+    }
+    if (v && reader) {
+      const t = v.currentTime || 0;
+      reader.loadAround(t);
+      setAnimeCue(reader.cueAt(t));
+    }
+  }, [animeSubOn]);
   useEffect(() => {
     if (detached) return undefined;
     // Robô dedicado apenas para animes: não mexe no robô dos filmes (prepareMovie).
@@ -1070,7 +1085,6 @@ export default function Player({
         preload="auto"
         crossOrigin="anonymous"
         controlsList="nodownload noplaybackrate noremoteplayback"
-        disablePictureInPicture
         onContextMenu={(e) => e.preventDefault()}
         onResize={(e) =>
           dimensions([e.target.videoWidth, e.target.videoHeight])
@@ -1503,9 +1517,9 @@ export default function Player({
               role="group"
               aria-label="Idioma e legenda"
             >
-              {audioTracks.map((t) => (
+              {audioTracks.map((t, i) => (
                 <button
-                  key={t.code}
+                  key={t.index ?? `${t.code}-${i}`}
                   type="button"
                   title={t.title}
                   aria-pressed={activeAudio === t.index}

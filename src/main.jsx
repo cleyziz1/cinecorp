@@ -1613,11 +1613,12 @@ function App() {
           switchFilm={(id, nextRoom) => {
             const m = byId.get(id);
             if (m && m.id !== film.id) {
+              const targetRoom = nextRoom || room;
               if (nextRoom) setRoom(nextRoom);
               history.replaceState(
                 null,
                 "",
-                "/#" + id + "/" + (nextRoom || room),
+                targetRoom ? "/#" + id + "/" + targetRoom : "/",
               );
               open("play", m);
             }

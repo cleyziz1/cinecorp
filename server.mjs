@@ -40,7 +40,13 @@ export async function createApp(path = "cine.sqlite", source = globalThis) {
         async lookup(_, key) {
           if (!/^[a-f0-9]{12}$/.test(key)) return false;
           const r = await fetch(siteAPI + "/api/catalog");
-          return r.ok && (await r.json()).some((m) => m.id === key);
+          if (r.ok && (await r.json()).some((m) => m.id === key)) return true;
+          const a = await fetch(siteAPI + "/api/animes");
+          if (!a.ok) return false;
+          const data = await a.json();
+          return (data.animes || []).some((anime) =>
+            (anime.episodes || []).some((ep) => ep.id === key),
+          );
         },
       };
   const site = process.env.PUBLIC_ORIGIN
@@ -318,6 +324,8 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
   });
   for (const route of [
     "/api/catalog",
+    "/api/animes",
+    "/api/anime-cover/:id",
     "/api/play/:id",
     "/api/play/:id/:file",
     "/api/play/:id/subtitle/:subId",
@@ -325,8 +333,13 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     app.get(route, async (req, res) => {
       const controller = new AbortController();
       res.raw.on("close", () => controller.abort());
-      const response = !testAdapter
-        ? await fetch(siteAPI + req.url.split("?")[0], {
+      const pathOnly = req.url.split("?")[0];
+      const useUpstream =
+        !testAdapter ||
+        pathOnly === "/api/animes" ||
+        pathOnly.startsWith("/api/anime-cover/");
+      const response = useUpstream
+        ? await fetch(siteAPI + pathOnly, {
             signal: controller.signal,
             headers: req.headers.range ? { range: req.headers.range } : {},
             redirect: "error",
@@ -334,7 +347,7 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
         : await testAdapter.serveCatalog(
             catalog,
             source,
-            req.url.split("?")[0],
+            pathOnly,
             req.headers.range,
             controller.signal,
             (m, asset, range) =>
@@ -353,7 +366,17 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
                     }),
                 ),
           );
-      response.headers.forEach((value, key) => res.header(key, value));
+      response.headers.forEach((value, key) => {
+        const lower = key.toLowerCase();
+        if (
+          lower === "content-encoding" ||
+          lower === "content-length" ||
+          lower === "transfer-encoding" ||
+          lower === "connection"
+        )
+          return;
+        res.header(key, value);
+      });
       return res.code(response.status).send(response.body);
     });
   const livePeers = new Map();

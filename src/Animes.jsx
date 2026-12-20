@@ -42,6 +42,9 @@ function initials(title) {
 
 function Poster({ anime, className = "" }) {
   const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    setBroken(false);
+  }, [anime.poster]);
   if (anime.poster && !broken) {
     return (
       <img

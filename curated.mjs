@@ -20,6 +20,34 @@ export function versionConflict(m) {
 }
 export function enrich(items) {
   return items.map((m) => {
+    // I.S.S. (IMDb tt13655120, 96 min). Preserva a capa escolhida no painel.
+    if (
+      m.id === "cfd4ee48a036" &&
+      !m.poster &&
+      (m.year === "2023" || m.year === "2024")
+    ) {
+      m = {
+        ...m,
+        title: "I.S.S.",
+        originalTitle: m.originalTitle || "I.S.S.",
+        year: m.year || "2023",
+        minutes: m.minutes || 96,
+        genres: m.genres?.length ? m.genres : ["Ficção científica", "Suspense"],
+        rating: m.rating || "5.3",
+        poster: "https://images.metahub.space/poster/medium/tt13655120/img",
+        backdrop:
+          m.backdrop ||
+          "https://images.metahub.space/background/large/tt13655120/img",
+        overview:
+          !m.overview || m.overview === "Sinopse em processamento."
+            ? "A bordo da Estação Espacial Internacional, astronautas americanos e russos tentam manter a convivência quando um conflito explode na Terra — até receberem ordens para assumir o controle da estação a qualquer custo."
+            : m.overview,
+        extra: {
+          ...(m.extra || {}),
+          director: m.extra?.director || "Gabriela Cowperthwaite",
+        },
+      };
+    }
     // Edição de 155 minutos, TMDB 438631. Preserva a capa escolhida no painel.
     if (
       m.id === "948ffe8cad64" &&

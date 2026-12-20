@@ -1468,13 +1468,14 @@ center .primary {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 0.3s;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
 }
 .card.previewing video {
   opacity: 1;
 }
 .card.previewing .hover {
-  background: linear-gradient(transparent 70%, #000a);
+  background: linear-gradient(transparent 68%, #000b);
   place-items: end start;
   padding: 10px;
 }
@@ -1482,6 +1483,9 @@ center .primary {
   width: 32px;
   height: 32px;
   padding: 8px;
+}
+.card.previewing .quickMeta {
+  display: none;
 }
 
 .preview-wait {

@@ -1,20 +1,9 @@
-import {
-  Star,
-  Play,
-  Check,
-  Plus,
-  ChevronDown,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { Star, Volume2, VolumeX } from "lucide-react";
 import { getPlan, preparePlan } from "./playbackPlan";
 import React, { memo, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { mediaOrigin } from "./settings";
 
 const origin = mediaOrigin(location.origin);
-const fmtDuration = (m) =>
-  m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`;
 const SCENE_POINTS = [0.18, 0.38, 0.58, 0.78];
 function sceneTime(duration, index) {
   if (!Number.isFinite(duration) || duration <= 0) return 0;
@@ -22,6 +11,24 @@ function sceneTime(duration, index) {
   if (duration < 60) return Math.min(duration * 0.5, target);
   return Math.max(30, Math.min(duration - 30, target));
 }
+
+const previewUrlCache = new Map();
+function cachePreviewUrl(id, url) {
+  if (previewUrlCache.size >= 96) {
+    previewUrlCache.delete(previewUrlCache.keys().next().value);
+  }
+  previewUrlCache.set(id, { url, until: Date.now() + 120000 });
+}
+function getCachedPreviewUrl(id) {
+  const entry = previewUrlCache.get(id);
+  if (!entry) return "";
+  if (entry.until <= Date.now()) {
+    previewUrlCache.delete(id);
+    return "";
+  }
+  return entry.url;
+}
+
 const previewHandoff = new Map();
 function savePreviewHandoff(id, sceneIdx, video) {
   const currentTime =
@@ -54,10 +61,7 @@ function Preview({
   favorite,
   toggleFavorite,
 }) {
-  const cardRef = useRef();
-  const closeTimer = useRef();
-  const exitTimer = useRef();
-  const portalVideo = useRef();
+  const videoRef = useRef(null);
   const initialSeekRef = useRef(false);
   const scrollAnchor = useRef({ y: 0, x: 0 });
   const [failed, mark] = useState([]);
@@ -65,22 +69,20 @@ function Preview({
     (url) => url && !failed.includes(url),
   );
   const [active, set] = useState(false);
-  const [rect, setRect] = useState(null);
-  const [closing, setClosing] = useState(false);
   const [loading, load] = useState(false);
   const [ready, show] = useState(false);
   const [sceneIdx, setSceneIdx] = useState(0);
-  const expanded = !!(active && rect && !disabled);
+  const canStream = !movie.avi && movie.roomDirect !== false && !disabled;
 
   useEffect(() => {
-    if (!expanded || !ready) {
+    if (!active || !ready || disabled) {
       setSceneIdx(0);
       return;
     }
     const id = setInterval(() => {
       setSceneIdx((i) => {
         const next = (i + 1) % SCENE_POINTS.length;
-        const v = portalVideo.current;
+        const v = videoRef.current;
         if (canSeekScene(v)) {
           try {
             v.currentTime = sceneTime(v.duration, next);
@@ -90,165 +92,104 @@ function Preview({
       });
     }, 3500);
     return () => clearInterval(id);
-  }, [expanded, ready]);
+  }, [active, ready, disabled]);
 
-  const hardStop = () => {
-    clearTimeout(closeTimer.current);
-    clearTimeout(exitTimer.current);
+  const stop = () => {
     initialSeekRef.current = false;
     load(false);
     show(false);
-    setClosing(false);
+    setSceneIdx(0);
     set(false);
-    setRect(null);
-  };
-  const openWithHandoff = (target) => {
-    if (ready) savePreviewHandoff(movie.id, sceneIdx, portalVideo.current);
-    hardStop();
-    open(target, movie);
-  };
-
-  const stop = (immediate = false) => {
-    clearTimeout(closeTimer.current);
-    clearTimeout(exitTimer.current);
-    initialSeekRef.current = false;
-    load(false);
-    show(false);
-    const v = portalVideo.current;
+    const v = videoRef.current;
     if (v) {
       v.pause();
       v.removeAttribute("src");
       v.load();
     }
-    if (immediate || !rect) {
-      hardStop();
-      return;
-    }
-    setClosing(true);
-    exitTimer.current = setTimeout(() => {
-      setClosing(false);
-      set(false);
-      setRect(null);
-    }, 150);
   };
 
-  const scheduleStop = () => {
-    clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => stop(false), 90);
+  const openWithHandoff = (target) => {
+    if (ready) savePreviewHandoff(movie.id, sceneIdx, videoRef.current);
+    stop();
+    open(target, movie);
   };
-
-  const cancelStop = () => {
-    clearTimeout(closeTimer.current);
-    if (closing) {
-      clearTimeout(exitTimer.current);
-      setClosing(false);
-    }
-  };
-
-  useEffect(
-    () => () => {
-      clearTimeout(closeTimer.current);
-      clearTimeout(exitTimer.current);
-    },
-    [],
-  );
 
   useEffect(() => {
-    if (!active || disabled) return;
+    if (!active || !canStream) return;
     const abort = new AbortController();
     const route = "/api/play/" + movie.id;
     let stallTimer;
     scrollAnchor.current = { y: window.scrollY, x: window.scrollX };
 
-    const expandTimer = setTimeout(() => {
-      const box = cardRef.current?.getBoundingClientRect();
-      if (!box || box.width === 0) return;
-      const w = Math.min(368, Math.max(300, Math.round(box.width * 1.58)));
-      const h = Math.round((w * 9) / 16) + 96;
-      const cx = box.left + box.width / 2;
-      const cy = box.top + box.height * 0.44;
-      const left = Math.max(
-        16,
-        Math.min(window.innerWidth - w - 16, cx - w / 2),
-      );
-      const top = Math.max(
-        16,
-        Math.min(window.innerHeight - h - 16, cy - h / 2),
-      );
-      const originX = Math.max(0, Math.min(w, cx - left));
-      const originY = Math.max(0, Math.min(h, cy - top));
-      scrollAnchor.current = { y: window.scrollY, x: window.scrollX };
-      setClosing(false);
-      setRect({
-        left,
-        top,
-        width: w,
-        origin: `${Math.round(originX)}px ${Math.round(originY)}px`,
-      });
-    }, 110);
+    const attach = (src) => {
+      const target = videoRef.current;
+      if (!target || abort.signal.aborted) return;
+      target.src = src;
+    };
 
-    const timer = setTimeout(async () => {
-      try {
-        if (movie.avi || movie.roomDirect === false) return;
-        load(true);
-        // Se o stream não iniciar rápido, oculta o spinner e mantém a arte limpa.
-        stallTimer = setTimeout(() => load(false), 4500);
-        const plan = await getPlan(movie.id);
-        if (abort.signal.aborted) return;
-        if (plan.converting || plan.drivePending) return load(false);
-        const target = portalVideo.current;
-        if (target)
-          target.src = origin + route + (plan.compat ? "/compat.mp4" : "");
-      } catch {
-        if (!abort.signal.aborted) load(false);
-      }
-    }, 140);
+    load(true);
+    // Se o stream não iniciar rápido, oculta o spinner e mantém a capa limpa.
+    stallTimer = setTimeout(() => load(false), 4500);
+
+    const cached = getCachedPreviewUrl(movie.id);
+    if (cached) {
+      attach(cached);
+    } else {
+      getPlan(movie.id)
+        .then((plan) => {
+          if (abort.signal.aborted) return;
+          if (plan.converting || plan.drivePending) return load(false);
+          const url = origin + route + (plan.compat ? "/compat.mp4" : "");
+          cachePreviewUrl(movie.id, url);
+          attach(url);
+        })
+        .catch(() => {
+          if (!abort.signal.aborted) load(false);
+        });
+    }
 
     const hide = () => {
-      if (document.hidden) hardStop();
+      if (document.hidden) stop();
     };
     const onScroll = (e) => {
       if (e.target && e.target !== document && e.target !== window) {
         if (e.target.classList?.contains("rail")) {
-          stop(false);
+          stop();
           return;
         }
       }
       const dy = Math.abs(window.scrollY - scrollAnchor.current.y);
       const dx = Math.abs(window.scrollX - scrollAnchor.current.x);
-      if (dy > 14 || dx > 14) stop(false);
+      if (dy > 20 || dx > 20) stop();
     };
-    const onResize = () => hardStop();
+    const onResize = () => stop();
 
     document.addEventListener("visibilitychange", hide);
-    window.addEventListener("blur", hardStop);
+    window.addEventListener("blur", stop);
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("scroll", onScroll, {
       passive: true,
       capture: true,
     });
     return () => {
-      clearTimeout(expandTimer);
-      clearTimeout(timer);
       clearTimeout(stallTimer);
       abort.abort();
       document.removeEventListener("visibilitychange", hide);
-      window.removeEventListener("blur", hardStop);
+      window.removeEventListener("blur", stop);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, { capture: true });
-      const el = portalVideo.current;
+      const el = videoRef.current;
       if (el) {
         el.pause();
         el.removeAttribute("src");
         el.load();
       }
     };
-  }, [active, disabled, movie.id, movie.avi, movie.roomDirect]);
+  }, [active, canStream, movie.id]);
 
   const handleEnter = (e) => {
-    cancelStop();
     if (
-      !disabled &&
+      canStream &&
       e.pointerType !== "touch" &&
       !navigator.connection?.saveData &&
       matchMedia("(hover: hover)").matches
@@ -285,15 +226,10 @@ function Preview({
 
   return (
     <article
-      ref={cardRef}
-      className={
-        "card" +
-        (ready && !disabled ? " previewing" : "") +
-        (expanded && !closing ? " expanded" : "")
-      }
+      className={"card" + (ready && !disabled ? " previewing" : "")}
       onPointerEnter={handleEnter}
-      onPointerLeave={scheduleStop}
-      onPointerCancel={() => stop(true)}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
     >
       <button
         className="cardOpen"
@@ -312,6 +248,48 @@ function Preview({
         ) : (
           <span className="missing-cover">{movie.title}</span>
         )}
+        {active && canStream && (
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            preload="auto"
+            crossOrigin="anonymous"
+            aria-hidden="true"
+            onLoadedMetadata={playPreviewVideo}
+            onSeeked={(e) => {
+              if (initialSeekRef.current) {
+                initialSeekRef.current = false;
+                if (!e.currentTarget.paused) {
+                  load(false);
+                  show(true);
+                }
+              }
+            }}
+            onPlaying={() => {
+              if (!initialSeekRef.current) {
+                load(false);
+                show(true);
+              }
+            }}
+            onError={() => {
+              initialSeekRef.current = false;
+              load(false);
+              show(false);
+            }}
+            onEnded={stop}
+          />
+        )}
+        {loading && !ready && (
+          <span className="preview-wait" aria-hidden="true" />
+        )}
+        {ready && !disabled && (
+          <div className="sceneBars" aria-hidden="true">
+            {SCENE_POINTS.map((_, i) => (
+              <span key={i} className={i === sceneIdx ? "active" : ""} />
+            ))}
+          </div>
+        )}
         {children}
       </div>
       <button
@@ -329,133 +307,6 @@ function Preview({
         {movie.year && movie.year + " · "}
         {movie.genres[0] || "Filme"}
       </small>
-      {expanded &&
-        createPortal(
-          <div
-            className={"nfCard" + (closing ? " closing" : "")}
-            style={{
-              left: rect.left + "px",
-              top: rect.top + "px",
-              width: rect.width + "px",
-              transformOrigin: rect.origin,
-            }}
-            aria-label={"Prévia de " + movie.title}
-            onPointerEnter={cancelStop}
-            onPointerLeave={scheduleStop}
-          >
-            <div className="nfStage" onClick={() => openWithHandoff("info")}>
-              {(movie.backdrop || art) && (
-                <img alt="" decoding="async" src={movie.backdrop || art} />
-              )}
-              {!movie.avi && movie.roomDirect !== false && (
-                <video
-                  ref={portalVideo}
-                  className={ready ? "ready" : ""}
-                  muted
-                  playsInline
-                  preload="auto"
-                  crossOrigin="anonymous"
-                  aria-hidden="true"
-                  onLoadedMetadata={playPreviewVideo}
-                  onSeeked={(e) => {
-                    if (initialSeekRef.current) {
-                      initialSeekRef.current = false;
-                      if (!e.currentTarget.paused) {
-                        load(false);
-                        show(true);
-                      }
-                    }
-                  }}
-                  onPlaying={() => {
-                    if (!initialSeekRef.current) {
-                      load(false);
-                      show(true);
-                    }
-                  }}
-                  onError={() => {
-                    load(false);
-                    show(false);
-                  }}
-                  onEnded={() => stop(false)}
-                />
-              )}
-              {loading && !ready && (
-                <span className="preview-wait" aria-hidden="true" />
-              )}
-              {ready && (
-                <div className="sceneBars" aria-hidden="true">
-                  {SCENE_POINTS.map((_, i) => (
-                    <span key={i} className={i === sceneIdx ? "active" : ""} />
-                  ))}
-                </div>
-              )}
-              <span className="nfTitle">{movie.title}</span>
-            </div>
-            <div className="nfBody">
-              <div className="nfActions">
-                <button
-                  type="button"
-                  className="nfPlay"
-                  aria-label={"Assistir " + movie.title}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    hardStop();
-                    open("play", movie);
-                  }}
-                >
-                  <Play size={18} fill="currentColor" />
-                </button>
-                <button
-                  type="button"
-                  className="nfCircle"
-                  aria-label={
-                    (favorite ? "Remover dos favoritos: " : "Favoritar: ") +
-                    movie.title
-                  }
-                  aria-pressed={!!favorite}
-                  onClick={handleFavorite}
-                >
-                  {favorite ? <Check size={17} /> : <Plus size={17} />}
-                </button>
-                <button
-                  type="button"
-                  className="nfCircle nfMore"
-                  aria-label={"Mais detalhes de " + movie.title}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openWithHandoff("info");
-                  }}
-                >
-                  <ChevronDown size={18} />
-                </button>
-              </div>
-              <div className="nfMeta">
-                <span className="nfTag">Filme</span>
-                {movie.rating && (
-                  <strong>★ {String(movie.rating).replace(".", ",")}</strong>
-                )}
-                {movie.minutes > 0 && <span>{fmtDuration(movie.minutes)}</span>}
-                {movie.qualityHeight > 0 && (
-                  <span className="nfQuality">
-                    {movie.qualityHeight >= 2160
-                      ? "4K"
-                      : movie.qualityHeight >= 1440
-                        ? "2K"
-                        : movie.qualityHeight >= 1080
-                          ? "Full HD"
-                          : "HD"}
-                  </span>
-                )}
-              </div>
-              {movie.genres?.length > 0 && (
-                <small className="nfGenres">
-                  {movie.genres.slice(0, 3).join(" • ")}
-                </small>
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
     </article>
   );
 }
@@ -534,22 +385,32 @@ export function ModalPreview({ movie }) {
     let stallTimer;
     setLoading(true);
     stallTimer = setTimeout(() => setLoading(false), 4500);
-    getPlan(movie.id)
-      .then((plan) => {
-        if (abort.signal.aborted) return;
-        if (plan.converting || plan.drivePending) {
-          setLoading(false);
-          return;
-        }
-        el.src =
-          origin + "/api/play/" + movie.id + (plan.compat ? "/compat.mp4" : "");
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) {
-          setLoading(false);
-          setVideoFailed(true);
-        }
-      });
+    const cached = getCachedPreviewUrl(movie.id);
+    if (cached) {
+      el.src = cached;
+    } else {
+      getPlan(movie.id)
+        .then((plan) => {
+          if (abort.signal.aborted) return;
+          if (plan.converting || plan.drivePending) {
+            setLoading(false);
+            return;
+          }
+          const url =
+            origin +
+            "/api/play/" +
+            movie.id +
+            (plan.compat ? "/compat.mp4" : "");
+          cachePreviewUrl(movie.id, url);
+          el.src = url;
+        })
+        .catch(() => {
+          if (!abort.signal.aborted) {
+            setLoading(false);
+            setVideoFailed(true);
+          }
+        });
+    }
     return () => {
       abort.abort();
       clearTimeout(stallTimer);
@@ -628,6 +489,7 @@ export function ModalPreview({ movie }) {
             }
           }}
           onError={() => {
+            initialSeekRef.current = false;
             setLoading(false);
             setVideoFailed(true);
           }}

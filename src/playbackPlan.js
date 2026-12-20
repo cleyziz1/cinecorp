@@ -39,7 +39,7 @@ export function planCache(get, now = Date.now) {
         discard();
         throw error;
       });
-    if (entries.size >= 24) entries.delete(entries.keys().next().value);
+    if (entries.size >= 96) entries.delete(entries.keys().next().value);
     entries.set(id, entry);
     return entry.promise;
   };

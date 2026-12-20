@@ -1478,10 +1478,15 @@ dialog:has(.authTabs) .nickname input {
   font-size: 14px;
 }
 .roomBanner {
-  width: min(100%, 700px);
-  gap: 12px;
+  width: min(100%, 820px);
+  gap: 16px;
   border-color: #ff582d66;
-  margin: 8px 0;
+  margin: 12px 0;
+}
+.catalog > .roomBanner {
+  width: auto;
+  max-width: 820px;
+  margin: 16px var(--pad) 12px;
 }
 .roomBanner > div {
   min-width: 0;

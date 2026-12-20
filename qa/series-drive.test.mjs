@@ -110,3 +110,25 @@ test("Índice conserva o último catálogo após falha e só serve capas indexad
   const ep = data.shows[0].episodes[1];
   assert.equal((await (await dir.respond(ep.id)).json()).file,"duplicate-1");
 });
+
+test("Pasta Todas as temporadas com outra pasta de mesmo título mostra apenas os arquivos enviados", async () => {
+  const nested = {
+    root: tree.root,
+    "series-root": [folder("series-loki", "Loki - Todas as temporadas")],
+    "series-loki": [folder("nested-loki", "Loki")],
+    "nested-loki": [folder("first-season", "Temporada 1"), folder("next-season", "Temporada 2")],
+    "first-season": [file("loki-first-01", "Loki - S01E01 - Glorioso Propósito.mp4")],
+    "next-season": Array.from({length: 6}, (_,i) => file("loki-next-0"+(i+1), "Loki - S02E0"+(i+1)+" - Título.mp4")),
+  };
+  const searches = [];
+  const data = await scanSeries(env, async (_,id) => structuredClone(nested[id]), {}, async url => {
+    if (url.includes("/search/tv")) {
+      searches.push(new URL(url).searchParams.get("query"));
+      return Response.json({results: [{id: 5, name:"Loki", first_air_date:"2021-01-01"}]});
+    }
+    return Response.json({episodes:[]});
+  });
+  assert.deepEqual(searches, ["Loki"]);
+  assert.deepEqual(data.shows.map(s => s.title), ["Loki"]);
+  assert.deepEqual(data.shows[0].episodes.map(e => [e.season,e.episode]), [[1,1],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6]]);
+});

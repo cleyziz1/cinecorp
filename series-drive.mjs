@@ -5,7 +5,9 @@ const folder = (f) => f.mimeType === "application/vnd.google-apps.folder" && /^[
 const order = (a,b) => a.name.localeCompare(b.name, "pt-BR", { numeric: true }) || a.id.localeCompare(b.id);
 const normalize = (s) => String(s || "").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const yearOf = (s) => String(s || "").match(/\b(?:19|20)\d{2}\b/)?.[0] || "";
-const titleOf = (s) => String(s).replace(/[._]+/g," ").replace(/\s*[\[(]?(?:19|20)\d{2}[\])]?\s*$/,"").replace(/\s+(?:S\d{1,2}|T\d{1,2}|temporadas?|season|dual|dublad[oa]|legendad[oa]|1080p|720p|2160p|4k|web-dl|bluray)\b.*$/i,"").trim().slice(0,120) || s.slice(0,120);
+const titleOf = (s) => String(s)
+  .replace(/\s*[-–—]\s*todas\s+as\s+temporadas\s*$/i, "")
+  .replace(/[._]+/g," ").replace(/\s*[\[(]?(?:19|20)\d{2}[\])]?\s*$/,"").replace(/\s+(?:S\d{1,2}|T\d{1,2}|temporadas?|season|dual|dublad[oa]|legendad[oa]|1080p|720p|2160p|4k|web-dl|bluray)\b.*$/i,"").trim().slice(0,120) || s.slice(0,120);
 
 export function seasonNumber(raw) {
   const name = normalize(raw);

@@ -695,6 +695,10 @@ function App() {
     [pending, saveAfter] = use(null);
   const [resolved, resolveSession] = use(false);
   const [monitor, enableMonitor] = use(false);
+  const health = useMemo(
+    () => (user?.admin && user.id != null ? new Map() : null),
+    [user?.id, user?.admin],
+  );
   const { reportIssue, playbackSignal, popular } = usePresence(
     monitor,
     modal === "play",
@@ -1608,6 +1612,7 @@ function App() {
       </footer>
       {modal === "play" && user ? (
         <Player
+          health={health}
           key={film.id + ":" + (user?.id ?? "guest")}
           movie={film}
           switchFilm={(id, nextRoom) => {
@@ -1683,7 +1688,7 @@ function App() {
                 }}
               />
             ) : modal === "admin" ? (
-              user?.admin && <Dashboard films={films} update={setFilms} />
+          user?.admin && <Dashboard films={films} update={setFilms} health={health} />
             ) : modal === "info" ? (
               <>
                 <ModalPreview key={film.id} movie={film} />

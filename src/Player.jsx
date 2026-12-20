@@ -7,7 +7,9 @@ import { aiMovies, detailPlan } from "./detailPlan";
 import { renderMovie } from "./movieDetail";
 import { prepareMovie } from "./portuguese";
 import { attachAnimeAudio } from "./animeAudio";
-import { createMkvSubtitleReader } from "./mkvSubs";
+import { usePlaybackHealth } from "./PlaybackHealth";
+import PlaybackDiagnostics from "./PlaybackDiagnostics";
+import { episodeAction, nextCopy, preparePacket } from "./playbackCommands.js";
 import React, { useEffect, useRef, useState as use } from "react";
 import {
   Play,
@@ -33,6 +35,7 @@ export default function Player({
   identity,
   reportIssue,
   playbackSignal,
+  health,
   switchFilm,
   movie,
   room,
@@ -50,19 +53,8 @@ export default function Player({
   const frame = useRef();
   const [audioTracks, setAudioTracks] = use([]);
   const [activeAudio, setActiveAudio] = use(0);
-  const [animeSubOn, setAnimeSubOn] = use(() => {
-    try {
-      return localStorage.getItem("cinecorp.animeAudioPref") === "original";
-    } catch {
-      return false;
-    }
-  });
-  const [hasAnimeSub, setHasAnimeSub] = use(false);
-  const [animeSubTrack, setAnimeSubTrack] = use(null);
-  const [animeCue, setAnimeCue] = use("");
-  const mkvSubRef = useRef(null);
-  const animeSubOnRef = useRef(animeSubOn);
-  animeSubOnRef.current = animeSubOn;
+  const [coordinated, setCoordinated] = use(true);
+  const drift = useRef(0);
   const epIndex = episodes.findIndex((e) => e.id === movie.id);
   const nextEp =
     epIndex >= 0 && epIndex + 1 < episodes.length ? episodes[epIndex + 1] : null;
@@ -70,7 +62,7 @@ export default function Player({
     if (!targetId || targetId === movie.id) return;
     if (room) {
       if (host.current) {
-        send({ action: { kind: "episode", value: targetId } });
+        if (!send(episodeAction(targetId))) hint("Aguarde e tente trocar novamente.");
       }
     } else {
       switchFilm?.(targetId, "");
@@ -82,14 +74,11 @@ export default function Player({
     const chosen = audioTracks.find((t) => t.index === idx) || audioTracks[idx];
     setActiveAudio(idx);
     const isOrig = chosen?.pref === "original";
-    try {
-      localStorage.setItem(
-        "cinecorp.animeAudioPref",
-        isOrig ? "original" : "pt",
-      );
-    } catch {}
-    // Liga legenda PT automaticamente no áudio original (JP/ZH/KO) e desliga no dublado (PT)
-    setAnimeSubOn(isOrig);
+    if (!options.private) {
+      const pref = isOrig ? "original" : "pt";
+      patch(movie.id, { animeAudioPref: pref });
+      patch("options", { animeAudioPref: pref });
+    }
     v.dispatchEvent(new CustomEvent("cine-audio-pref", { detail: idx }));
   }
   const versions =
@@ -108,7 +97,7 @@ export default function Player({
     return fullHd?.key || movie.id;
   });
   const [detached, setDetached] = use(false);
-  const tried = useRef(new Set([movie.id]));
+  const tried = useRef(new Set([source]));
   const [remaining, toggleRemaining] = use(false);
   const [choosing, setChoosing] = use(false);
   const preservePause = useRef(false);
@@ -117,7 +106,7 @@ export default function Player({
     if (!v || key === source || room || !versions.some((x) => x.key === key))
       return;
     clearTimeout(resumeTimer.current);
-    if (manual) tried.current = new Set();
+    if (manual) tried.current = new Set([source]);
     tried.current.add(key);
     recovery.current = v.currentTime || lastTime.current || 0;
     retries.current = 0;
@@ -170,6 +159,15 @@ export default function Player({
     reconnect = useRef(),
     host = useRef(!room),
     timer = useRef();
+  usePlaybackHealth(
+    ref,
+    options.private || detached ? null : health,
+    movie.id,
+    movie.title,
+    source,
+    room,
+    drift,
+  );
   useViewing(ref, room, patch, options.private, movie.id, playbackSignal);
   const [playing, play] = use(false),
     [offline, disconnected] = use(false),
@@ -269,6 +267,7 @@ export default function Player({
     : detailPlan(width, height, limit, mode, movie.id, aiFailed);
   const autoPlan = detailPlan(width, height, limit, "auto", movie.id, aiFailed);
   function changeMode(value) {
+    disable(false);
     selectMode(value);
     try {
       localStorage.setItem(detailKey, value);
@@ -293,69 +292,6 @@ export default function Player({
       patch(movie.id, { audio: language });
   }, [language]);
   useEffect(() => {
-    const v = ref.current;
-    if (!v || !movie.isAnime || detached) {
-      mkvSubRef.current = null;
-      setHasAnimeSub(false);
-      setAnimeSubTrack(null);
-      setAnimeCue("");
-      return;
-    }
-    let cancelled = false;
-    const reader = createMkvSubtitleReader(
-      endpoint + "/api/play/" + source,
-      fetch,
-      () => {
-        if (!cancelled && animeSubOnRef.current) {
-          setAnimeCue(reader.cueAt(v.currentTime || 0));
-        }
-      },
-    );
-    mkvSubRef.current = reader;
-    reader.init().then((track) => {
-      if (cancelled) return;
-      if (track) {
-        setHasAnimeSub(true);
-        setAnimeSubTrack(track);
-        if (animeSubOnRef.current) reader.loadAround(v.currentTime || 0);
-      }
-    });
-    const onTick = () => {
-      if (cancelled || !mkvSubRef.current) return;
-      const t = v.currentTime || 0;
-      if (animeSubOnRef.current) {
-        reader.loadAround(t);
-        setAnimeCue(reader.cueAt(t));
-      } else {
-        setAnimeCue("");
-      }
-    };
-    const onSeeked = () => {
-      if (cancelled || !animeSubOnRef.current) return;
-      reader.loadAround(v.currentTime || 0);
-    };
-    v.addEventListener("timeupdate", onTick);
-    v.addEventListener("seeked", onSeeked);
-    return () => {
-      cancelled = true;
-      v.removeEventListener("timeupdate", onTick);
-      v.removeEventListener("seeked", onSeeked);
-    };
-  }, [movie.isAnime, source, endpoint, detached]);
-  useEffect(() => {
-    const v = ref.current;
-    const reader = mkvSubRef.current;
-    if (!animeSubOn) {
-      setAnimeCue("");
-      return;
-    }
-    if (v && reader) {
-      const t = v.currentTime || 0;
-      reader.loadAround(t);
-      setAnimeCue(reader.cueAt(t));
-    }
-  }, [animeSubOn]);
-  useEffect(() => {
     if (detached) return undefined;
     // Robô dedicado apenas para animes: não mexe no robô dos filmes (prepareMovie).
     if (movie.isAnime) {
@@ -363,6 +299,7 @@ export default function Player({
       const streamUrl = endpoint + "/api/play/" + source;
       if (!v.src) v.src = streamUrl;
       return attachAnimeAudio(v, streamUrl, {
+        preference: extras.animeAudioPref ?? options.animeAudioPref,
         report,
         onTracks: (tracks, idx) => {
           setAudioTracks(tracks);
@@ -399,6 +336,7 @@ export default function Player({
       pending,
       movie.addedAt,
       movie.roomDirect === true && !movie.avi,
+      extras.trackSource === source ? extras.trackIndex : undefined,
     );
   }, [source, detached]);
   useEffect(() => {
@@ -441,9 +379,7 @@ export default function Player({
     }
     if (sock.current?.readyState === 1 && (host.current || session?.shared)) {
       const t = v.ended ? 0 : v.currentTime;
-      remotePlaying.current = true;
-      delegate(t, false, false);
-      v.play().catch(() => display(true));
+      requestStart(t);
     } else if (
       !room ||
       (sock.current?.readyState === 1 && remotePlaying.current)
@@ -451,6 +387,21 @@ export default function Player({
       v.play().catch(() => display(true));
     } else hint("Aguardando o anfitrião iniciar o filme.");
   }
+  function requestStart(time) {
+    if (gate.current || sock.current?.readyState !== 1) return;
+    sentAt.current = performance.now();
+    sock.current.send(JSON.stringify(preparePacket(time)));
+  }
+  useEffect(() => {
+    if (!room || !coordinated || !loading || !playing || waitingForFilm) return;
+    const timer = setTimeout(() => {
+      const v = ref.current;
+      if (host.current && v && !v.paused && !v.seeking && !v.error &&
+          remotePlaying.current && v.readyState < 3 && !gate.current)
+        requestStart(v.currentTime);
+    }, 1800);
+    return () => clearTimeout(timer);
+  }, [room, coordinated, loading, playing, waitingForFilm]);
   function pauseRoom() {
     const v = ref.current;
     if (!v) return;
@@ -493,7 +444,9 @@ export default function Player({
   function seek(t) {
     if (canControl && duration && !gate.current) {
       ref.current.currentTime = Math.max(0, Math.min(duration, t));
-      delegate(ref.current.currentTime, ref.current.paused, true);
+      const v = ref.current;
+      if (room && !v.paused && coordinated && host.current) requestStart(v.currentTime);
+      else delegate(v.currentTime, v.paused, true);
     }
   }
   function full() {
@@ -579,6 +532,7 @@ export default function Player({
             v.duration || Infinity,
             data.time + latency.current.seconds + (data.transit || 0),
           );
+      drift.current = compensated - v.currentTime;
       if (
         joining &&
         !data.paused &&
@@ -691,6 +645,7 @@ export default function Player({
       alignEntry = null;
       latest = null;
       if (gate.current?.prepare !== data.prepare) {
+        remotePlaying.current = false;
         clearTimeout(startTimer);
         gate.current = { ...data };
         v.pause();
@@ -837,7 +792,10 @@ export default function Player({
               performance.now() - data.sampledFor > 1500)
           )
             return;
-          if (data.cancelStart) clearGate();
+          if (data.cancelStart) {
+            clearGate();
+            if (data.timedOut) notice("A sala demorou para carregar. Tente iniciar novamente.");
+          }
           if (gate.current) return;
           remotePlaying.current = !data.paused;
           latest = { ...data, received: performance.now() };
@@ -1148,9 +1106,7 @@ export default function Player({
           )
             return;
           if (!options.private) playbackSignal(movie.id, "failure");
-          const backup = versions.find(
-            (v) => v.automatic && !tried.current.has(v.key),
-          );
+          const backup = nextCopy(versions, source, tried.current);
           if (
             backup &&
             versions.find((v) => v.key === source)?.automatic &&
@@ -1174,8 +1130,21 @@ export default function Player({
           aria-hidden
         />
       )}
+      <PlaybackDiagnostics
+        {...{ room, latency, drift, language, source }}
+        video={ref}
+        quality={plan}
+        onDegrade={() => {
+          disable(true);
+          notice("Efeitos de imagem suspensos por perda de quadros.");
+        }}
+      />
       <Extras
         {...{
+          activeAnimePref: audioTracks.find((t) => t.index === activeAudio)?.pref,
+          coordinated,
+          setCoordinated,
+          detached,
           movie,
           video: ref,
           startTogether,
@@ -1319,6 +1288,11 @@ export default function Player({
             {loading ? "Carregando a cena da sala…" : "Preparando o trecho…"}
           </div>
         )}
+      {waitingForFilm && !waitingForFilm.lead && !error && !converting && (
+        <div className="signal" role="status">
+          Preparando a sala · {waitingForFilm.ready}/{waitingForFilm.total} prontos
+        </div>
+      )}
       {waitingForFilm && !error && !converting && waitingForFilm.lead > 0 && (
         <div className="signal" role="status">
           Iniciando juntos…
@@ -1356,13 +1330,6 @@ export default function Player({
             <Play fill="white" />
           </button>
         )
-      )}
-      {movie.isAnime && animeSubOn && animeCue && (
-        <div className="animeSubtitleOverlay" aria-live="polite">
-          {animeCue.split("\n").map((line, i) => (
-            <span key={i}>{line}</span>
-          ))}
-        </div>
       )}
       <div className="bar">
         <div className="movieInfo">
@@ -1515,11 +1482,11 @@ export default function Player({
                 </div>
               );
             })()}
-          {movie.isAnime && (audioTracks.length > 0 || hasAnimeSub) && (
+          {movie.isAnime && audioTracks.length > 0 && (
             <div
               className="animeLangPills"
               role="group"
-              aria-label="Idioma e legenda"
+              aria-label="Idioma do áudio"
             >
               {audioTracks.map((t, i) => (
                 <button
@@ -1533,27 +1500,6 @@ export default function Player({
                   {t.code}
                 </button>
               ))}
-              {hasAnimeSub && (
-                <button
-                  type="button"
-                  title={
-                    animeSubTrack && !animeSubTrack.isPt
-                      ? animeSubOn
-                        ? `Desativar legenda ${animeSubTrack.name || animeSubTrack.code} (arquivo sem PT-BR)`
-                        : `Ativar legenda ${animeSubTrack.name || animeSubTrack.code} (arquivo sem PT-BR)`
-                      : animeSubOn
-                        ? "Desativar legenda PT-BR"
-                        : "Ativar legenda PT-BR"
-                  }
-                  aria-pressed={animeSubOn}
-                  className={animeSubOn ? "active subOn" : ""}
-                  onClick={() => setAnimeSubOn((x) => !x)}
-                >
-                  {animeSubTrack && !animeSubTrack.isPt
-                    ? `CC · ${animeSubTrack.code}`
-                    : "CC"}
-                </button>
-              )}
             </div>
           )}
           <select

@@ -26,22 +26,23 @@ export function filmCorrection(video, packet, latency, sinceSeek) {
   // Só uma mudança deliberada ou um desvio grande justifica descartar o quadro.
   if (
     (packet.jump && gap > 0.1) ||
-    (gap > 2 && sinceSeek >= 12000 && video.readyState >= 3)
+    (sinceSeek >= 4000 && video.readyState >= 3 &&
+      (gap > 1.5 || (gap > 0.8 && buffered(video, target) > 0.5)))
   )
     return { rate: 1, seek: target };
   if (gap <= 0.055 || video.readyState < 3 || video.paused) return normal;
   return { rate: 1 + Math.max(-0.05, Math.min(0.05, drift * 0.4)) };
 }
 
-export function buffered(v) {
-  if (v)
+export function buffered(v, time = v?.currentTime) {
+  if (v?.buffered)
     for (let i = 0; i < v.buffered.length; i++)
       if (
         // O primeiro quadro do MKV pode começar alguns ms após o relógio.
-        v.buffered.start(i) <= v.currentTime + 0.05 &&
-        v.currentTime <= v.buffered.end(i)
+        v.buffered.start(i) <= time + 0.05 &&
+        time <= v.buffered.end(i)
       )
-        return v.buffered.end(i) - Math.max(v.currentTime, v.buffered.start(i));
+        return v.buffered.end(i) - Math.max(time, v.buffered.start(i));
   return 0;
 }
 
@@ -60,6 +61,9 @@ export function prepared(video, time) {
     : 1.5;
   return (
     !video.cinePlanPending &&
+    !video.cineAudioPending &&
+    (!video.cineAudio ||
+      (video.cineAudio.readyState >= 3 && !video.cineAudio.seeking)) &&
     video.readyState >= 3 &&
     !video.seeking &&
     !video.error &&

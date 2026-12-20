@@ -579,7 +579,8 @@ test("Controle, reações e troca de filme validam participantes e fila", () => 
   const send = (p, kind, value, t) => room.update(p, { kind, value }, t);
   for (const kind of ["transfer", "remove", "next", "shared", "lock"])
     assert.equal(send(b, kind, "1", 1), false);
-  assert(!send(b, "profile", { name: "X", avatar: 10 }, 500));
+  assert(!send(b, "profile", { name: "X", avatar: 22 }, 500));
+  assert(send(b, "profile", { name: "X", avatar: 10 }, 700));
   assert(send(b, "profile", { name: "Lua", avatar: 2 }, 1000));
   assert.equal(room.snapshot().members[1].name, "Lua");
   assert(!send(b, "reaction", "texto", 1500));

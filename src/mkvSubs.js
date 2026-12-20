@@ -127,7 +127,7 @@ export function parseMkvHeader(buf) {
   if (!seg) return null;
 
   let p = seg.start;
-  let timeScale = 1000000;
+  let timeScale = 1000000, durationTicks = 0;
   let tracksNode = null;
   let firstCluster = null;
   let cuesPos = null;
@@ -141,6 +141,10 @@ export function parseMkvHeader(buf) {
     p += sz.len;
     if (id.val === 0x1549a966) {
       for (const c of parseChildren(buf, p, Math.min(buf.length, p + sz.val))) {
+        if (c.id === 0x4489 && [4, 8].includes(c.end - c.start)) {
+          const view = new DataView(buf.buffer, buf.byteOffset + c.start);
+          durationTicks = c.end - c.start === 4 ? view.getFloat32(0) : view.getFloat64(0);
+        }
         if (c.id === 0x2ad7b1) timeScale = readUint(buf, c.start, c.end);
       }
     } else if (id.val === 0x1654ae6b) {
@@ -223,6 +227,7 @@ export function parseMkvHeader(buf) {
 
   return {
     segStart: seg.start,
+    duration: durationTicks * timeScale / 1e9,
     timeScale,
     firstCluster,
     cuesPos,
@@ -267,6 +272,7 @@ export function extractSubtitlesFromClusterChunk(
   trackNum,
   codec,
   timeScale,
+  onCluster,
 ) {
   const results = [];
   let p = 0;
@@ -278,6 +284,7 @@ export function extractSubtitlesFromClusterChunk(
       buf[p + 2] === 0xb6 &&
       buf[p + 3] === 0x75
     ) {
+      const clusterStart = p;
       p += 4;
       const cSize = readVint(buf, p, false);
       if (!cSize) break;
@@ -291,6 +298,9 @@ export function extractSubtitlesFromClusterChunk(
       for (const ch of children) {
         if (ch.id === 0xe7) {
           clusterTime = readUint(buf, ch.start, ch.end);
+          onCluster?.(clusterStart, clusterTime * timeScale / 1e9);
+        } else if (ch.end - ch.start < ch.size) {
+          continue; // Bloco parcial: releia no próximo intervalo.
         } else if (ch.id === 0xa0) {
           // BlockGroup
           let blockNode = null,
@@ -337,148 +347,208 @@ export function extractSubtitlesFromClusterChunk(
   return results;
 }
 
-export function createMkvSubtitleReader(url, request = fetch, onUpdate = null) {
-  let header = null;
-  let cuePoints = [];
-  let fileSize = 0;
-  const loadedRanges = [];
+export function createMkvSubtitleReader(
+  url,
+  request = fetch,
+  onUpdate = null,
+  onError = null,
+) {
+  const chunkSize = 6 * 1024 * 1024;
+  const index = new Map();
+  const ranges = [];
   const cues = [];
-  const seenKeys = new Set();
-  let activeTrack = null;
-  let busy = false;
-  let readyPromise = null;
+  const seen = new Set();
+  let header, activeTrack, readyPromise, pending, running, currentRequest;
+  let fileSize = 0, retryAfter = 0, disposed = false, generation = 0;
 
   async function rangeFetch(start, end) {
-    const res = await request(url, {
-      headers: { Range: `bytes=${start}-${end}` },
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!res.ok && res.status !== 206) throw Error("range" + res.status);
-    const cr = res.headers.get("content-range");
-    const m = /\/(\d+)$/.exec(cr || "");
-    if (m) fileSize = Number(m[1]);
-    return new Uint8Array(await res.arrayBuffer());
+    if (disposed) throw Error("disposed");
+    const ctrl = new AbortController();
+    currentRequest = ctrl;
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    let reader;
+    try {
+      const res = await request(url, {
+        headers: { Range: "bytes=" + start + "-" + end },
+        signal: ctrl.signal,
+      });
+      const range = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(
+        res.headers.get("content-range") || "",
+      );
+      const total = Number(range?.[3]);
+      const last = Math.min(total - 1, end);
+      const length = last - start + 1;
+      const declared = res.headers.get("content-length");
+      if (
+        res.status !== 206 || !Number.isSafeInteger(total) || total <= start ||
+        (fileSize && total !== fileSize) || Number(range[1]) !== start ||
+        Number(range[2]) !== last || (declared != null && Number(declared) !== length)
+      ) {
+        throw Error("Resposta parcial inválida");
+      }
+      // Não confie só nos cabeçalhos: limite o corpo antes de armazená-lo.
+      reader = res.body.getReader();
+      const bytes = new Uint8Array(length);
+      let pos = 0;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (pos + value.length > length) throw Error("Excesso de bytes");
+        bytes.set(value, pos);
+        pos += value.length;
+      }
+      if (pos !== length || ctrl.signal.aborted) throw Error("Leitura incompleta");
+      fileSize = total;
+      return bytes;
+    } catch (error) {
+      ctrl.abort();
+      reader?.cancel().catch(() => {});
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      if (currentRequest === ctrl) currentRequest = null;
+    }
   }
 
-  async function ensureInit() {
-    if (readyPromise) return readyPromise;
-    readyPromise = (async () => {
-      try {
-        const headBuf = await rangeFetch(0, 131071);
-        header = parseMkvHeader(headBuf);
-        if (!header?.bestTrack) return false;
-        activeTrack = header.bestTrack;
-        if (header.cuesPos && fileSize > header.cuesPos) {
+  async function init() {
+    if (disposed || Date.now() < retryAfter) return null;
+    if (!readyPromise) {
+      readyPromise = (async () => {
+        header = parseMkvHeader(await rangeFetch(0, 131071));
+        if (!header?.bestTrack) return;
+        if (header.cuesPos && header.cuesPos < fileSize) {
           try {
-            const end = Math.min(fileSize - 1, header.cuesPos + 262143);
-            const cuesBuf = await rangeFetch(header.cuesPos, end);
-            cuePoints = parseCues(cuesBuf, header.segStart, header.timeScale);
-            if (!header.firstCluster && cuePoints.length) {
-              header.firstCluster = cuePoints[0].offset;
+            const data = await rangeFetch(header.cuesPos, header.cuesPos + 262143);
+            for (const { time, offset } of parseCues(data, header.segStart, header.timeScale)) {
+              if (offset >= header.segStart && offset < fileSize) index.set(offset, time);
             }
           } catch {
-            cuePoints = [];
+            // Sem Cues utilizáveis, construa o índice pelos clusters.
           }
         }
-        return true;
-      } catch (err) {
+        if (!disposed) activeTrack = header.bestTrack;
+      })().catch(() => {
         readyPromise = null;
-        throw err;
-      }
-    })();
-    return readyPromise;
+        retryAfter = Date.now() + 2000;
+        if (!disposed) onError?.();
+      });
+    }
+    await readyPromise;
+    return activeTrack || null;
   }
 
-  function addCues(list) {
-    for (const c of list) {
-      const key = `${Math.round(c.start * 100)}|${c.text}`;
-      if (seenKeys.has(key)) continue;
-      seenKeys.add(key);
-      cues.push(c);
+  function offsetForTime(seconds, duration) {
+    const first = header.firstCluster || header.segStart;
+    let before = { time: 0, offset: first };
+    let after = { time: duration, offset: fileSize };
+    for (const [offset, time] of index) {
+      if (time <= seconds && time >= before.time) before = { offset, time };
+      if (time > seconds && !(time >= after.time)) after = { offset, time };
+    }
+    let start = before.offset;
+    // Em saltos grandes sem índice, estime e refine com os tempos encontrados.
+    if (seconds - before.time > 15 && after.time > seconds && after.offset > start) {
+      const ratio = (seconds - before.time) / (after.time - before.time);
+      start += Math.max(0, Math.floor((after.offset - start) * ratio) - chunkSize / 2);
+    }
+    for (const range of ranges) {
+      if (start < range.start || start >= range.end) continue;
+      if (range.end >= fileSize || seconds < range.until) return null;
+      start = range.next;
+    }
+    return start < fileSize ? start : null;
+  }
+
+  async function readNext(seconds, duration, ticket) {
+    const start = offsetForTime(seconds, duration || header.duration);
+    if (start === null) return;
+    const chunk = await rangeFetch(start, start + chunkSize - 1);
+    if (disposed || ticket !== generation) return;
+    const end = start + chunk.length;
+    let until = 0, last = start, found = false;
+    const parsed = extractSubtitlesFromClusterChunk(
+      chunk, activeTrack.num, activeTrack.codec, header.timeScale,
+      (relative, time) => {
+        found = true;
+        last = start + relative;
+        index.set(last, time);
+        until = Math.max(until, time);
+      },
+    );
+    // Releia o último cluster incompleto, sempre avançando no arquivo.
+    const next = last > start ? last : Math.max(start + 1, end - 32);
+    if (!found) until = seconds + 12;
+    ranges.push({ start, end, until, next });
+    for (const cue of parsed) {
+      const key = cue.start + "|" + cue.text;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      cues.push(cue);
     }
     cues.sort((a, b) => a.start - b.start);
-  }
-
-  async function fetchChunkAt(targetOffset) {
-    if (
-      loadedRanges.some(
-        (r) => targetOffset >= r.start && targetOffset <= r.end - 512000,
-      )
-    )
-      return;
-    const chunkSize = 6 * 1024 * 1024; // 6 MB carrega rápido e cobre vários clusters
-    const start = Math.max(header.firstCluster || 0, targetOffset);
-    const end = fileSize
-      ? Math.min(fileSize - 1, start + chunkSize - 1)
-      : start + chunkSize - 1;
-    const chunk = await rangeFetch(start, end);
-    loadedRanges.push({ start, end });
-    const parsed = extractSubtitlesFromClusterChunk(
-      chunk,
-      activeTrack.num,
-      activeTrack.codec,
-      header.timeScale,
-    );
-    addCues(parsed);
     onUpdate?.();
   }
 
-  function offsetForTime(timeSec) {
-    let targetOffset = header.firstCluster || header.segStart;
-    if (cuePoints.length) {
-      let best = cuePoints[0];
-      for (const cp of cuePoints) {
-        if (cp.time <= Math.max(0, timeSec - 2)) best = cp;
-        else break;
-      }
-      targetOffset = best.offset;
+  function loadAround(seconds, duration) {
+    if (disposed || !Number.isFinite(seconds) || Date.now() < retryAfter) return Promise.resolve();
+    pending = { seconds, duration };
+    if (!running) {
+      running = (async () => {
+        if (!(await init())) return;
+        while (pending && !disposed) {
+          const target = pending;
+          pending = null;
+          const ticket = generation;
+          try {
+            await readNext(Math.max(0, target.seconds - 2), target.duration, ticket);
+            if (!pending && !disposed && ticket === generation) {
+              await readNext(target.seconds + 8, target.duration, ticket);
+            }
+          } catch {
+            if (ticket === generation) {
+              retryAfter = Date.now() + 2000;
+              if (!disposed) onError?.();
+              break;
+            }
+          }
+        }
+      })().finally(() => { running = null; });
     }
-    return targetOffset;
-  }
-
-  async function loadAround(timeSec) {
-    if (busy) return;
-    const ok = await ensureInit().catch(() => false);
-    if (!ok || !activeTrack) return;
-
-    const currentOffset = offsetForTime(timeSec);
-    const nextOffset = offsetForTime(timeSec + 10);
-    const needCurrent = !loadedRanges.some(
-      (r) => currentOffset >= r.start && currentOffset <= r.end - 512000,
-    );
-    const needNext = !loadedRanges.some(
-      (r) => nextOffset >= r.start && nextOffset <= r.end - 512000,
-    );
-    if (!needCurrent && !needNext) return;
-
-    busy = true;
-    try {
-      if (needCurrent) await fetchChunkAt(currentOffset);
-      if (needNext && nextOffset !== currentOffset) await fetchChunkAt(nextOffset);
-    } catch {
-      /* ignora falha temporária de rede */
-    } finally {
-      busy = false;
-    }
+    return running;
   }
 
   return {
-    async init() {
-      const ok = await ensureInit().catch(() => false);
-      return ok ? activeTrack : null;
-    },
+    init,
     getTrack: () => activeTrack || null,
     getTracks: () => header?.subTracks || [],
     getCues: () => cues,
     loadAround,
+    selectTrack(num) {
+      const track = header?.subTracks.find((t) => t.num === num);
+      if (!track || disposed) return false;
+      if (track !== activeTrack) {
+        generation++;
+        currentRequest?.abort();
+        activeTrack = track;
+        ranges.length = cues.length = 0;
+        seen.clear();
+        retryAfter = 0;
+      }
+      return true;
+    },
+    dispose() {
+      disposed = true;
+      generation++;
+      pending = null;
+      currentRequest?.abort();
+      ranges.length = cues.length = 0;
+      seen.clear();
+      index.clear();
+    },
     cueAt(timeSec) {
-      const active = cues.filter(
-        (c) => timeSec >= c.start && timeSec <= c.end,
-      );
-      if (!active.length) return "";
-      return active
+      return cues
+        .filter((c) => timeSec >= c.start && timeSec < c.end)
         .map((c) => c.text)
-        .filter(Boolean)
         .join("\n");
     },
   };

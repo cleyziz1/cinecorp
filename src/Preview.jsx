@@ -22,6 +22,20 @@ function sceneTime(duration, index) {
   if (duration < 60) return Math.min(duration * 0.5, target);
   return Math.max(30, Math.min(duration - 30, target));
 }
+const previewHandoff = new Map();
+function savePreviewHandoff(id, sceneIdx, video) {
+  const currentTime =
+    video && Number.isFinite(video.currentTime) && video.currentTime > 0
+      ? video.currentTime
+      : 0;
+  previewHandoff.set(id, { sceneIdx, currentTime, updatedAt: Date.now() });
+}
+function takePreviewHandoff(id) {
+  const entry = previewHandoff.get(id);
+  previewHandoff.delete(id);
+  if (!entry || Date.now() - entry.updatedAt > 30000) return null;
+  return entry;
+}
 function canSeekScene(v) {
   return (
     !!v &&
@@ -85,6 +99,11 @@ function Preview({
     setClosing(false);
     set(false);
     setRect(null);
+  };
+  const openWithHandoff = (target) => {
+    if (ready) savePreviewHandoff(movie.id, sceneIdx, portalVideo.current);
+    hardStop();
+    open(target, movie);
   };
 
   const stop = (immediate = false) => {
@@ -163,7 +182,7 @@ function Preview({
         width: w,
         origin: `${Math.round(originX)}px ${Math.round(originY)}px`,
       });
-    }, 220);
+    }, 110);
 
     const timer = setTimeout(async () => {
       try {
@@ -180,7 +199,7 @@ function Preview({
       } catch {
         if (!abort.signal.aborted) load(false);
       }
-    }, 450);
+    }, 140);
 
     const hide = () => {
       if (document.hidden) hardStop();
@@ -238,11 +257,6 @@ function Preview({
 
   const playPreviewVideo = (e) => {
     const v = e.currentTarget;
-    if (canSeekScene(v)) {
-      try {
-        v.currentTime = sceneTime(v.duration, 0);
-      } catch {}
-    }
     v.play().catch(() => {
       load(false);
       show(false);
@@ -269,10 +283,7 @@ function Preview({
       <button
         className="cardOpen"
         aria-label={movie.title}
-        onClick={() => {
-          hardStop();
-          open("info", movie);
-        }}
+        onClick={() => openWithHandoff("info")}
       ></button>
       <div>
         {art ? (
@@ -319,10 +330,7 @@ function Preview({
           >
             <div
               className="nfStage"
-              onClick={() => {
-                hardStop();
-                open("info", movie);
-              }}
+              onClick={() => openWithHandoff("info")}
             >
               {(movie.backdrop || art) && (
                 <img alt="" decoding="async" src={movie.backdrop || art} />
@@ -333,7 +341,7 @@ function Preview({
                   className={ready ? "ready" : ""}
                   muted
                   playsInline
-                  preload="metadata"
+                  preload="auto"
                   crossOrigin="anonymous"
                   aria-hidden="true"
                   onLoadedMetadata={playPreviewVideo}
@@ -392,8 +400,7 @@ function Preview({
                   aria-label={"Mais detalhes de " + movie.title}
                   onClick={(e) => {
                     e.stopPropagation();
-                    hardStop();
-                    open("info", movie);
+                    openWithHandoff("info");
                   }}
                 >
                   <ChevronDown size={18} />
@@ -432,12 +439,17 @@ function Preview({
 
 export function ModalPreview({ movie }) {
   const videoRef = useRef(null);
+  const handoffRef = useRef(null);
   const [failedArt, setFailedArt] = useState([]);
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sound, setSound] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
-  const [sceneIdx, setSceneIdx] = useState(0);
+  const [sceneIdx, setSceneIdx] = useState(() => {
+    const h = takePreviewHandoff(movie.id);
+    handoffRef.current = h;
+    return h ? h.sceneIdx : 0;
+  });
   const art = [movie.backdrop, movie.poster].find(
     (url) => url && !failedArt.includes(url),
   );
@@ -458,12 +470,17 @@ export function ModalPreview({ movie }) {
     }
   };
 
+  const prevMovieId = useRef(movie.id);
   useEffect(() => {
+    if (prevMovieId.current === movie.id) return;
+    prevMovieId.current = movie.id;
+    const h = takePreviewHandoff(movie.id);
+    handoffRef.current = h;
     setReady(false);
     setLoading(false);
     setVideoFailed(false);
     setSound(false);
-    setSceneIdx(0);
+    setSceneIdx(h ? h.sceneIdx : 0);
     setFailedArt([]);
   }, [movie.id]);
 
@@ -540,14 +557,25 @@ export function ModalPreview({ movie }) {
           muted={!sound}
           playsInline
           loop
-          preload="metadata"
+          preload="auto"
           crossOrigin="anonymous"
           aria-hidden="true"
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
-            if (canSeekScene(v)) {
+            const h = handoffRef.current;
+            handoffRef.current = null;
+            if (
+              h &&
+              h.currentTime > 0 &&
+              Number.isFinite(v.duration) &&
+              h.currentTime < v.duration - 5
+            ) {
               try {
-                v.currentTime = sceneTime(v.duration, 0);
+                v.currentTime = h.currentTime;
+              } catch {}
+            } else if (h && h.sceneIdx > 0 && canSeekScene(v)) {
+              try {
+                v.currentTime = sceneTime(v.duration, h.sceneIdx);
               } catch {}
             }
             v.play().catch(() => {

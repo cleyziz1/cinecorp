@@ -139,73 +139,19 @@ export function Filters({ value, set, films, reset }) {
     </div>
   );
 }
-export function Details({ film, entry, patch, history, related, open }) {
-  const mins = film.minutes || Math.round(entry.duration / 60);
-  const end = mins
-    ? new Date(
-        Date.now() +
-          Math.max(0, mins * 60 - (entry.resume ? entry.position : 0)) * 1000,
-      )
-    : null;
+export function Details({ related, open }) {
+  if (!related?.length) return null;
   return (
     <div className="moreFilm">
-      <small>
-        {[
-          collection(film),
-          film.originalTitle !== film.title && film.originalTitle,
-          film.originalLanguage?.toUpperCase(),
-          entry.height && entry.height + "p",
-          entry.audio,
-          entry.stamp &&
-            "Visto em " + new Date(entry.stamp).toLocaleDateString("pt-BR"),
-          end &&
-            "Termina às " +
-              end.toLocaleTimeString("pt-BR", {
-                hour: "2-digit",
-                minute: "2-digit",
-              }),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </small>
-      <div className="miniActions">
-        {[
-          [1, "Gostei"],
-          [-1, "Não gostei"],
-        ].map(([n, label]) => (
-          <button
-            key={n}
-            aria-pressed={entry.vote === n}
-            onClick={() => patch(film.id, { vote: entry.vote === n ? 0 : n })}
-          >
-            {label}
+      <h3>Filmes semelhantes</h3>
+      <div className="similar">
+        {related.map((m) => (
+          <button key={m.id} onClick={() => open("info", m)}>
+            {m.poster && <img src={m.poster} alt="" loading="lazy" />}
+            {m.title}
           </button>
         ))}
-        <button
-          aria-pressed={entry.done}
-          onClick={() => history(film, !entry.done)}
-        >
-          {entry.done ? "✓ Assistido" : "Marcar como assistido"}
-        </button>
-        {entry.started && (
-          <button onClick={() => history(film, false)}>
-            Remover do histórico
-          </button>
-        )}
       </div>
-      {!!related.length && (
-        <>
-          <h3>Filmes semelhantes</h3>
-          <div className="similar">
-            {related.map((m) => (
-              <button key={m.id} onClick={() => open("info", m)}>
-                {m.poster && <img src={m.poster} alt="" loading="lazy" />}
-                {m.title}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
     </div>
   );
 }

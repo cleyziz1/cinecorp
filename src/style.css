@@ -1057,6 +1057,32 @@ center .primary {
   background: #484850;
   color: white;
 }
+.authEntry {
+  padding: 0 18px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  transition: filter 0.16s, transform 0.16s;
+}
+.authEntry:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.memberGate {
+  min-height: 62vh;
+  display: grid;
+  place-items: center;
+}
+.memberGate center {
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 .authTabs {
   align-self: stretch;
   margin-right: 44px;

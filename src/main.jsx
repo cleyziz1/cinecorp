@@ -303,8 +303,7 @@ function SiteHeader({ page, go, open, user }) {
         {[
           "Início",
           "Filmes",
-          "Minha lista",
-          "Lives",
+          ...(user ? ["Minha lista", "Lives"] : []),
           "Animes",
           ...(SeriesPage ? ["Séries"] : []),
           "Assistir junto",
@@ -320,25 +319,37 @@ function SiteHeader({ page, go, open, user }) {
         ))}
       </nav>
       <div className="tools">
-        <button
-          title="Novidades, preferências e tempo assistido"
-          aria-label="Seu CineCorp"
-          onClick={() => open("pulse")}
-        >
-          <History size={21} />
-        </button>
+        {user && (
+          <button
+            title="Novidades, preferências e tempo assistido"
+            aria-label="Seu CineCorp"
+            onClick={() => open("pulse")}
+          >
+            <History size={21} />
+          </button>
+        )}
         <button aria-label="Pesquisar" onClick={() => go("Busca")}>
           <Search />
         </button>
         <i />
-        <button
-          className="profile"
-          aria-label={user ? "Minha conta" : "Entrar ou criar conta"}
-          onClick={() => open(user ? "profile" : "login")}
-        >
-          <Avatar n={user?.avatar} />
-          <ChevronDown size={16} />
-        </button>
+        {user ? (
+          <button
+            className="profile"
+            aria-label="Minha conta"
+            onClick={() => open("profile")}
+          >
+            <Avatar n={user.avatar} />
+            <ChevronDown size={16} />
+          </button>
+        ) : (
+          <button
+            className="profile authEntry"
+            aria-label="Entrar ou criar conta"
+            onClick={() => open("login")}
+          >
+            Entrar
+          </button>
+        )}
       </div>
     </header>
   );
@@ -690,8 +701,16 @@ function App() {
   const shelfRef = useRef(shelf);
   shelfRef.current = shelf;
   const toggleFavorite = useCallback(
-    (id) => patch(id, { favorite: !shelfRef.current[id]?.favorite }),
-    [patch],
+    (id) => {
+      if (!user) {
+        const movie = byId.get(id);
+        if (movie) open("info", movie);
+        else open("login");
+        return;
+      }
+      patch(id, { favorite: !shelfRef.current[id]?.favorite });
+    },
+    [patch, user, byId],
   );
   const keep = films.filter((m) => {
     const s = status(m);
@@ -838,7 +857,7 @@ function App() {
   // Só o endereço de entrada pode abrir uma ficha ou sala após a carga remota.
   const entry = useRef(location.href);
   useEffect(() => {
-    if (!entry.current || entry.current !== location.href) return;
+    if (!resolved || !entry.current || entry.current !== location.href) return;
     const linked = byId.get(new URLSearchParams(location.search).get("filme"));
     if (linked && !location.hash) {
       open("info", linked);
@@ -857,7 +876,7 @@ function App() {
       preparePlan(movie);
       show("room");
     }
-  }, [films]);
+  }, [films, resolved, user]);
   useEffect(() => {
     if (modal === "play" && resolved && !user) {
       saveAfter({
@@ -873,14 +892,22 @@ function App() {
   }, [modal, resolved, user, film, restart, room]);
   function open(type, m = film, opts = {}) {
     entry.current = null;
-    if (type === "play" && !user && !opts.authorized) {
+    if (
+      !user &&
+      !opts.authorized &&
+      (type === "play" || type === "info" || type === "room" || type === "pulse")
+    ) {
       if (!modal) focusReturn.current = document.activeElement;
-      saveAfter({
-        type: "play",
-        movie: m,
-        restart: !!opts.restart,
-        roomKey: opts.roomKey ?? (location.hash && room ? room : ""),
-      });
+      if (type === "pulse") {
+        saveAfter(null);
+      } else {
+        saveAfter({
+          type,
+          movie: m,
+          restart: !!opts.restart,
+          roomKey: opts.roomKey ?? (location.hash && room ? room : ""),
+        });
+      }
       pinCatalog(null);
       select(m);
       show("login");
@@ -924,6 +951,10 @@ function App() {
   }
   const scroll = useRef(new Map());
   function go(p, destination = "") {
+    if (!user && (p === "Lives" || p === "Minha lista")) {
+      open("login");
+      return;
+    }
     setTarget(destination);
     scroll.current.set(page, window.scrollY);
     close();
@@ -999,6 +1030,10 @@ function App() {
           });
           return;
         }
+        if (intent.type === "info") {
+          open("info", intent.movie, { authorized: true });
+          return;
+        }
         if (intent.type === "room") {
           open("room", intent.movie, { authorized: true });
           return;
@@ -1015,15 +1050,15 @@ function App() {
     const s = status(m);
     return (
       <Preview
-        favorite={s.favorite}
-        toggleFavorite={toggleFavorite}
+        favorite={user ? s.favorite : false}
+        toggleFavorite={user ? toggleFavorite : null}
         key={m.id}
         movie={m}
         open={open}
         disabled={!!modal}
       >
         {rank && <span className="chartRank">{rank}</span>}
-        {!!s.saved && <Bookmark className="flag" fill="currentColor" />}
+        {user && !!s.saved && <Bookmark className="flag" fill="currentColor" />}
         <span className="hover">
           <Play fill="white" />
           <span className="quickMeta">
@@ -1052,14 +1087,16 @@ function App() {
           <Play size={21} fill="currentColor" />
           {progress.includes(m) ? "Continuar" : "Assistir agora"}
         </button>
-        <button
-          className="secondary"
-          aria-pressed={!!status(m).saved}
-          onClick={() => save(m)}
-        >
-          <Saved />
-          Minha lista
-        </button>
+        {user && (
+          <button
+            className="secondary"
+            aria-pressed={!!status(m).saved}
+            onClick={() => save(m)}
+          >
+            <Saved />
+            Minha lista
+          </button>
+        )}
         {detail && status(m).resume && (
           <button
             className="secondary"
@@ -1097,12 +1134,32 @@ function App() {
         </>
       )}
       {page === "Lives" ? (
-        <Lives
-          key={(user?.id || "guest") + ":" + target}
-          webItems={webItems}
-          replaceWeb={replaceWeb}
-          initialKey={target}
-        />
+        user ? (
+          <Lives
+            key={(user?.id || "guest") + ":" + target}
+            webItems={webItems}
+            replaceWeb={replaceWeb}
+            initialKey={target}
+          />
+        ) : (
+          <main className="catalog memberGate">
+            <center>
+              <h1>Lives exclusivas para membros</h1>
+              <p>
+                Entre ou crie uma conta gratuita no CineCorp para acompanhar e
+                participar das lives.
+              </p>
+              <div className="actions" style={{ justifyContent: "center" }}>
+                <button className="primary" onClick={() => open("login")}>
+                  Entrar
+                </button>
+                <button className="secondary" onClick={() => open("register")}>
+                  Criar conta
+                </button>
+              </div>
+            </center>
+          </main>
+        )
       ) : page === "Séries" && SeriesPage ? (
         <Suspense fallback={<p role="status">Carregando séries…</p>}>
           <SeriesPage
@@ -1132,13 +1189,13 @@ function App() {
             <Row
               name="Continuar assistindo"
               Icon={History}
-              items={progress}
+              items={user ? progress : []}
               card={card}
             />
             <Row
               name="Minha lista"
               Icon={Bookmark}
-              items={keep}
+              items={user ? keep : []}
               card={card}
               more={() => go("Minha lista")}
             />
@@ -1414,16 +1471,18 @@ function App() {
           )}
         </main>
       )}
-      <EventNotice
-        items={webItems}
-        replace={replaceWeb}
-        hidden={
-          !!modal ||
-          (page === "Lives" && !!location.hash) ||
-          (page === "Animes" && !!location.hash)
-        }
-        open={(key) => go("Lives", key)}
-      />
+      {user && (
+        <EventNotice
+          items={webItems}
+          replace={replaceWeb}
+          hidden={
+            !!modal ||
+            (page === "Lives" && !!location.hash) ||
+            (page === "Animes" && !!location.hash)
+          }
+          open={(key) => go("Lives", key)}
+        />
+      )}
       <footer>
         {InstallPage && (
           <button onClick={() => go("Instalar")}>Instalar CineCorp</button>
@@ -1651,7 +1710,9 @@ function App() {
                           ? "Minha lista"
                           : pending.type === "room"
                             ? "Assistir junto"
-                            : "Acesso para membros"}
+                            : pending.type === "info"
+                              ? "Exclusivo para membros"
+                              : "Acesso para membros"}
                       </span>
                       <strong>{pending.movie.title}</strong>
                       <small>
@@ -1659,7 +1720,9 @@ function App() {
                           ? "Entre ou crie uma conta para salvar este filme."
                           : pending.type === "room"
                             ? "Entre ou crie uma conta para entrar na sala."
-                            : "Entre ou crie uma conta para assistir agora."}
+                            : pending.type === "info"
+                              ? "Entre ou crie uma conta para ver detalhes e assistir."
+                              : "Entre ou crie uma conta para assistir agora."}
                       </small>
                     </div>
                   </div>

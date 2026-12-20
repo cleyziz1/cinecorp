@@ -326,16 +326,18 @@ function Preview({
         )}
         {children}
       </div>
-      <button
-        className="quickStar"
-        aria-label={
-          (favorite ? "Remover dos favoritos: " : "Favoritar: ") + movie.title
-        }
-        aria-pressed={!!favorite}
-        onClick={handleFavorite}
-      >
-        <Star size={21} fill={favorite ? "currentColor" : "none"} />
-      </button>
+      {toggleFavorite && (
+        <button
+          className="quickStar"
+          aria-label={
+            (favorite ? "Remover dos favoritos: " : "Favoritar: ") + movie.title
+          }
+          aria-pressed={!!favorite}
+          onClick={handleFavorite}
+        >
+          <Star size={21} fill={favorite ? "currentColor" : "none"} />
+        </button>
+      )}
       <b>{movie.title}</b>
       <small>
         {movie.year && movie.year + " · "}

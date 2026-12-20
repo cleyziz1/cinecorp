@@ -415,6 +415,56 @@ h2 svg {
   gap: var(--gap);
   padding: 16px var(--pad) 20px;
 }
+.railWrap {
+  position: relative;
+}
+.railArrow {
+  position: absolute;
+  top: 16px;
+  bottom: 70px;
+  width: clamp(42px, 4.4vw, 68px);
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(90deg, rgba(9, 9, 11, 0.82), transparent);
+  opacity: 0.58;
+  transition:
+    opacity 0.2s ease,
+    color 0.2s ease,
+    background 0.2s ease;
+}
+.railArrow.prev {
+  left: 0;
+  background: linear-gradient(90deg, rgba(9, 9, 11, 0.86) 25%, transparent);
+}
+.railArrow.next {
+  right: 0;
+  background: linear-gradient(270deg, rgba(9, 9, 11, 0.86) 25%, transparent);
+}
+.railWrap:hover .railArrow:not(:disabled),
+.railArrow:focus-visible {
+  opacity: 1;
+}
+.railArrow:hover:not(:disabled) {
+  color: var(--accent);
+}
+.railArrow:hover:not(:disabled) svg {
+  transform: scale(1.16);
+}
+.railArrow svg {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.85));
+}
+.railArrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 720px) {
+  .railArrow {
+    display: none;
+  }
+}
 .rail {
   display: grid;
   grid-auto-flow: column;

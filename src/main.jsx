@@ -240,40 +240,48 @@ function Row({ name, Icon, items, card, more }) {
               Ver todos <ChevronRight size={16} />
             </button>
           )}
-          <button
-            aria-label="Rolar para trás"
-            disabled={edge.start}
-            onClick={() => slide(-1)}
-          >
-            <ChevronLeft />
-          </button>
-          <button
-            aria-label="Rolar para frente"
-            disabled={edge.end}
-            onClick={() => slide(1)}
-          >
-            <ChevronRight />
-          </button>
         </div>
       </div>
-      <div
-        className={
-          "rail" +
-          (edge.start ? " at-start" : "") +
-          (edge.end ? " at-end" : "") +
-          (!edge.scroll ? " no-scroll" : "")
-        }
-        ref={rail}
-        onScroll={updateEdge}
-      >
-        {items.map((m, i) =>
-          card(
-            m,
-            name === "Top 10 por nota" || name === "Em alta · 7 dias"
-              ? i + 1
-              : null,
-          ),
-        )}
+      <div className="railWrap">
+        <button
+          type="button"
+          className="railArrow prev"
+          aria-label="Rolar para trás"
+          disabled={edge.start}
+          hidden={!edge.scroll}
+          onClick={() => slide(-1)}
+        >
+          <ChevronLeft size={30} />
+        </button>
+        <div
+          className={
+            "rail" +
+            (edge.start ? " at-start" : "") +
+            (edge.end ? " at-end" : "") +
+            (!edge.scroll ? " no-scroll" : "")
+          }
+          ref={rail}
+          onScroll={updateEdge}
+        >
+          {items.map((m, i) =>
+            card(
+              m,
+              name === "Top 10 por nota" || name === "Em alta · 7 dias"
+                ? i + 1
+                : null,
+            ),
+          )}
+        </div>
+        <button
+          type="button"
+          className="railArrow next"
+          aria-label="Rolar para frente"
+          disabled={edge.end}
+          hidden={!edge.scroll}
+          onClick={() => slide(1)}
+        >
+          <ChevronRight size={30} />
+        </button>
       </div>
     </section>
   ) : null;
@@ -776,7 +784,9 @@ function App() {
   );
   const next = useMemo(() => {
     if (film?.isAnime && film.animeId) {
-      const anime = (animesData.animes || []).find((a) => a.id === film.animeId);
+      const anime = (animesData.animes || []).find(
+        (a) => a.id === film.animeId,
+      );
       const eps = anime?.episodes || [];
       const idx = eps.findIndex((e) => e.id === film.id);
       if (idx >= 0 && idx + 1 < eps.length) {
@@ -950,7 +960,10 @@ function App() {
     if (
       !user &&
       !opts.authorized &&
-      (type === "play" || type === "info" || type === "room" || type === "pulse")
+      (type === "play" ||
+        type === "info" ||
+        type === "room" ||
+        type === "pulse")
     ) {
       if (!modal) focusReturn.current = document.activeElement;
       if (type === "pulse") {

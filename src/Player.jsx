@@ -1371,6 +1371,7 @@ export default function Player({
         <Timeline
           key={source}
           src={endpoint + "/api/play/" + source + "/storyboard.jpg"}
+          videoRef={ref}
           time={time}
           duration={duration}
           disabled={!canControl || !!waitingForFilm}

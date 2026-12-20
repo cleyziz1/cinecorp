@@ -98,7 +98,6 @@ export default function Player({
     return fullHd?.key || movie.id;
   });
   const [detached, setDetached] = use(false);
-  usePlaybackHealth(ref, options.private || detached ? null : health, movie.id, movie.title, source, room, drift);
   const tried = useRef(new Set([source]));
   const [remaining, toggleRemaining] = use(false);
   const [choosing, setChoosing] = use(false);
@@ -161,6 +160,15 @@ export default function Player({
     reconnect = useRef(),
     host = useRef(!room),
     timer = useRef();
+  usePlaybackHealth(
+    ref,
+    options.private || detached ? null : health,
+    movie.id,
+    movie.title,
+    source,
+    room,
+    drift,
+  );
   useViewing(ref, room, patch, options.private, movie.id, playbackSignal);
   const [playing, play] = use(false),
     [offline, disconnected] = use(false),

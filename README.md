@@ -4,7 +4,7 @@ Projeto independente em React, Vite, Three.js, Fastify e SQLite. Use o arquivo *
 
 ## Uso
 
-A aba Séries oferece temporadas, favoritos, marcações e retomada por perfil neste navegador. Para instalar o CineCorp, use o botão no rodapé. Consulte o [guia de séries e instalação](docs/series-web.md).
+A aba Séries organiza o conteúdo da pasta Séries no Drive. Abra uma pasta por título e use subpastas de temporada ou arquivos com códigos como S02E03. Para instalar o CineCorp, use o botão no rodapé. Consulte o [guia de séries e instalação](docs/series-web.md).
 
 Os destaques da página inicial alternam a cada sete segundos. Use os controles para pausar, retomar ou escolher um filme. A rotação para enquanto a aba ou o destaque estão fora de vista, quando há uma janela aberta ou durante a navegação pelo teclado na ficha. A rotação começa automaticamente, mesmo com redução de movimento (sem animação nesse modo). A página consulta o catálogo a cada minuto enquanto visível. Os filmes novos com arte entram após o destaque atual. Os pontos mostram grupos de sete, e as setas percorrem todo o conjunto.
 
@@ -180,7 +180,7 @@ A fileira semanal cruza a primeira página de tendências mundiais do TMDB com I
 
 Em **Lives → Minha programação**, abra M3U/TXT de até 256 KB ou cole links HTTPS autorizados do YouTube, Twitch e Kick. Use #EXTINF com group-title para informar o grupo e o nome. A importação aceita até 100 entradas únicas e a fila comporta a atual mais 20. Não conecta painéis IPTV, não busca listas remotas e não aceita mídia arbitrária. Os horários de eventos são manuais, no horário local. Os avisos dependem da aba aberta e podem atrasar em segundo plano. Recarregar ou trocar de conta limpa a lista e os lembretes. A busca inclui as entradas importadas e episódios dos animes locais.
 
-Os pontos de integração opcionais são src/series/SeriesPage.jsx, src/series/search.js e src/install/InstallPage.jsx. O build inclui as páginas apenas quando os módulos estiverem presentes. Os testes de navegador locais rodam com node --test qa/sources.test.mjs depois do build.
+A busca geral consulta o mesmo índice do Drive que src/series/SeriesPage.jsx. O build carrega a página de instalação por src/install/InstallPage.jsx. Após o build, execute node qa/browser-series.mjs e node --test qa/sources.test.mjs.
 
 ## Compatibilidade de vídeo e resolução
 

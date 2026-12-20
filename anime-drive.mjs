@@ -668,15 +668,20 @@ export async function scanAnimes(
         },
       );
       // Busca capa/sinopse automaticamente quando a pasta não tem capa.jpg local
+      // ou quando o cache ainda não possui tmdbId (para buscar capas/títulos dos episódios)
+      const needsMetaRefresh =
+        !cachedMeta ||
+        Date.now() - (cachedMeta.at || 0) >= 86400000 ||
+        (cachedMeta.source === "TMDB" && !cachedMeta.tmdbId);
       if (
         !scanned.anime.poster ||
         !scanned.anime.overview ||
-        !scanned.anime.year
+        !scanned.anime.year ||
+        (needsMetaRefresh && !scanned.anime.tmdbId)
       ) {
-        const fetched =
-          cachedMeta && Date.now() - (cachedMeta.at || 0) < 86400000
-            ? cachedMeta
-            : await fetchAnimeMetadata(cleanName, env);
+        const fetched = !needsMetaRefresh
+          ? cachedMeta
+          : await fetchAnimeMetadata(cleanName, env);
         if (fetched) {
           metaCache[item.id] = { ...fetched, at: Date.now() };
           if (!scanned.anime.poster && fetched.poster) {

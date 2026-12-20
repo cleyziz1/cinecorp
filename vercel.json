@@ -28,6 +28,14 @@
       "destination": "https://cinecorp.cz-santosf.workers.dev/api/catalog"
     },
     {
+      "source": "/api/animes",
+      "destination": "https://cinecorp.cz-santosf.workers.dev/api/animes"
+    },
+    {
+      "source": "/api/anime-cover/:id",
+      "destination": "https://cinecorp.cz-santosf.workers.dev/api/anime-cover/:id"
+    },
+    {
       "source": "/api/play/:id/plan",
       "destination": "https://cinecorp.cz-santosf.workers.dev/api/play/:id/plan"
     },

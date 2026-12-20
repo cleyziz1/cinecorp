@@ -347,7 +347,7 @@
 .bar .qualityPopover button.selected small {
   color: #ffb09c;
 }
-.bar .qualityMenu + select {
+.bar .qualityMenu ~ select {
   margin-left: 0;
 }
 .player.hidden .qualityPopover {

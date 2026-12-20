@@ -20,6 +20,37 @@ export function versionConflict(m) {
 }
 export function enrich(items) {
   return items.map((m) => {
+    // Edição de 155 minutos, TMDB 438631. Preserva a capa escolhida no painel.
+    if (
+      m.id === "948ffe8cad64" &&
+      !m.poster &&
+      m.year === "2021" &&
+      m.minutes === 155
+    ) {
+      m = {
+        ...m,
+        title: "Duna",
+        originalTitle: m.originalTitle || "Dune",
+        year: "2021",
+        genres: m.genres?.length ? m.genres : ["Ficção científica", "Aventura"],
+        rating: m.rating || "7.8",
+        poster:
+          "https://image.tmdb.org/t/p/w500/d5NXSklXo0qyIYkgV94XAgMIckC.jpg",
+        backdrop:
+          m.backdrop ||
+          "https://image.tmdb.org/t/p/w1280/lzWHmYdfeFiMIY4JaMmtR7GEli3.jpg",
+        overview:
+          !m.overview || m.overview === "Sinopse em processamento."
+            ? "Em um futuro distante, Paul Atreides viaja ao perigoso planeta deserto de Arrakis para garantir o futuro de sua família e de seu povo em meio ao conflito pela especiaria mais valiosa do universo."
+            : m.overview,
+        extra: {
+          ...(m.extra || {}),
+          director: m.extra?.director || "Denis Villeneuve",
+          saga: m.extra?.saga || "Duna: Coleção",
+          tmdb: m.extra?.tmdb || "438631",
+        },
+      };
+    }
     // Edição de 119 minutos, TMDB 530915. Preserva a capa escolhida no painel.
     if (
       m.id === "13310885f126" &&

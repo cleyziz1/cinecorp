@@ -2,28 +2,33 @@ import { Star, Volume2, VolumeX } from "lucide-react";
 import { getPlan, preparePlan } from "./playbackPlan";
 import React, { memo, useEffect, useRef, useState } from "react";
 import { mediaOrigin } from "./settings";
-import { trailerId } from "./Trailer";
-import { youtube } from "./Lives";
 
 const origin = mediaOrigin(location.origin);
-const TRAILER_START = 18;
 const SCENE_POINTS = [0.18, 0.38, 0.58, 0.78];
 
-function sceneTime(duration, index) {
+function sceneTime(duration, index, customScenes) {
+  if (Array.isArray(customScenes) && customScenes.length > 0) {
+    const t = Number(customScenes[index % customScenes.length]);
+    if (Number.isFinite(t) && t >= 0) {
+      return Number.isFinite(duration) && duration > 0
+        ? Math.min(Math.max(0, duration - 5), t)
+        : t;
+    }
+  }
   if (!Number.isFinite(duration) || duration <= 0) return 0;
   const target = duration * SCENE_POINTS[index % SCENE_POINTS.length];
   if (duration < 60) return Math.min(duration * 0.5, target);
   return Math.max(30, Math.min(duration - 30, target));
 }
 
-// Pré-aquece a API do YouTube uma única vez para acelerar o primeiro hover.
-let ytWarmed = false;
-function warmYoutube() {
-  if (ytWarmed) return;
-  ytWarmed = true;
-  youtube().catch(() => {
-    ytWarmed = false;
-  });
+function getDirectPreviewUrl(movie) {
+  const url = movie.previewUrl || movie.extra?.previewUrl;
+  return typeof url === "string" && /^(https?:\/\/|\/)/.test(url) ? url : "";
+}
+
+function getCustomScenes(movie) {
+  const scenes = movie.previewScenes || movie.extra?.previewScenes;
+  return Array.isArray(scenes) && scenes.length > 0 ? scenes : null;
 }
 
 const previewUrlCache = new Map();
@@ -76,7 +81,6 @@ function Preview({
   toggleFavorite,
 }) {
   const videoRef = useRef(null);
-  const ytHostRef = useRef(null);
   const initialSeekRef = useRef(false);
   const scrollAnchor = useRef({ y: 0, x: 0 });
   const [failed, mark] = useState([]);
@@ -86,44 +90,39 @@ function Preview({
   const [active, set] = useState(false);
   const [loading, load] = useState(false);
   const [ready, show] = useState(false);
-  const [trailerReady, setTrailerReady] = useState(false);
-  const [trailerFailed, setTrailerFailed] = useState(false);
   const [sceneIdx, setSceneIdx] = useState(0);
 
-  const ytId = trailerId(movie);
-  const canUseTrailer = !!ytId && !trailerFailed && !disabled;
-  const canStreamDrive =
-    (!ytId || trailerFailed) &&
-    !movie.avi &&
-    movie.roomDirect !== false &&
+  const directPreviewUrl = getDirectPreviewUrl(movie);
+  const customScenes = getCustomScenes(movie);
+  const sceneCount = customScenes ? customScenes.length : SCENE_POINTS.length;
+  const canStream =
+    (!!directPreviewUrl || (!movie.avi && movie.roomDirect !== false)) &&
     !disabled;
-  const canPreview = canUseTrailer || canStreamDrive;
 
   useEffect(() => {
-    if (!active || !canStreamDrive || !ready || disabled) {
+    if (!active || !ready || disabled || directPreviewUrl) {
       setSceneIdx(0);
       return;
     }
     const id = setInterval(() => {
       setSceneIdx((i) => {
-        const next = (i + 1) % SCENE_POINTS.length;
+        const next = (i + 1) % sceneCount;
         const v = videoRef.current;
         if (canSeekScene(v)) {
           try {
-            v.currentTime = sceneTime(v.duration, next);
+            v.currentTime = sceneTime(v.duration, next, customScenes);
           } catch {}
         }
         return next;
       });
     }, 3500);
     return () => clearInterval(id);
-  }, [active, canStreamDrive, ready, disabled]);
+  }, [active, ready, disabled, directPreviewUrl, sceneCount, customScenes]);
 
   const stop = () => {
     initialSeekRef.current = false;
     load(false);
     show(false);
-    setTrailerReady(false);
     setSceneIdx(0);
     set(false);
     const v = videoRef.current;
@@ -135,16 +134,47 @@ function Preview({
   };
 
   const openWithHandoff = (target) => {
-    if (ready && canStreamDrive) {
-      savePreviewHandoff(movie.id, sceneIdx, videoRef.current);
-    }
+    if (ready) savePreviewHandoff(movie.id, sceneIdx, videoRef.current);
     stop();
     open(target, movie);
   };
 
   useEffect(() => {
-    if (!active || !canPreview) return;
+    if (!active || !canStream) return;
+    const abort = new AbortController();
+    const route = "/api/play/" + movie.id;
+    let stallTimer;
     scrollAnchor.current = { y: window.scrollY, x: window.scrollX };
+
+    const attach = (src) => {
+      const target = videoRef.current;
+      if (!target || abort.signal.aborted) return;
+      target.src = src;
+    };
+
+    load(true);
+    stallTimer = setTimeout(() => load(false), 4500);
+
+    if (directPreviewUrl) {
+      attach(directPreviewUrl);
+    } else {
+      const cached = getCachedPreviewUrl(movie.id);
+      if (cached) {
+        attach(cached);
+      } else {
+        getPlan(movie.id)
+          .then((plan) => {
+            if (abort.signal.aborted) return;
+            if (plan.converting || plan.drivePending) return load(false);
+            const url = origin + route + (plan.compat ? "/compat.mp4" : "");
+            cachePreviewUrl(movie.id, url);
+            attach(url);
+          })
+          .catch(() => {
+            if (!abort.signal.aborted) load(false);
+          });
+      }
+    }
 
     const hide = () => {
       if (document.hidden) stop();
@@ -169,113 +199,6 @@ function Preview({
       passive: true,
       capture: true,
     });
-
-    if (canUseTrailer) {
-      let disposed = false;
-      let player;
-      const failTimer = setTimeout(() => {
-        if (!disposed) setTrailerFailed(true);
-      }, 9000);
-      youtube()
-        .then((YT) => {
-          if (disposed || !ytHostRef.current) return;
-          const node = document.createElement("div");
-          ytHostRef.current.replaceChildren(node);
-          player = new YT.Player(node, {
-            host: "https://www.youtube-nocookie.com",
-            videoId: ytId,
-            width: "100%",
-            height: "100%",
-            playerVars: {
-              origin: location.origin,
-              autoplay: 1,
-              mute: 1,
-              playsinline: 1,
-              controls: 0,
-              rel: 0,
-              modestbranding: 1,
-              iv_load_policy: 3,
-              disablekb: 1,
-              fs: 0,
-              start: TRAILER_START,
-              end: 95,
-              loop: 1,
-              playlist: ytId,
-            },
-            events: {
-              onReady: ({ target }) => {
-                if (disposed) return;
-                target.mute();
-                target.playVideo();
-                const frame = target.getIframe();
-                if (frame) {
-                  frame.tabIndex = -1;
-                  frame.title = "";
-                }
-              },
-              onStateChange: ({ data }) => {
-                if (disposed) return;
-                // Só revela o iframe quando o vídeo realmente começou a reproduzir (sem tela preta).
-                if (data === 1) {
-                  clearTimeout(failTimer);
-                  setTrailerReady(true);
-                }
-              },
-              onAutoplayBlocked: () => {
-                if (!disposed) setTrailerFailed(true);
-              },
-              onError: () => {
-                if (!disposed) setTrailerFailed(true);
-              },
-            },
-          });
-        })
-        .catch(() => {
-          if (!disposed) setTrailerFailed(true);
-        });
-      return () => {
-        disposed = true;
-        clearTimeout(failTimer);
-        document.removeEventListener("visibilitychange", hide);
-        window.removeEventListener("blur", stop);
-        window.removeEventListener("resize", onResize);
-        window.removeEventListener("scroll", onScroll, { capture: true });
-        try {
-          player?.destroy();
-        } catch {}
-      };
-    }
-
-    const abort = new AbortController();
-    const route = "/api/play/" + movie.id;
-    let stallTimer;
-
-    const attach = (src) => {
-      const target = videoRef.current;
-      if (!target || abort.signal.aborted) return;
-      target.src = src;
-    };
-
-    load(true);
-    stallTimer = setTimeout(() => load(false), 4500);
-
-    const cached = getCachedPreviewUrl(movie.id);
-    if (cached) {
-      attach(cached);
-    } else {
-      getPlan(movie.id)
-        .then((plan) => {
-          if (abort.signal.aborted) return;
-          if (plan.converting || plan.drivePending) return load(false);
-          const url = origin + route + (plan.compat ? "/compat.mp4" : "");
-          cachePreviewUrl(movie.id, url);
-          attach(url);
-        })
-        .catch(() => {
-          if (!abort.signal.aborted) load(false);
-        });
-    }
-
     return () => {
       clearTimeout(stallTimer);
       abort.abort();
@@ -290,33 +213,36 @@ function Preview({
         el.load();
       }
     };
-  }, [active, canPreview, canUseTrailer, ytId, movie.id]);
+  }, [active, canStream, directPreviewUrl, movie.id]);
 
   const handleEnter = (e) => {
     if (
-      canPreview &&
+      canStream &&
       e.pointerType !== "touch" &&
       !navigator.connection?.saveData &&
       matchMedia("(hover: hover)").matches
     ) {
-      if (canUseTrailer) warmYoutube();
-      else preparePlan(movie);
+      if (!directPreviewUrl) preparePlan(movie);
       set(true);
     }
   };
 
   const playPreviewVideo = (e) => {
     const v = e.currentTarget;
-    const target = sceneTime(v.duration, 0);
-    if (target > 0) {
-      initialSeekRef.current = true;
-      try {
-        v.currentTime = target;
-      } catch {
+    if (directPreviewUrl) {
+      initialSeekRef.current = false;
+    } else {
+      const target = sceneTime(v.duration, 0, customScenes);
+      if (target > 0) {
+        initialSeekRef.current = true;
+        try {
+          v.currentTime = target;
+        } catch {
+          initialSeekRef.current = false;
+        }
+      } else {
         initialSeekRef.current = false;
       }
-    } else {
-      initialSeekRef.current = false;
     }
     v.play().catch(() => {
       initialSeekRef.current = false;
@@ -330,11 +256,9 @@ function Preview({
     toggleFavorite(movie.id);
   };
 
-  const isPreviewing = (ready || trailerReady) && !disabled;
-
   return (
     <article
-      className={"card" + (isPreviewing ? " previewing" : "")}
+      className={"card" + (ready && !disabled ? " previewing" : "")}
       onPointerEnter={handleEnter}
       onPointerLeave={stop}
       onPointerCancel={stop}
@@ -356,28 +280,20 @@ function Preview({
         ) : (
           <span className="missing-cover">{movie.title}</span>
         )}
-        {active && canUseTrailer && (
-          <>
-            {movie.backdrop && !failed.includes(movie.backdrop) && (
-              <img
-                className="coverBackdrop"
-                src={movie.backdrop}
-                alt=""
-                decoding="async"
-                aria-hidden="true"
-              />
-            )}
-            <div
-              ref={ytHostRef}
-              className={"coverTrailer" + (trailerReady ? " ready" : "")}
-              aria-hidden="true"
-            />
-          </>
+        {active && movie.backdrop && !failed.includes(movie.backdrop) && (
+          <img
+            className="coverBackdrop"
+            src={movie.backdrop}
+            alt=""
+            decoding="async"
+            aria-hidden="true"
+          />
         )}
-        {active && canStreamDrive && (
+        {active && canStream && (
           <video
             ref={videoRef}
             muted
+            loop={!!directPreviewUrl}
             playsInline
             preload="auto"
             crossOrigin="anonymous"
@@ -406,12 +322,12 @@ function Preview({
             onEnded={stop}
           />
         )}
-        {loading && !ready && !canUseTrailer && (
+        {loading && !ready && (
           <span className="preview-wait" aria-hidden="true" />
         )}
-        {ready && canStreamDrive && !disabled && (
+        {ready && !directPreviewUrl && !disabled && (
           <div className="sceneBars" aria-hidden="true">
-            {SCENE_POINTS.map((_, i) => (
+            {Array.from({ length: sceneCount }, (_, i) => (
               <span key={i} className={i === sceneIdx ? "active" : ""} />
             ))}
           </div>
@@ -439,8 +355,6 @@ function Preview({
 
 export function ModalPreview({ movie }) {
   const videoRef = useRef(null);
-  const ytHostRef = useRef(null);
-  const ytPlayerRef = useRef(null);
   const handoffRef = useRef(null);
   const initialSeekRef = useRef(false);
   const [failedArt, setFailedArt] = useState([]);
@@ -448,34 +362,30 @@ export function ModalPreview({ movie }) {
   const [loading, setLoading] = useState(false);
   const [sound, setSound] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
-  const [trailerFailed, setTrailerFailed] = useState(false);
   const [sceneIdx, setSceneIdx] = useState(() => {
     const h = takePreviewHandoff(movie.id);
     handoffRef.current = h;
     return h ? h.sceneIdx : 0;
   });
 
+  const directPreviewUrl = getDirectPreviewUrl(movie);
+  const customScenes = getCustomScenes(movie);
+  const sceneCount = customScenes ? customScenes.length : SCENE_POINTS.length;
   const art = [movie.backdrop, movie.poster].find(
     (url) => url && !failedArt.includes(url),
   );
-  const reduced =
-    navigator.connection?.saveData ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const ytId = trailerId(movie);
-  const useTrailer = !!ytId && !trailerFailed && !reduced;
   const canStream =
-    !useTrailer &&
-    !movie.avi &&
-    movie.roomDirect !== false &&
+    (!!directPreviewUrl || (!movie.avi && movie.roomDirect !== false)) &&
     !videoFailed &&
-    !reduced;
+    !navigator.connection?.saveData &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const jumpScene = (idx) => {
     setSceneIdx(idx);
     const v = videoRef.current;
     if (canSeekScene(v)) {
       try {
-        v.currentTime = sceneTime(v.duration, idx);
+        v.currentTime = sceneTime(v.duration, idx, customScenes);
       } catch {}
     }
   };
@@ -490,111 +400,27 @@ export function ModalPreview({ movie }) {
     setReady(false);
     setLoading(false);
     setVideoFailed(false);
-    setTrailerFailed(false);
     setSound(false);
     setSceneIdx(h ? h.sceneIdx : 0);
     setFailedArt([]);
   }, [movie.id]);
 
-  // Trailer oficial via YouTube IFrame API (permite ativar/silenciar som)
   useEffect(() => {
-    if (!useTrailer) return;
-    let disposed = false;
-    let player;
-    const failTimer = setTimeout(() => {
-      if (!disposed) setTrailerFailed(true);
-    }, 10000);
-
-    youtube()
-      .then((YT) => {
-        if (disposed || !ytHostRef.current) return;
-        const node = document.createElement("div");
-        ytHostRef.current.replaceChildren(node);
-        player = new YT.Player(node, {
-          host: "https://www.youtube-nocookie.com",
-          videoId: ytId,
-          width: "100%",
-          height: "100%",
-          playerVars: {
-            origin: location.origin,
-            autoplay: 1,
-            mute: 1,
-            playsinline: 1,
-            controls: 0,
-            rel: 0,
-            modestbranding: 1,
-            iv_load_policy: 3,
-            start: TRAILER_START,
-            loop: 1,
-            playlist: ytId,
-          },
-          events: {
-            onReady: ({ target }) => {
-              if (disposed) return;
-              ytPlayerRef.current = target;
-              target.mute();
-              target.playVideo();
-            },
-            onStateChange: ({ data }) => {
-              if (disposed) return;
-              if (data === 1) {
-                clearTimeout(failTimer);
-                setReady(true);
-              }
-            },
-            onAutoplayBlocked: () => {
-              if (!disposed) setTrailerFailed(true);
-            },
-            onError: () => {
-              if (!disposed) setTrailerFailed(true);
-            },
-          },
-        });
-      })
-      .catch(() => {
-        if (!disposed) setTrailerFailed(true);
-      });
-
-    return () => {
-      disposed = true;
-      clearTimeout(failTimer);
-      ytPlayerRef.current = null;
-      try {
-        player?.destroy();
-      } catch {}
-    };
-  }, [useTrailer, ytId]);
-
-  useEffect(() => {
-    if (useTrailer) {
-      const p = ytPlayerRef.current;
-      if (!p) return;
-      try {
-        if (sound) p.unMute();
-        else p.mute();
-      } catch {}
-      return;
-    }
-    const el = videoRef.current;
-    if (el) el.muted = !sound;
-  }, [sound, ready, useTrailer]);
-
-  useEffect(() => {
-    if (!canStream || !ready) return;
+    if (!ready || directPreviewUrl) return;
     const id = setInterval(() => {
       setSceneIdx((i) => {
-        const next = (i + 1) % SCENE_POINTS.length;
+        const next = (i + 1) % sceneCount;
         const v = videoRef.current;
         if (canSeekScene(v)) {
           try {
-            v.currentTime = sceneTime(v.duration, next);
+            v.currentTime = sceneTime(v.duration, next, customScenes);
           } catch {}
         }
         return next;
       });
     }, 5000);
     return () => clearInterval(id);
-  }, [canStream, ready]);
+  }, [ready, directPreviewUrl, sceneCount, customScenes]);
 
   useEffect(() => {
     if (!canStream) return;
@@ -604,31 +430,35 @@ export function ModalPreview({ movie }) {
     let stallTimer;
     setLoading(true);
     stallTimer = setTimeout(() => setLoading(false), 4500);
-    const cached = getCachedPreviewUrl(movie.id);
-    if (cached) {
-      el.src = cached;
+    if (directPreviewUrl) {
+      el.src = directPreviewUrl;
     } else {
-      getPlan(movie.id)
-        .then((plan) => {
-          if (abort.signal.aborted) return;
-          if (plan.converting || plan.drivePending) {
-            setLoading(false);
-            return;
-          }
-          const url =
-            origin +
-            "/api/play/" +
-            movie.id +
-            (plan.compat ? "/compat.mp4" : "");
-          cachePreviewUrl(movie.id, url);
-          el.src = url;
-        })
-        .catch(() => {
-          if (!abort.signal.aborted) {
-            setLoading(false);
-            setVideoFailed(true);
-          }
-        });
+      const cached = getCachedPreviewUrl(movie.id);
+      if (cached) {
+        el.src = cached;
+      } else {
+        getPlan(movie.id)
+          .then((plan) => {
+            if (abort.signal.aborted) return;
+            if (plan.converting || plan.drivePending) {
+              setLoading(false);
+              return;
+            }
+            const url =
+              origin +
+              "/api/play/" +
+              movie.id +
+              (plan.compat ? "/compat.mp4" : "");
+            cachePreviewUrl(movie.id, url);
+            el.src = url;
+          })
+          .catch(() => {
+            if (!abort.signal.aborted) {
+              setLoading(false);
+              setVideoFailed(true);
+            }
+          });
+      }
     }
     return () => {
       abort.abort();
@@ -637,7 +467,12 @@ export function ModalPreview({ movie }) {
       el.removeAttribute("src");
       el.load();
     };
-  }, [movie.id, canStream]);
+  }, [movie.id, canStream, directPreviewUrl]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (el) el.muted = !sound;
+  }, [sound, ready]);
 
   return (
     <div className="modalPreview">
@@ -650,13 +485,6 @@ export function ModalPreview({ movie }) {
           onError={() => setFailedArt((prev) => [...prev, art])}
         />
       ) : null}
-      {useTrailer && (
-        <div
-          ref={ytHostRef}
-          className={"modalTrailerWrap" + (ready ? " ready" : "")}
-          aria-hidden="true"
-        />
-      )}
       {canStream && (
         <video
           ref={videoRef}
@@ -671,22 +499,30 @@ export function ModalPreview({ movie }) {
             const v = e.currentTarget;
             const h = handoffRef.current;
             handoffRef.current = null;
-            const target =
-              h &&
-              h.currentTime > 0 &&
-              Number.isFinite(v.duration) &&
-              h.currentTime < v.duration - 5
-                ? h.currentTime
-                : sceneTime(v.duration, h ? h.sceneIdx : sceneIdx);
-            if (target > 0) {
-              initialSeekRef.current = true;
-              try {
-                v.currentTime = target;
-              } catch {
+            if (directPreviewUrl) {
+              initialSeekRef.current = false;
+            } else {
+              const target =
+                h &&
+                h.currentTime > 0 &&
+                Number.isFinite(v.duration) &&
+                h.currentTime < v.duration - 5
+                  ? h.currentTime
+                  : sceneTime(
+                      v.duration,
+                      h ? h.sceneIdx : sceneIdx,
+                      customScenes,
+                    );
+              if (target > 0) {
+                initialSeekRef.current = true;
+                try {
+                  v.currentTime = target;
+                } catch {
+                  initialSeekRef.current = false;
+                }
+              } else {
                 initialSeekRef.current = false;
               }
-            } else {
-              initialSeekRef.current = false;
             }
             v.play().catch(() => {
               initialSeekRef.current = false;
@@ -716,18 +552,18 @@ export function ModalPreview({ movie }) {
           }}
         />
       )}
-      {loading && !ready && canStream && (
+      {loading && !ready && (
         <span className="preview-wait" aria-hidden="true" />
       )}
       {ready && (
         <>
-          {canStream && (
+          {!directPreviewUrl && (
             <div
               className="sceneBars modal"
               role="tablist"
               aria-label="Cenas do filme"
             >
-              {SCENE_POINTS.map((_, i) => (
+              {Array.from({ length: sceneCount }, (_, i) => (
                 <button
                   key={i}
                   type="button"

@@ -240,7 +240,10 @@ export default function Player({
       if (!qualityRef.current?.contains(e.target)) setQualityOpen(false);
     };
     const onKey = (e) => {
-      if (e.key === "Escape") setQualityOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setQualityOpen(false);
+      }
     };
     document.addEventListener("pointerdown", onDoc);
     document.addEventListener("keydown", onKey);
@@ -940,6 +943,12 @@ export default function Player({
           toggle();
           break;
         case "escape":
+          if (qualityOpen) {
+            e.preventDefault();
+            setQualityOpen(false);
+            reveal();
+            return;
+          }
           close();
           break;
         case " ":
@@ -1432,7 +1441,9 @@ export default function Player({
                     ? "2K"
                     : height >= 1080 || width >= 1880
                       ? "Full HD"
-                      : height + "p";
+                      : height >= 720 || width >= 1200
+                        ? "720p"
+                        : height + "p";
               const activeValue = limit > 0 && limit < height ? limit : 0;
               const choices = [
                 { value: 0, label: nativeLabel, sub: `${width} × ${height}` },

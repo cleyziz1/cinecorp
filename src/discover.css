@@ -20,32 +20,38 @@
 .miniActions button,
 .extraBody :is(select, button, input:not([type="checkbox"])),
 .extraPanel > button {
-  font-size: 14px;
-  min-height: 40px;
+  font-size: 13.5px;
+  min-height: 38px;
   height: auto;
   width: auto;
-  padding: 9px 13px;
-  border-radius: 9px;
-  background: #19191e;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #f0ecea;
-  border: 1px solid #fff2;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   max-width: 100%;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 .refine input {
   max-width: 92px;
+  border-radius: 12px;
 }
 .miniActions button[aria-pressed="true"],
 .refine select:has(option:checked:not(:first-child)),
 .extraPanel.expanded > button {
-  background: #401f18;
-  border-color: #ff582d;
-  color: #ffbba7;
+  background: rgba(255, 88, 45, 0.18);
+  border-color: rgba(255, 112, 72, 0.65);
+  color: #ffc2b0;
 }
 .refine button:hover,
 .miniActions button:hover,
 .extraBody button:hover,
 .extraPanel > button:hover {
-  background: #51261e;
+  background: rgba(255, 88, 45, 0.22);
+  border-color: rgba(255, 112, 72, 0.55);
+  color: #fff;
 }
 .moreFilm {
   margin-top: 20px;

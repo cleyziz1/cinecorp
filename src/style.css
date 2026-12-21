@@ -2412,3 +2412,149 @@ dialog:has(.authTabs) .nickname input {
     display: none;
   }
 }
+
+/* Abertura de cinema (1x por aba via sessionStorage) */
+.cinemaIntro {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: #060608;
+  overflow: hidden;
+  cursor: pointer;
+  transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.14s;
+}
+.cinemaIntro.flying {
+  opacity: 0;
+  pointer-events: none;
+}
+.cinemaBeam {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(
+      ellipse 46% 34% at 50% 50%,
+      rgba(255, 88, 45, 0.24) 0%,
+      rgba(255, 88, 45, 0.06) 44%,
+      transparent 72%
+    ),
+    conic-gradient(
+      from 200deg at 50% 50%,
+      transparent 0deg,
+      rgba(255, 190, 140, 0.06) 35deg,
+      transparent 75deg,
+      transparent 180deg,
+      rgba(255, 120, 70, 0.05) 215deg,
+      transparent 255deg
+    );
+  animation: cinemaSpotlight 1.25s ease-out both;
+  pointer-events: none;
+}
+.cinemaVignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 50%,
+    transparent 32%,
+    rgba(0, 0, 0, 0.78) 100%
+  );
+  pointer-events: none;
+}
+.cinemaLogo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(12px, 1.8vw, 22px);
+  font:
+    800 clamp(54px, 9vw, 118px) / 1 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: 0.02em;
+  color: #fff;
+  transform-origin: center center;
+  animation: cinemaLogoIn 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition:
+    transform 0.76s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.52s ease 0.24s;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 0 36px rgba(255, 88, 45, 0.35));
+}
+.cinemaIntro.flying .cinemaLogo {
+  opacity: 0;
+  animation: none;
+}
+.cinemaLogo svg {
+  width: clamp(50px, 8.2vw, 108px);
+  height: auto;
+  color: var(--accent);
+}
+.cinemaLogo strong {
+  display: inline-flex;
+  align-items: baseline;
+}
+.cinemaLogo strong span {
+  color: var(--accent);
+  margin-left: 0.06em;
+}
+.cinemaFlare {
+  position: absolute;
+  left: -35%;
+  right: -35%;
+  top: 50%;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 220, 190, 0.9) 50%,
+    transparent 100%
+  );
+  transform: translateY(-50%) scaleX(0);
+  opacity: 0;
+  filter: blur(0.6px);
+  animation: cinemaFlareSweep 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+  pointer-events: none;
+}
+@keyframes cinemaSpotlight {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes cinemaLogoIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+    letter-spacing: 0.16em;
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    letter-spacing: 0.02em;
+  }
+}
+@keyframes cinemaFlareSweep {
+  0% {
+    opacity: 0;
+    transform: translate(-38%, -50%) scaleX(0.2);
+  }
+  45% {
+    opacity: 0.95;
+    transform: translate(0, -50%) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(38%, -50%) scaleX(0.2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinemaIntro {
+    display: none;
+  }
+}

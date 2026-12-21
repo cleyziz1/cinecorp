@@ -299,6 +299,92 @@ function Row({ name, Icon, items, card, more }) {
     </section>
   ) : null;
 }
+function CinemaIntro() {
+  const [phase, setPhase] = use(() => {
+    try {
+      if (
+        matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        sessionStorage.getItem("cinepomp.intro") === "1"
+      )
+        return "done";
+      return "hold";
+    } catch {
+      return "done";
+    }
+  });
+  const [flight, setFlight] = use(null);
+  const logoRef = useRef(null);
+
+  const finish = useCallback(() => {
+    try {
+      sessionStorage.setItem("cinepomp.intro", "1");
+    } catch {}
+    setPhase("done");
+  }, []);
+
+  useEffect(() => {
+    if (phase === "done") return;
+    const onKey = (e) => {
+      if (e.key === "Escape") finish();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, finish]);
+
+  useEffect(() => {
+    if (phase !== "hold") return;
+    const t = setTimeout(() => {
+      const target = document.querySelector("header .brand");
+      const logo = logoRef.current;
+      if (target && logo) {
+        const a = logo.getBoundingClientRect();
+        const b = target.getBoundingClientRect();
+        if (b.width > 0 && a.width > 0) {
+          const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+          const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+          const scale = Math.max(0.28, Math.min(0.65, b.height / a.height));
+          setFlight(`translate3d(${dx}px, ${dy}px, 0) scale(${scale})`);
+        }
+      }
+      setPhase("fly");
+    }, 1250);
+    return () => clearTimeout(t);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== "fly") return;
+    const t = setTimeout(finish, 820);
+    return () => clearTimeout(t);
+  }, [phase, finish]);
+
+  if (phase === "done") return null;
+  return (
+    <div
+      className={"cinemaIntro" + (phase === "fly" ? " flying" : "")}
+      onClick={finish}
+      role="presentation"
+      aria-hidden="true"
+    >
+      <div className="cinemaBeam" />
+      <div className="cinemaVignette" />
+      <div
+        className="cinemaLogo"
+        ref={logoRef}
+        style={phase === "fly" && flight ? { transform: flight } : undefined}
+      >
+        <svg width="40" height="42" viewBox="0 0 40 42" fill="currentColor">
+          <path d="M6 2q-5 0-5 6v26q0 8 8 5l26-14q7-4 0-8L10 3Z" />
+          <path d="M9 13l16 8-16 8Z" fill="#110e0e" />
+          <path d="M1 13l12-8M1 23l9-6" stroke="#110e0e" strokeWidth="3" />
+        </svg>
+        <strong>
+          CINE<span>POMP</span>
+        </strong>
+        <i className="cinemaFlare" />
+      </div>
+    </div>
+  );
+}
 function SiteHeader({ page, go, open, user }) {
   const [scrolled, setScrolled] = use(false);
   useEffect(() => {
@@ -1390,6 +1476,7 @@ function App() {
   const home = page === "Início";
   return (
     <>
+      <CinemaIntro />
       {modal !== "play" && (
         <>
           <div className="scrollProgress" aria-hidden="true" />

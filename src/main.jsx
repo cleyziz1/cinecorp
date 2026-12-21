@@ -633,12 +633,51 @@ function FilmLobby({ byId, join }) {
     </>
   );
 }
+const GENRE_OVERRIDES = new Map([
+  ["913c26e8640c", ["Animação", "Família"]],
+  ["b42747e9b4ce", ["Animação", "Família", "Aventura", "Comédia"]],
+  ["53d6bd41cb23", ["Animação", "Ação", "Aventura"]],
+  ["c9b5f7cd81d9", ["Animação", "Família"]],
+  ["37da64ed27c7", ["Ação"]],
+  ["93df574fc2e6", ["Ação", "Aventura", "Família"]],
+  ["c180e27ad599", ["Ação", "Ficção científica"]],
+  ["e817287d6fa1", ["Animação", "Família", "Comédia", "Aventura", "Fantasia"]],
+  [
+    "e21cd09926cd",
+    ["Animação", "Família", "Comédia", "Aventura", "Ficção científica"],
+  ],
+  ["b5f3e7ba55ef", ["Animação", "Família", "Fantasia"]],
+  ["bbba48444d1e", ["Animação", "Aventura", "Comédia", "Mistério", "Família"]],
+  ["ab11824e7c72", ["Animação", "Aventura", "Comédia", "Família", "Fantasia"]],
+  ["ecbc6192fcf5", ["Animação", "Aventura", "Comédia", "Família"]],
+  ["b2223fe2e959", ["Animação", "Ficção científica", "Família", "Ação"]],
+  ["99adefdce9fe", ["Ação", "Aventura", "Ficção científica"]],
+  ["62490ced4f37", ["Ação", "Ficção científica", "Aventura"]],
+  ["0ac1edb33a00", ["Terror", "Suspense"]],
+]);
+function normalizeCatalog(rows) {
+  return rows.map((m) => {
+    const fixed = GENRE_OVERRIDES.get(m.id);
+    if (fixed) return { ...m, genres: fixed };
+    if (!Array.isArray(m.genres) || m.genres.length < 2) return m;
+    if (m.genres.includes("Animação") && m.genres[0] !== "Animação") {
+      return {
+        ...m,
+        genres: [
+          "Animação",
+          ...m.genres.filter((g) => g !== "Animação" && g !== "Drama"),
+        ],
+      };
+    }
+    return m;
+  });
+}
 function App() {
   const [webItems, replaceWeb] = use([]);
   const [target, setTarget] = use("");
   const [readCatalog] = use(reader); // Compartilha pedidos em curso entre abas do catálogo.
   const [catalog, storeFilms] = use(() =>
-    enrich(cachedFilms(validFilm) ?? seed),
+    enrich(normalizeCatalog(cachedFilms(validFilm) ?? seed)),
   );
   const [catalogState, catalogStatus] = use("loading");
   const [showFilters, toggleFilters] = use(false);
@@ -654,7 +693,7 @@ function App() {
     const signature = JSON.stringify(valid);
     if (signature === lastFilms.current) return;
     lastFilms.current = signature;
-    const incoming = enrich(valid);
+    const incoming = enrich(normalizeCatalog(valid));
     if (valid.length === rows.length) {
       readCatalog.replace("catalog", rows);
       saveFilms(valid);
@@ -1586,7 +1625,7 @@ function App() {
               <Row
                 name={g}
                 Icon={Icon}
-                items={films.filter((m) => m.genres.includes(g))}
+                items={films.filter((m) => m.genres[0] === g)}
                 key={g}
                 card={card}
                 more={() => {

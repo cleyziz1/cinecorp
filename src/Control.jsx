@@ -330,7 +330,7 @@ export function Dashboard({ films, update, health }) {
           }}
         />
       )}
-      <LibraryHealth films={films} health={health}/>
+      <LibraryHealth films={films} health={health} />
       <AdminReport films={films} stats={stats} />
       <PlaybackHealth health={health} />
       {changes.length > 0 && (

@@ -1,68 +1,308 @@
 .dsPage {
-  max-width: 1560px; margin: auto; min-height: 90vh;
-  padding: 130px var(--pad,5vw) 64px; color: #fafafa;
+  max-width: 1560px;
+  margin: auto;
+  min-height: 90vh;
+  padding: 130px var(--pad, 5vw) 64px;
+  color: #fafafa;
 }
-.dsPage :is(h1,h2,h3,p) { margin: 0; overflow-wrap: anywhere; }
-.dsPage h1 { font: 800 clamp(44px,5vw,76px)/1 "Barlow Condensed",sans-serif; }
-.dsPage h2 { font-size: clamp(22px,2.6vw,32px); }
-.dsPage small,.dsPage p { color: #c8c9d1; line-height: 1.55; }
-.dsPage small { font-size: 13px; }
-.dsToolbar,.dsRow,.dsSearch,.dsPage button { display: flex; align-items: center; gap: 9px; }
-.dsToolbar,.dsRow { flex-wrap: wrap; }
-.dsToolbar { justify-content: space-between; margin-bottom: 22px; }
-.dsPage button,.dsPage select,.dsSearch {
-  border-radius: 999px; background: rgba(255,255,255,.045); color: rgba(250,250,250,.94); border: 1px solid rgba(255,255,255,.09);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  padding: 9px 16px; font-size: 13.5px; font-weight: 600; cursor: pointer;
-  transition: background .22s ease, border-color .22s ease, transform .22s cubic-bezier(.22,1,.36,1), box-shadow .22s ease;
+.dsPage :is(h1, h2, h3, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
-.dsPage button:hover,.dsPage button[aria-pressed=true],.dsPage select:hover {
-  background: rgba(255,255,255,.11); border-color: rgba(255,255,255,.26);
-  transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.28);
+.dsPage h1 {
+  font:
+    800 clamp(44px, 5vw, 76px)/1 "Barlow Condensed",
+    sans-serif;
 }
-.dsPage button:active { transform: scale(.96); }
-.dsPage button:focus-visible,.dsPage select:focus-visible,.dsSearch:focus-within { outline: 2px solid var(--accent,#fc3e59); outline-offset: 3px; }
-.dsPage button:disabled { opacity: .6; }
-.dsSearch input { border: none; background: none; outline: none; padding: 0; min-width: 0; color: white; width: 100%; }
-.dsHead { margin: 28px 0 36px; }
-.dsGrid { display: grid; grid-template-columns: repeat(auto-fill,minmax(185px,1fr)); gap: 26px 18px; }
-.dsPage .dsCard,.dsPage .dsCard:hover { display: block; padding: 0; background: none; border: 0; min-width: 0; text-align: left; }
-.dsCard strong { display: block; font-size: 17px; margin: 12px 0 4px; overflow-wrap: anywhere; }
-.dsArt,.dsPage .dsStill,.dsHero,.dsEmpty { overflow: hidden; position: relative; border-radius: 15px; background: radial-gradient(ellipse at 70% 30%,#373342,#16161c); }
-.dsArt { aspect-ratio: 2/3; }
-.dsPage img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.dsArt img,.dsStill img { transition: transform .25s; }
-.dsCard:hover img,.dsStill:hover img { transform: scale(1.04); }
-.dsArt svg { position: absolute; right: 10px; top: 10px; filter: drop-shadow(0 2px 4px black); }
-.dsArt span:not(.dsInitial) { position: absolute; bottom: 10px; left: 8px; right: 8px; width: fit-content; max-width: calc(100% - 16px); font-size: 12px; padding: 6px 8px; border-radius: 6px; background: #000d; z-index: 2; }
-.dsProgress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.24); z-index: 2; }
-.dsPage .dsProgress i { height: 100%; position: absolute; bottom: 0; left: 0; background: var(--accent,#ff3557); }
-.dsPage .dsProgress i.isDone { background: #4ade80; }
-.dsPage i { height: 4px; position: absolute; bottom: 0; left: 0; background: var(--accent,#ff3557); }
-.dsInitial { display: grid; height: 100%; place-items: center; font: 800 72px "Barlow Condensed",sans-serif; color: #ffffff64; }
-.dsEmpty { display: grid; justify-items: center; gap: 17px; padding: 72px 24px; text-align: center; }
-.dsEmpty p { max-width: 55ch; }
-.dsHero { min-height: clamp(320px,34vw,510px); display: flex; align-items: end; isolation: isolate; }
-.dsBackdrop,.dsBackdrop:after { position: absolute; inset: 0; z-index: -1; }
-.dsBackdrop:after { content: ""; z-index: 1; background: linear-gradient(90deg,#09090ff5,transparent 96%),linear-gradient(0deg,#09090fba,transparent); }
-.dsCopy { max-width: 720px; padding: clamp(22px,4vw,60px); display: grid; gap: 16px; }
-.dsCopy p { color: #e5e5eb; }
-.dsPage .dsMain,.dsPage .dsMain:hover { background: white; color: #101018; }
-.dsSeason { margin: 36px 0 12px; }
-.dsEpisode { display: grid; grid-template-columns: minmax(200px,26%) 1fr; align-items: center; gap: 26px; border-top: 1px solid #ffffff1c; padding: 22px 0; }
-.dsPage .dsStill { width: 100%; aspect-ratio: 16/9; padding: 0; border: none; justify-content: center; }
-.dsStill svg { position: absolute; width: 46px; height: 46px; padding: 12px; border-radius: 50%; background: #0009; }
-.dsInfo h3 { margin: 5px 0 8px; font-size: 20px; }
-.dsInfo .dsRow { margin-top: 13px; }
-.dsInfo button { padding: 9px 12px; font-size: 13px; }
-@media(max-width:700px) {
-  .dsPage { padding: 114px 17px 40px; }
-  .dsGrid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px 12px; }
-  .dsEpisode { grid-template-columns: 1fr; gap: 14px; }
-  .dsHead .dsRow,.dsSearch { width: 100%; }
-  .dsHero { padding-top: 130px; }
-  .dsBackdrop:after { background: linear-gradient(0deg,#09090f 10%, #09090fc9 66%,transparent); }
-  .dsBackdrop img { position: absolute; top: 0; height: 260px; }
-  .dsInfo button { padding: 10px; }
-  .dsToolbar small { font-size: 11px; }
+.dsPage h2 {
+  font-size: clamp(22px, 2.6vw, 32px);
+}
+.dsPage small,
+.dsPage p {
+  color: #c8c9d1;
+  line-height: 1.55;
+}
+.dsPage small {
+  font-size: 13px;
+}
+.dsToolbar,
+.dsRow,
+.dsSearch,
+.dsPage button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.dsToolbar,
+.dsRow {
+  flex-wrap: wrap;
+}
+.dsToolbar {
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+.dsPage button,
+.dsPage select,
+.dsSearch {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.045);
+  color: rgba(250, 250, 250, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  padding: 9px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.22s ease,
+    border-color 0.22s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease;
+}
+.dsPage button:hover,
+.dsPage button[aria-pressed="true"],
+.dsPage select:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.26);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.dsPage button:active {
+  transform: scale(0.96);
+}
+.dsPage button:focus-visible,
+.dsPage select:focus-visible,
+.dsSearch:focus-within {
+  outline: 2px solid var(--accent, #fc3e59);
+  outline-offset: 3px;
+}
+.dsPage button:disabled {
+  opacity: 0.6;
+}
+.dsSearch input {
+  border: none;
+  background: none;
+  outline: none;
+  padding: 0;
+  min-width: 0;
+  color: white;
+  width: 100%;
+}
+.dsHead {
+  margin: 28px 0 36px;
+}
+.dsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 26px 18px;
+}
+.dsPage .dsCard,
+.dsPage .dsCard:hover {
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  min-width: 0;
+  text-align: left;
+}
+.dsCard strong {
+  display: block;
+  font-size: 17px;
+  margin: 12px 0 4px;
+  overflow-wrap: anywhere;
+}
+.dsArt,
+.dsPage .dsStill,
+.dsHero,
+.dsEmpty {
+  overflow: hidden;
+  position: relative;
+  border-radius: 15px;
+  background: radial-gradient(ellipse at 70% 30%, #373342, #16161c);
+}
+.dsArt {
+  aspect-ratio: 2/3;
+}
+.dsPage img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.dsArt img,
+.dsStill img {
+  transition: transform 0.25s;
+}
+.dsCard:hover img,
+.dsStill:hover img {
+  transform: scale(1.04);
+}
+.dsArt svg {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  filter: drop-shadow(0 2px 4px black);
+}
+.dsArt span:not(.dsInitial) {
+  position: absolute;
+  bottom: 10px;
+  left: 8px;
+  right: 8px;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #000d;
+  z-index: 2;
+}
+.dsProgress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.24);
+  z-index: 2;
+}
+.dsPage .dsProgress i {
+  height: 100%;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background: var(--accent, #ff3557);
+}
+.dsPage .dsProgress i.isDone {
+  background: #4ade80;
+}
+.dsPage i {
+  height: 4px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background: var(--accent, #ff3557);
+}
+.dsInitial {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  font:
+    800 72px "Barlow Condensed",
+    sans-serif;
+  color: #ffffff64;
+}
+.dsEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 17px;
+  padding: 72px 24px;
+  text-align: center;
+}
+.dsEmpty p {
+  max-width: 55ch;
+}
+.dsHero {
+  min-height: clamp(320px, 34vw, 510px);
+  display: flex;
+  align-items: end;
+  isolation: isolate;
+}
+.dsBackdrop,
+.dsBackdrop:after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.dsBackdrop:after {
+  content: "";
+  z-index: 1;
+  background:
+    linear-gradient(90deg, #09090ff5, transparent 96%),
+    linear-gradient(0deg, #09090fba, transparent);
+}
+.dsCopy {
+  max-width: 720px;
+  padding: clamp(22px, 4vw, 60px);
+  display: grid;
+  gap: 16px;
+}
+.dsCopy p {
+  color: #e5e5eb;
+}
+.dsPage .dsMain,
+.dsPage .dsMain:hover {
+  background: white;
+  color: #101018;
+}
+.dsSeason {
+  margin: 36px 0 12px;
+}
+.dsEpisode {
+  display: grid;
+  grid-template-columns: minmax(200px, 26%) 1fr;
+  align-items: center;
+  gap: 26px;
+  border-top: 1px solid #ffffff1c;
+  padding: 22px 0;
+}
+.dsPage .dsStill {
+  width: 100%;
+  aspect-ratio: 16/9;
+  padding: 0;
+  border: none;
+  justify-content: center;
+}
+.dsStill svg {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  padding: 12px;
+  border-radius: 50%;
+  background: #0009;
+}
+.dsInfo h3 {
+  margin: 5px 0 8px;
+  font-size: 20px;
+}
+.dsInfo .dsRow {
+  margin-top: 13px;
+}
+.dsInfo button {
+  padding: 9px 12px;
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .dsPage {
+    padding: 114px 17px 40px;
+  }
+  .dsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 12px;
+  }
+  .dsEpisode {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .dsHead .dsRow,
+  .dsSearch {
+    width: 100%;
+  }
+  .dsHero {
+    padding-top: 130px;
+  }
+  .dsBackdrop:after {
+    background: linear-gradient(0deg, #09090f 10%, #09090fc9 66%, transparent);
+  }
+  .dsBackdrop img {
+    position: absolute;
+    top: 0;
+    height: 260px;
+  }
+  .dsInfo button {
+    padding: 10px;
+  }
+  .dsToolbar small {
+    font-size: 11px;
+  }
 }

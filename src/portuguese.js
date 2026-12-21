@@ -63,7 +63,11 @@ export function attachAudio(video, url, report, retry) {
     if (!running || video.paused || video.seeking || abort.signal.aborted)
       return;
     align();
-    if (audio.ended && video.duration - video.currentTime <= Math.max(1, -delay + 0.5)) return;
+    if (
+      audio.ended &&
+      video.duration - video.currentTime <= Math.max(1, -delay + 0.5)
+    )
+      return;
     if (!starting && audio.paused && audio.readyState) {
       starting = true;
       audio
@@ -91,7 +95,10 @@ export function attachAudio(video, url, report, retry) {
     listen(video, event, () => {
       running = false;
       clearTimeout(watchdog);
-      if (event !== "ended" && (audio.readyState < 3 || audio.seeking || event === "seeking"))
+      if (
+        event !== "ended" &&
+        (audio.readyState < 3 || audio.seeking || event === "seeking")
+      )
         watchdog = setTimeout(fallback, 18000);
       audio.pause();
       if (event === "seeking") align(true);
@@ -99,7 +106,8 @@ export function attachAudio(video, url, report, retry) {
   listen(video, "playing", () => {
     running = true;
     clearTimeout(watchdog);
-    if (audio.paused || audio.readyState < 3) watchdog = setTimeout(fallback, 18000);
+    if (audio.paused || audio.readyState < 3)
+      watchdog = setTimeout(fallback, 18000);
     follow();
   });
   listen(video, "timeupdate", follow);
@@ -122,7 +130,10 @@ export function attachAudio(video, url, report, retry) {
     if (!running && audio.readyState >= 3) clearTimeout(watchdog);
   });
   listen(audio, "ended", () => {
-    if (!video.ended && video.duration - video.currentTime > Math.max(1, -delay + 0.5))
+    if (
+      !video.ended &&
+      video.duration - video.currentTime > Math.max(1, -delay + 0.5)
+    )
       fallback();
   });
   listen(audio, "error", fallback);
@@ -189,7 +200,8 @@ export function prepareMovie(
     const saved = localStorage.getItem("cinecorp.audioPref");
     if (saved === "original" || saved === "pt") preferredAudio = saved;
   } catch {}
-  if (Number.isInteger(savedTrack) && savedTrack >= 0) preferredAudio = savedTrack;
+  if (Number.isInteger(savedTrack) && savedTrack >= 0)
+    preferredAudio = savedTrack;
   const onAudioPref = (e) => {
     const next = e.detail;
     if (next === "pt" || next === "original" || typeof next === "number") {
@@ -204,7 +216,11 @@ export function prepareMovie(
   };
   video.addEventListener("cine-audio-pref", onAudioPref);
   const inspect = async (force = false) => {
-    if (cancelled || (!force && preferredAudio === "pt" && native()) || !video.src)
+    if (
+      cancelled ||
+      (!force && preferredAudio === "pt" && native()) ||
+      !video.src
+    )
       return;
     if (!force && hint === "native" && preferredAudio === "pt") {
       report(labels.native);

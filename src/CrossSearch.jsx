@@ -3,31 +3,69 @@ import { filterSeries } from "./freeAnime";
 import { liveKey, liveSource } from "./live";
 import { webMatches } from "./listParser";
 import { matches } from "./library";
-export function findOther(query,items,driveShows,animes) {
-  if(!query.trim())return null;
-  const shows=filterSeries(query,"");
-  const web=webMatches(items,query);
-  const direct=liveKey(query);
-  const series=driveShows.filter(s=>matches(s,query));
-  const anime=animes.filter(s=>matches(s,query));
-  if(!shows.length && !web.length && !direct && !series.length && !anime.length)return null;
-  return {shows,web,direct,series,anime};
+export function findOther(query, items, driveShows, animes) {
+  if (!query.trim()) return null;
+  const shows = filterSeries(query, "");
+  const web = webMatches(items, query);
+  const direct = liveKey(query);
+  const series = driveShows.filter((s) => matches(s, query));
+  const anime = animes.filter((s) => matches(s, query));
+  if (
+    !shows.length &&
+    !web.length &&
+    !direct &&
+    !series.length &&
+    !anime.length
+  )
+    return null;
+  return { shows, web, direct, series, anime };
 }
-function Titles({name,items,open}){
-  if(!items.length)return null;
-  return <><h3>{name} · {items.length}</h3><div className="matchList">{items.map(s=>
-    <button key={s.id} onClick={()=>open(s.id)}>
-      {s.poster && <img src={s.poster} loading="lazy" alt="" onError={e=>{e.currentTarget.hidden=true;}}/>}
-      <span>{s.title}<small>{[s.year, s.episodes.length+" ep."].filter(Boolean).join(" · ")}</small></span>
-    </button>)}</div></>;
+function Titles({ name, items, open }) {
+  if (!items.length) return null;
+  return (
+    <>
+      <h3>
+        {name} · {items.length}
+      </h3>
+      <div className="matchList">
+        {items.map((s) => (
+          <button key={s.id} onClick={() => open(s.id)}>
+            {s.poster && (
+              <img
+                src={s.poster}
+                loading="lazy"
+                alt=""
+                onError={(e) => {
+                  e.currentTarget.hidden = true;
+                }}
+              />
+            )}
+            <span>
+              {s.title}
+              <small>
+                {[s.year, s.episodes.length + " ep."]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </small>
+            </span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
 }
-export default function CrossSearch({ results,openVideo,openSeries,openAnime }) {
+export default function CrossSearch({
+  results,
+  openVideo,
+  openSeries,
+  openAnime,
+}) {
   const [active, set] = useState("");
-  const {shows,web,direct,series,anime}=results;
+  const { shows, web, direct, series, anime } = results;
   return (
     <section className="webShelf" aria-label="Outros resultados">
-      <Titles name="Séries" items={series} open={openSeries}/>
-      <Titles name="Animes" items={anime} open={openAnime}/>
+      <Titles name="Séries" items={series} open={openSeries} />
+      <Titles name="Animes" items={anime} open={openAnime} />
       {!!shows.length && (
         <>
           <h3>Séries de anime · {shows.length}</h3>

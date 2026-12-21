@@ -83,17 +83,37 @@ export function shortSubCode(t) {
     /portugu|brasil|brazil/.test(name)
   )
     return "PT";
-  if (/^(eng|en)$/.test(rawLang) || /^en\b/.test(lang) || /english|ingl/.test(name))
+  if (
+    /^(eng|en)$/.test(rawLang) ||
+    /^en\b/.test(lang) ||
+    /english|ingl/.test(name)
+  )
     return "EN";
-  if (/^(spa|es|esp)$/.test(rawLang) || /^es\b/.test(lang) || /spanish|espanh/.test(name))
+  if (
+    /^(spa|es|esp)$/.test(rawLang) ||
+    /^es\b/.test(lang) ||
+    /spanish|espanh/.test(name)
+  )
     return "ES";
-  if (/^(fre|fra|fr)$/.test(rawLang) || /^fr\b/.test(lang) || /french|fran[cç]/.test(name))
+  if (
+    /^(fre|fra|fr)$/.test(rawLang) ||
+    /^fr\b/.test(lang) ||
+    /french|fran[cç]/.test(name)
+  )
     return "FR";
   if (/^(ita|it)$/.test(rawLang) || /^it\b/.test(lang) || /italian/.test(name))
     return "IT";
-  if (/^(ger|deu|de)$/.test(rawLang) || /^de\b/.test(lang) || /german|alem/.test(name))
+  if (
+    /^(ger|deu|de)$/.test(rawLang) ||
+    /^de\b/.test(lang) ||
+    /german|alem/.test(name)
+  )
     return "DE";
-  if (/^(jpn|ja|jp)$/.test(rawLang) || /^ja\b/.test(lang) || /japanese|japon/.test(name))
+  if (
+    /^(jpn|ja|jp)$/.test(rawLang) ||
+    /^ja\b/.test(lang) ||
+    /japanese|japon/.test(name)
+  )
     return "JP";
   return rawLang ? rawLang.slice(0, 2).toUpperCase() : "SUB";
 }
@@ -112,7 +132,10 @@ function scoreSub(t) {
   else score = 10;
   if (t.default) score += 2;
   // Evita faixas apenas de placas/títulos (Signs/Forced) quando há legenda completa
-  if (/\b(signs?|songs?|forced|placas?|for[cç]ad[ao])\b/i.test(name) || t.forced)
+  if (
+    /\b(signs?|songs?|forced|placas?|for[cç]ad[ao])\b/i.test(name) ||
+    t.forced
+  )
     score -= 12;
   return score;
 }
@@ -127,7 +150,8 @@ export function parseMkvHeader(buf) {
   if (!seg) return null;
 
   let p = seg.start;
-  let timeScale = 1000000, durationTicks = 0;
+  let timeScale = 1000000,
+    durationTicks = 0;
   let tracksNode = null;
   let firstCluster = null;
   let cuesPos = null;
@@ -143,7 +167,8 @@ export function parseMkvHeader(buf) {
       for (const c of parseChildren(buf, p, Math.min(buf.length, p + sz.val))) {
         if (c.id === 0x4489 && [4, 8].includes(c.end - c.start)) {
           const view = new DataView(buf.buffer, buf.byteOffset + c.start);
-          durationTicks = c.end - c.start === 4 ? view.getFloat32(0) : view.getFloat64(0);
+          durationTicks =
+            c.end - c.start === 4 ? view.getFloat32(0) : view.getFloat64(0);
         }
         if (c.id === 0x2ad7b1) timeScale = readUint(buf, c.start, c.end);
       }
@@ -187,17 +212,17 @@ export function parseMkvHeader(buf) {
       for (const c of parseChildren(buf, e.start, e.end)) {
         if (c.id === 0xd7) num = readUint(buf, c.start, c.end);
         else if (c.id === 0x83) type = readUint(buf, c.start, c.end);
-        else if (c.id === 0x22b59c) lang = td.decode(buf.subarray(c.start, c.end));
-        else if (c.id === 0x22b59d) langBcp = td.decode(buf.subarray(c.start, c.end));
-        else if (c.id === 0x536e) name = td.decode(buf.subarray(c.start, c.end));
+        else if (c.id === 0x22b59c)
+          lang = td.decode(buf.subarray(c.start, c.end));
+        else if (c.id === 0x22b59d)
+          langBcp = td.decode(buf.subarray(c.start, c.end));
+        else if (c.id === 0x536e)
+          name = td.decode(buf.subarray(c.start, c.end));
         else if (c.id === 0x86) codec = td.decode(buf.subarray(c.start, c.end));
         else if (c.id === 0x88) def = readUint(buf, c.start, c.end) === 1;
         else if (c.id === 0x55aa) forced = readUint(buf, c.start, c.end) === 1;
       }
-      if (
-        type === 17 &&
-        /^S_TEXT\/(ASS|SSA|UTF8|WEBVTT)$/i.test(codec)
-      ) {
+      if (type === 17 && /^S_TEXT\/(ASS|SSA|UTF8|WEBVTT)$/i.test(codec)) {
         const entry = { num, lang, langBcp, name, codec, default: def, forced };
         subTracks.push({
           ...entry,
@@ -227,7 +252,7 @@ export function parseMkvHeader(buf) {
 
   return {
     segStart: seg.start,
-    duration: durationTicks * timeScale / 1e9,
+    duration: (durationTicks * timeScale) / 1e9,
     timeScale,
     firstCluster,
     cuesPos,
@@ -298,7 +323,7 @@ export function extractSubtitlesFromClusterChunk(
       for (const ch of children) {
         if (ch.id === 0xe7) {
           clusterTime = readUint(buf, ch.start, ch.end);
-          onCluster?.(clusterStart, clusterTime * timeScale / 1e9);
+          onCluster?.(clusterStart, (clusterTime * timeScale) / 1e9);
         } else if (ch.end - ch.start < ch.size) {
           continue; // Bloco parcial: releia no próximo intervalo.
         } else if (ch.id === 0xa0) {
@@ -307,8 +332,7 @@ export function extractSubtitlesFromClusterChunk(
             duration = null;
           for (const bc of parseChildren(buf, ch.start, ch.end)) {
             if (bc.id === 0xa1) blockNode = bc;
-            else if (bc.id === 0x9b)
-              duration = readUint(buf, bc.start, bc.end);
+            else if (bc.id === 0x9b) duration = readUint(buf, bc.start, bc.end);
           }
           if (!blockNode || blockNode.end - blockNode.start < 4) continue;
           const tn = readVint(buf, blockNode.start, false);
@@ -359,7 +383,10 @@ export function createMkvSubtitleReader(
   const cues = [];
   const seen = new Set();
   let header, activeTrack, readyPromise, pending, running, currentRequest;
-  let fileSize = 0, retryAfter = 0, disposed = false, generation = 0;
+  let fileSize = 0,
+    retryAfter = 0,
+    disposed = false,
+    generation = 0;
 
   async function rangeFetch(start, end) {
     if (disposed) throw Error("disposed");
@@ -380,9 +407,13 @@ export function createMkvSubtitleReader(
       const length = last - start + 1;
       const declared = res.headers.get("content-length");
       if (
-        res.status !== 206 || !Number.isSafeInteger(total) || total <= start ||
-        (fileSize && total !== fileSize) || Number(range[1]) !== start ||
-        Number(range[2]) !== last || (declared != null && Number(declared) !== length)
+        res.status !== 206 ||
+        !Number.isSafeInteger(total) ||
+        total <= start ||
+        (fileSize && total !== fileSize) ||
+        Number(range[1]) !== start ||
+        Number(range[2]) !== last ||
+        (declared != null && Number(declared) !== length)
       ) {
         throw Error("Resposta parcial inválida");
       }
@@ -397,7 +428,8 @@ export function createMkvSubtitleReader(
         bytes.set(value, pos);
         pos += value.length;
       }
-      if (pos !== length || ctrl.signal.aborted) throw Error("Leitura incompleta");
+      if (pos !== length || ctrl.signal.aborted)
+        throw Error("Leitura incompleta");
       fileSize = total;
       return bytes;
     } catch (error) {
@@ -418,9 +450,17 @@ export function createMkvSubtitleReader(
         if (!header?.bestTrack) return;
         if (header.cuesPos && header.cuesPos < fileSize) {
           try {
-            const data = await rangeFetch(header.cuesPos, header.cuesPos + 262143);
-            for (const { time, offset } of parseCues(data, header.segStart, header.timeScale)) {
-              if (offset >= header.segStart && offset < fileSize) index.set(offset, time);
+            const data = await rangeFetch(
+              header.cuesPos,
+              header.cuesPos + 262143,
+            );
+            for (const { time, offset } of parseCues(
+              data,
+              header.segStart,
+              header.timeScale,
+            )) {
+              if (offset >= header.segStart && offset < fileSize)
+                index.set(offset, time);
             }
           } catch {
             // Sem Cues utilizáveis, construa o índice pelos clusters.
@@ -447,9 +487,16 @@ export function createMkvSubtitleReader(
     }
     let start = before.offset;
     // Em saltos grandes sem índice, estime e refine com os tempos encontrados.
-    if (seconds - before.time > 15 && after.time > seconds && after.offset > start) {
+    if (
+      seconds - before.time > 15 &&
+      after.time > seconds &&
+      after.offset > start
+    ) {
       const ratio = (seconds - before.time) / (after.time - before.time);
-      start += Math.max(0, Math.floor((after.offset - start) * ratio) - chunkSize / 2);
+      start += Math.max(
+        0,
+        Math.floor((after.offset - start) * ratio) - chunkSize / 2,
+      );
     }
     for (const range of ranges) {
       if (start < range.start || start >= range.end) continue;
@@ -465,9 +512,14 @@ export function createMkvSubtitleReader(
     const chunk = await rangeFetch(start, start + chunkSize - 1);
     if (disposed || ticket !== generation) return;
     const end = start + chunk.length;
-    let until = 0, last = start, found = false;
+    let until = 0,
+      last = start,
+      found = false;
     const parsed = extractSubtitlesFromClusterChunk(
-      chunk, activeTrack.num, activeTrack.codec, header.timeScale,
+      chunk,
+      activeTrack.num,
+      activeTrack.codec,
+      header.timeScale,
       (relative, time) => {
         found = true;
         last = start + relative;
@@ -490,7 +542,8 @@ export function createMkvSubtitleReader(
   }
 
   function loadAround(seconds, duration) {
-    if (disposed || !Number.isFinite(seconds) || Date.now() < retryAfter) return Promise.resolve();
+    if (disposed || !Number.isFinite(seconds) || Date.now() < retryAfter)
+      return Promise.resolve();
     pending = { seconds, duration };
     if (!running) {
       running = (async () => {
@@ -500,7 +553,11 @@ export function createMkvSubtitleReader(
           pending = null;
           const ticket = generation;
           try {
-            await readNext(Math.max(0, target.seconds - 2), target.duration, ticket);
+            await readNext(
+              Math.max(0, target.seconds - 2),
+              target.duration,
+              ticket,
+            );
             if (!pending && !disposed && ticket === generation) {
               await readNext(target.seconds + 8, target.duration, ticket);
             }
@@ -512,7 +569,9 @@ export function createMkvSubtitleReader(
             }
           }
         }
-      })().finally(() => { running = null; });
+      })().finally(() => {
+        running = null;
+      });
     }
     return running;
   }

@@ -45,12 +45,19 @@ export function Extras({
   plan,
   autoPlan,
   aiFailed,
-  cinema, setCinema,
+  cinema,
+  setCinema,
   unavailable,
 }) {
-  const sound = useSound(video, movie.isAnime, extras, (changes) => {
-    if (!options.private) patch(movie.id, changes);
-  }, source);
+  const sound = useSound(
+    video,
+    movie.isAnime,
+    extras,
+    (changes) => {
+      if (!options.private) patch(movie.id, changes);
+    },
+    source,
+  );
   const [tab, setTab] = useState(room ? "room" : "play");
   const activeTab = !(room && session) && tab === "room" ? "play" : tab;
   const [countdown, setCountdown] = useState(0);
@@ -77,8 +84,18 @@ export function Extras({
     [choice, choose] = useState(""),
     [count, tick] = useState(null);
   const subtitles = useSubtitles({
-    video, movie, source, endpoint, detached, activeAnimePref, language,
-    options, patch, time, duration, tell,
+    video,
+    movie,
+    source,
+    endpoint,
+    detached,
+    activeAnimePref,
+    language,
+    options,
+    patch,
+    time,
+    duration,
+    tell,
     inspect: panel && activeTab === "audio",
     openMenu: () => {
       setTab("audio");
@@ -226,7 +243,9 @@ export function Extras({
         <aside
           aria-label="Participantes"
           tabIndex={0}
-          className={"crew " + (cinema || options.crew === "hover" ? "folded" : "")}
+          className={
+            "crew " + (cinema || options.crew === "hover" ? "folded" : "")
+          }
         >
           {session.members.map((m, i) => (
             <span key={m.id || i}>
@@ -254,7 +273,10 @@ export function Extras({
       )}
       {ended && !room && next && (
         <div className="upNext">
-          <small>{episodic ? "Próximo episódio" : "Próximo filme"} {count !== null && "em " + count + " s"}</small>
+          <small>
+            {episodic ? "Próximo episódio" : "Próximo filme"}{" "}
+            {count !== null && "em " + count + " s"}
+          </small>
           <strong>{next.title}</strong>
           <div className="utility">
             <button onClick={() => patch(movie.id, { vote: 1 })}>
@@ -736,10 +758,18 @@ export function Extras({
                     </label>
                     <label>
                       <span>Modo cinema</span>
-                      <input type="checkbox" checked={cinema} onChange={e => setCinema(e.target.checked)} />
+                      <input
+                        type="checkbox"
+                        checked={cinema}
+                        onChange={(e) => setCinema(e.target.checked)}
+                      />
                     </label>
                     <label>
-                      <span>{episodic ? "Próximo episódio automático" : "Próximo automático"}</span>
+                      <span>
+                        {episodic
+                          ? "Próximo episódio automático"
+                          : "Próximo automático"}
+                      </span>
                       <input
                         type="checkbox"
                         checked={!!auto}

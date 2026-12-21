@@ -16,7 +16,8 @@ function dropRate(previous, sample) {
   return Number.isFinite(dropped / frames) ? dropped / frames : null;
 }
 
-const ms = (value) => Number.isFinite(value) ? Math.round(1000 * value) + " ms" : "—";
+const ms = (value) =>
+  Number.isFinite(value) ? Math.round(1000 * value) + " ms" : "—";
 
 export default function PlaybackDiagnostics({
   video,
@@ -46,7 +47,8 @@ export default function PlaybackDiagnostics({
         event.altKey ||
         event.metaKey ||
         event.target?.closest?.("input, textarea, select, [contenteditable]")
-      ) return;
+      )
+        return;
       event.preventDefault();
       if (!event.repeat) setOpen((wasOpen) => !wasOpen);
     };
@@ -86,7 +88,13 @@ export default function PlaybackDiagnostics({
         buffer: bufferSeconds(v).toFixed(1) + " s",
         speed: v.playbackRate.toFixed(3) + "×",
         loss: rate === null ? "—" : (100 * rate).toFixed(1) + "%",
-        audio: v.cineAudioPending ? "Preparando" : a ? "Separado" : v.cineDecoded ? "Web Audio" : "Nativo",
+        audio: v.cineAudioPending
+          ? "Preparando"
+          : a
+            ? "Separado"
+            : v.cineDecoded
+              ? "Web Audio"
+              : "Nativo",
         offset: a ? ms(a.currentTime - v.currentTime) : null,
         latency: ms(latency.current?.seconds),
         drift: ms(drift.current),
@@ -114,17 +122,33 @@ export default function PlaybackDiagnostics({
     ["Áudio", stats.audio],
     ["Faixa", language || "—"],
     ...(stats.offset ? [["Áudio − vídeo", stats.offset]] : []),
-    ...(room ? [["Latência estimada", stats.latency], ["Sala − vídeo", stats.drift]] : []),
+    ...(room
+      ? [
+          ["Latência estimada", stats.latency],
+          ["Sala − vídeo", stats.drift],
+        ]
+      : []),
   ];
   return (
     <aside
       aria-label="Diagnóstico da reprodução"
       style={{
-        position: "absolute", zIndex: 80, top: "12%", left: "3%",
-        width: "min(320px, 90%)", maxHeight: "68%", overflow: "auto",
-        padding: 14, background: "rgba(12,16,24,.94)", borderRadius: 12,
-        color: "white", fontSize: 14, fontVariantNumeric: "tabular-nums",
-        cursor: "auto", pointerEvents: "auto", textAlign: "left",
+        position: "absolute",
+        zIndex: 80,
+        top: "12%",
+        left: "3%",
+        width: "min(320px, 90%)",
+        maxHeight: "68%",
+        overflow: "auto",
+        padding: 14,
+        background: "rgba(12,16,24,.94)",
+        borderRadius: 12,
+        color: "white",
+        fontSize: 14,
+        fontVariantNumeric: "tabular-nums",
+        cursor: "auto",
+        pointerEvents: "auto",
+        textAlign: "left",
       }}
     >
       <button
@@ -132,13 +156,31 @@ export default function PlaybackDiagnostics({
         aria-keyshortcuts="Control+Shift+D"
         style={{ float: "right", color: "white" }}
         onClick={() => setOpen(false)}
-      >Fechar</button>
+      >
+        Fechar
+      </button>
       <strong>Diagnóstico</strong>
-      <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 8, clear: "both", paddingTop: 8 }}>
+      <dl
+        style={{
+          display: "grid",
+          gridTemplateColumns: "auto 1fr",
+          gap: 8,
+          clear: "both",
+          paddingTop: 8,
+        }}
+      >
         {rows.map(([key, value]) => (
           <React.Fragment key={key}>
             <dt>{key}</dt>
-            <dd style={{ margin: 0, textAlign: "right", overflowWrap: "anywhere" }}>{value}</dd>
+            <dd
+              style={{
+                margin: 0,
+                textAlign: "right",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {value}
+            </dd>
           </React.Fragment>
         ))}
       </dl>

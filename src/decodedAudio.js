@@ -19,8 +19,20 @@ export function loadDolby() {
 
 // A fila curta absorve ajustes de velocidade da sala sem reiniciar o decoder.
 // Relê o relógio DEPOIS de baixar cada bloco, inclusive o primeiro após seek.
-export async function scheduleDecoded(video, context, gain, nodes, frames, position, active, onFrame) {
-  let anchor, mediaTime, speed, tail = 0;
+export async function scheduleDecoded(
+  video,
+  context,
+  gain,
+  nodes,
+  frames,
+  position,
+  active,
+  onFrame,
+) {
+  let anchor,
+    mediaTime,
+    speed,
+    tail = 0;
   for await (const { buffer, timestamp } of frames) {
     if (!active()) return;
     while (timestamp > position() + 0.55) {
@@ -180,7 +192,12 @@ export function localAudio(
     let started = false;
     const position = () => video.currentTime - delay;
     await scheduleDecoded(
-      video, context, gain, nodes, audioFrames(ready, position()), position,
+      video,
+      context,
+      gain,
+      nodes,
+      audioFrames(ready, position()),
+      position,
       () => seq === epoch,
       () => {
         if (!started) {
@@ -239,7 +256,8 @@ export function localAudio(
       }),
     );
     if (signal.aborted) return;
-    const isExplicit = typeof preferred === "number" || preferred === "original";
+    const isExplicit =
+      typeof preferred === "number" || preferred === "original";
     const target = isExplicit
       ? chooseAudioTrack(options, preferred)
       : portugueseTrack(options);

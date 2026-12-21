@@ -63,7 +63,8 @@ export default function Player({
     if (!targetId || targetId === movie.id) return;
     if (room) {
       if (host.current) {
-        if (!send(episodeAction(targetId))) hint("Aguarde e tente trocar novamente.");
+        if (!send(episodeAction(targetId)))
+          hint("Aguarde e tente trocar novamente.");
       }
     } else {
       switchFilm?.(targetId, "");
@@ -319,7 +320,8 @@ export default function Player({
         if (source === movie.id) {
           if (
             movie.audioCheck === "pt" &&
-            (!message || message === "Áudio do arquivo · idioma não identificado")
+            (!message ||
+              message === "Áudio do arquivo · idioma não identificado")
           )
             message = "Português";
           if (
@@ -400,8 +402,16 @@ export default function Player({
     if (!room || !coordinated || !loading || !playing || waitingForFilm) return;
     const timer = setTimeout(() => {
       const v = ref.current;
-      if (host.current && v && !v.paused && !v.seeking && !v.error &&
-          remotePlaying.current && v.readyState < 3 && !gate.current)
+      if (
+        host.current &&
+        v &&
+        !v.paused &&
+        !v.seeking &&
+        !v.error &&
+        remotePlaying.current &&
+        v.readyState < 3 &&
+        !gate.current
+      )
         requestStart(v.currentTime);
     }, 1800);
     return () => clearTimeout(timer);
@@ -449,7 +459,8 @@ export default function Player({
     if (canControl && duration && !gate.current) {
       ref.current.currentTime = Math.max(0, Math.min(duration, t));
       const v = ref.current;
-      if (room && !v.paused && coordinated && host.current) requestStart(v.currentTime);
+      if (room && !v.paused && coordinated && host.current)
+        requestStart(v.currentTime);
       else delegate(v.currentTime, v.paused, true);
     }
   }
@@ -800,7 +811,8 @@ export default function Player({
             return;
           if (data.cancelStart) {
             clearGate();
-            if (data.timedOut) notice("A sala demorou para carregar. Tente iniciar novamente.");
+            if (data.timedOut)
+              notice("A sala demorou para carregar. Tente iniciar novamente.");
           }
           if (gate.current) return;
           remotePlaying.current = !data.paused;
@@ -1041,7 +1053,9 @@ export default function Player({
       aria-modal="true"
       aria-label={movie.title}
       tabIndex={-1}
-      className={"player " + (hidden ? "hidden " : "") + (cinema ? "cinemaMode" : "")}
+      className={
+        "player " + (hidden ? "hidden " : "") + (cinema ? "cinemaMode" : "")
+      }
       style={picture}
       onContextMenu={(e) => e.preventDefault()}
       onFocus={reveal}
@@ -1153,7 +1167,8 @@ export default function Player({
       />
       <Extras
         {...{
-          activeAnimePref: audioTracks.find((t) => t.index === activeAudio)?.pref,
+          activeAnimePref: audioTracks.find((t) => t.index === activeAudio)
+            ?.pref,
           coordinated,
           setCoordinated,
           detached,
@@ -1192,7 +1207,8 @@ export default function Player({
           plan,
           autoPlan,
           aiFailed,
-          cinema, setCinema,
+          cinema,
+          setCinema,
           unavailable,
         }}
       />
@@ -1202,29 +1218,32 @@ export default function Player({
         </button>
         <b>{movie.title}</b>
         {episodes.length > 1 && epIndex >= 0 && (!room || host.current) && (
-            <select
-              className="copySelect"
-              aria-label="Escolher episódio"
-              value={movie.id}
-              onFocus={() => setChoosing(true)}
-              onBlur={() => setChoosing(false)}
-              onChange={(e) => jumpToEpisode(e.target.value)}
-            >
-              {[...new Set(episodes.map((e) => e.season ?? 1))]
-                .sort((a, b) => a - b)
-                .map((s) => (
-                  <optgroup key={s} label={s === 0 ? "Especiais" : `Temporada ${s}`}>
-                    {episodes
-                      .filter((ep) => (ep.season ?? 1) === s)
-                      .map((ep) => (
-                        <option key={ep.id} value={ep.id}>
-                          T{ep.season ?? 1}·E{String(ep.episode).padStart(2, "0")}
-                          {ep.episodeTitle ? " · " + ep.episodeTitle : ""}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-            </select>
+          <select
+            className="copySelect"
+            aria-label="Escolher episódio"
+            value={movie.id}
+            onFocus={() => setChoosing(true)}
+            onBlur={() => setChoosing(false)}
+            onChange={(e) => jumpToEpisode(e.target.value)}
+          >
+            {[...new Set(episodes.map((e) => e.season ?? 1))]
+              .sort((a, b) => a - b)
+              .map((s) => (
+                <optgroup
+                  key={s}
+                  label={s === 0 ? "Especiais" : `Temporada ${s}`}
+                >
+                  {episodes
+                    .filter((ep) => (ep.season ?? 1) === s)
+                    .map((ep) => (
+                      <option key={ep.id} value={ep.id}>
+                        T{ep.season ?? 1}·E{String(ep.episode).padStart(2, "0")}
+                        {ep.episodeTitle ? " · " + ep.episodeTitle : ""}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+          </select>
         )}
         {versions.length > 1 && (
           <select
@@ -1273,7 +1292,10 @@ export default function Player({
                 : "Conectando…"}{" "}
               {invite && <Copy />}
               {count > 0 && roundTrip > 0 && (
-                <small className="roomLatency" title="Menor tempo de ida e volta das últimas amostras">
+                <small
+                  className="roomLatency"
+                  title="Menor tempo de ida e volta das últimas amostras"
+                >
                   {roundTrip} ms
                 </small>
               )}
@@ -1293,7 +1315,8 @@ export default function Player({
         )}
       {waitingForFilm && !waitingForFilm.lead && !error && !converting && (
         <div className="signal" role="status">
-          Preparando a sala · {waitingForFilm.ready}/{waitingForFilm.total} prontos
+          Preparando a sala · {waitingForFilm.ready}/{waitingForFilm.total}{" "}
+          prontos
         </div>
       )}
       {waitingForFilm && !error && !converting && waitingForFilm.lead > 0 && (

@@ -35,9 +35,14 @@ function useFrame(videoRef, bucket) {
     const main = videoRef?.current;
     if (!active || !main) return;
     const net = navigator.connection;
-    const small = navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4;
+    const small =
+      navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4;
     const limit = small ? 16 : 48;
-    let probe, timer, expiry, wanted, pending = null;
+    let probe,
+      timer,
+      expiry,
+      wanted,
+      pending = null;
     let failed = false;
     function release() {
       clearTimeout(timer);
@@ -74,7 +79,10 @@ function useFrame(videoRef, bucket) {
       snap.width = small ? 128 : 192;
       snap.height = Math.max(
         48,
-        Math.min(288, Math.round(snap.width * probe.videoHeight / probe.videoWidth)),
+        Math.min(
+          288,
+          Math.round((snap.width * probe.videoHeight) / probe.videoWidth),
+        ),
       );
       try {
         snap.getContext("2d").drawImage(probe, 0, 0, snap.width, snap.height);
@@ -236,7 +244,17 @@ export default function Timeline({
     if (!ctx) return;
     if (grid) {
       const { image, w, h, cols } = grid;
-      ctx.drawImage(image, (tile % cols) * w, Math.floor(tile / cols) * h, w, h, 0, 0, w, h);
+      ctx.drawImage(
+        image,
+        (tile % cols) * w,
+        Math.floor(tile / cols) * h,
+        w,
+        h,
+        0,
+        0,
+        w,
+        h,
+      );
     } else if (live) ctx.drawImage(live, 0, 0);
   }, [visible, grid, tile, live]);
 

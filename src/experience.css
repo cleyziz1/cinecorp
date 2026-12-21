@@ -1,43 +1,178 @@
-.toggleFilters, header nav .navGlyph {display:none}
-.catalog .webShelf {margin:18px var(--pad);max-width:none}
-.catalog > h3 {margin:24px var(--pad) 0}
-.matchList {display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:10px}
-.matchList button {display:flex;gap:14px;align-items:center;text-align:left;min-width:0}
-.matchList img {width:48px;height:72px;object-fit:cover;border-radius:7px}
-.matchList span {font-weight:700;overflow-wrap:anywhere}
-.matchList small {font-size:12px;margin-top:5px}
-.libraryHealth ul {max-height:320px;overflow:auto;padding:0;list-style:none}
-.libraryHealth li {padding:12px 0;border-bottom:1px solid #ffffff22}
-.dsCard .dsArt .episodeNews, .episodeTag {
- position:absolute;z-index:2;top:10px;left:8px;border-radius:6px;background:#c43712;
- color:white;font-size:12px;font-weight:800;line-height:1.4;padding:5px 8px;margin:0;
+.toggleFilters,
+header nav .navGlyph {
+  display: none;
 }
-.resumeEpisode strong {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:9px}
-@media (max-width:760px) {
- header,header.scrolled {backdrop-filter:none;-webkit-backdrop-filter:none;height:62px;background:#09090bf7}
- header nav {position:fixed;inset:auto 0 0;width:100%;height:auto;z-index:45;
-    padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:3px;
-    display:flex;align-items:stretch;justify-content:space-evenly;overflow-x:auto;
-    background:#111115fa;box-shadow:0 -1px #ffffff1c;scrollbar-width:none}
- header nav button {height:48px;display:flex;flex:none;min-width:48px;gap:4px;align-items:center;
-    justify-content:center;flex-direction:column;font-size:11px;line-height:1.1;padding:0 4px}
- header nav button.active {color:#ff7048}
- header nav button.active:after {display:none}
- header nav button .navGlyph,header nav button svg {display:block}
- header nav:has(button:nth-child(7)) {justify-content:space-between}
- header nav:has(button:nth-child(7)) button {flex:1 0 41px;min-width:0;padding:0 1px;white-space:normal;font-size:10px}
- footer {padding-bottom:calc(88px + env(safe-area-inset-bottom))}
- html {scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom))}
- .catalog, main.dsPage {padding-top:84px}
- .catalog > h2 {margin-block:0 14px}
- .catalog .filters {gap:9px;margin-block:12px}
- .catalog .filters label {flex-basis:100%}
- .catalog .filters :is(input,select,button) {height:44px;font-size:13px}
- .catalog .filters input {font-size:16px}
- .catalog .filters :is(select, button) {min-width:0;flex:1;padding:0 8px}
- .catalog .toggleFilters {margin:0 var(--pad);display:inline-flex;gap:8px;align-items:center;
-  min-height:40px;font-weight:700;color:#eaeaf0;font-size:13px}
- .toggleFilters[aria-expanded=true] svg {transform:rotate(180deg)}
- .catalogFilters:not(.expanded) {display:none}
- .catalog .grid {margin-top:16px}
+.catalog .webShelf {
+  margin: 18px var(--pad);
+  max-width: none;
+}
+.catalog > h3 {
+  margin: 24px var(--pad) 0;
+}
+.matchList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
+  gap: 10px;
+}
+.matchList button {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  min-width: 0;
+}
+.matchList img {
+  width: 48px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.matchList span {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.matchList small {
+  font-size: 12px;
+  margin-top: 5px;
+}
+.libraryHealth ul {
+  max-height: 320px;
+  overflow: auto;
+  padding: 0;
+  list-style: none;
+}
+.libraryHealth li {
+  padding: 12px 0;
+  border-bottom: 1px solid #ffffff22;
+}
+.dsCard .dsArt .episodeNews,
+.episodeTag {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 8px;
+  border-radius: 6px;
+  background: #c43712;
+  color: white;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  padding: 5px 8px;
+  margin: 0;
+}
+.resumeEpisode strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 9px;
+}
+@media (max-width: 760px) {
+  header,
+  header.scrolled {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    height: 62px;
+    background: #09090bf7;
+  }
+  header nav {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    z-index: 45;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    gap: 3px;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-evenly;
+    overflow-x: auto;
+    background: #111115fa;
+    box-shadow: 0 -1px #ffffff1c;
+    scrollbar-width: none;
+  }
+  header nav button {
+    height: 48px;
+    display: flex;
+    flex: none;
+    min-width: 48px;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    font-size: 11px;
+    line-height: 1.1;
+    padding: 0 4px;
+  }
+  header nav button.active {
+    color: #ff7048;
+  }
+  header nav button.active:after {
+    display: none;
+  }
+  header nav button .navGlyph,
+  header nav button svg {
+    display: block;
+  }
+  header nav:has(button:nth-child(7)) {
+    justify-content: space-between;
+  }
+  header nav:has(button:nth-child(7)) button {
+    flex: 1 0 41px;
+    min-width: 0;
+    padding: 0 1px;
+    white-space: normal;
+    font-size: 10px;
+  }
+  footer {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  html {
+    scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  .catalog,
+  main.dsPage {
+    padding-top: 84px;
+  }
+  .catalog > h2 {
+    margin-block: 0 14px;
+  }
+  .catalog .filters {
+    gap: 9px;
+    margin-block: 12px;
+  }
+  .catalog .filters label {
+    flex-basis: 100%;
+  }
+  .catalog .filters :is(input, select, button) {
+    height: 44px;
+    font-size: 13px;
+  }
+  .catalog .filters input {
+    font-size: 16px;
+  }
+  .catalog .filters :is(select, button) {
+    min-width: 0;
+    flex: 1;
+    padding: 0 8px;
+  }
+  .catalog .toggleFilters {
+    margin: 0 var(--pad);
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 40px;
+    font-weight: 700;
+    color: #eaeaf0;
+    font-size: 13px;
+  }
+  .toggleFilters[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  .catalogFilters:not(.expanded) {
+    display: none;
+  }
+  .catalog .grid {
+    margin-top: 16px;
+  }
 }

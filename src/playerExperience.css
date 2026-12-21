@@ -1,4 +1,6 @@
-.player .top b { min-width: 0; }
+.player .top b {
+  min-width: 0;
+}
 .player .top select[aria-label="Escolher episódio"] {
   max-width: min(230px, 38vw);
   flex-shrink: 0;
@@ -8,16 +10,48 @@
   color: white;
   background: #151518e8;
 }
-.player .top select option, .player .top optgroup { background: #151518; }
-.player .roomLatency { font: 600 12px Manrope, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
-.player.cinemaMode { background: #000; }
-.player.cinemaMode:not(:fullscreen) :is(video,canvas) { object-fit: contain; }
-.player.cinemaMode .top, .player.cinemaMode .bar { background: #000b; }
-.player.cinemaMode:not(:focus-within) .top:not(:hover) b { opacity: .65; }
-@media(max-width:700px) {
-  .player .top { gap: 8px; flex-wrap: wrap; padding: max(10px, env(safe-area-inset-top)) 3% 15px; }
-  .player .top b { flex: 1; }
-  .player .top:has(.roomLatency) b { display: none; }
-  .player .top select[aria-label="Escolher episódio"] { font-size: 12px; max-width: 31vw; }
-  .player .top button { font-size: 12px; gap: 4px; }
+.player .top select option,
+.player .top optgroup {
+  background: #151518;
+}
+.player .roomLatency {
+  font:
+    600 12px Manrope,
+    sans-serif;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.player.cinemaMode {
+  background: #000;
+}
+.player.cinemaMode:not(:fullscreen) :is(video, canvas) {
+  object-fit: contain;
+}
+.player.cinemaMode .top,
+.player.cinemaMode .bar {
+  background: #000b;
+}
+.player.cinemaMode:not(:focus-within) .top:not(:hover) b {
+  opacity: 0.65;
+}
+@media (max-width: 700px) {
+  .player .top {
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: max(10px, env(safe-area-inset-top)) 3% 15px;
+  }
+  .player .top b {
+    flex: 1;
+  }
+  .player .top:has(.roomLatency) b {
+    display: none;
+  }
+  .player .top select[aria-label="Escolher episódio"] {
+    font-size: 12px;
+    max-width: 31vw;
+  }
+  .player .top button {
+    font-size: 12px;
+    gap: 4px;
+  }
 }

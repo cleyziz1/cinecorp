@@ -20,7 +20,11 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  House, Tv, ListVideo, Radio, Sparkles,
+  House,
+  Tv,
+  ListVideo,
+  Radio,
+  Sparkles,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -47,10 +51,15 @@ import "@fontsource-variable/manrope";
 import "@fontsource/barlow-condensed/800.css";
 import "./style.css";
 import seed from "./films.json";
-const Lives=lazy(()=>import("./Lives"));
-import CrossSearch, {findOther} from "./CrossSearch";
-import {cachedFilms,saveFilms,reader,continueWatching} from "./catalogSession";
-import {ResumeCard} from "./CollectionTools";
+const Lives = lazy(() => import("./Lives"));
+import CrossSearch, { findOther } from "./CrossSearch";
+import {
+  cachedFilms,
+  saveFilms,
+  reader,
+  continueWatching,
+} from "./catalogSession";
+import { ResumeCard } from "./CollectionTools";
 import EventNotice from "./EventNotice";
 import "./sources.css";
 const pages = import.meta.glob([
@@ -62,8 +71,8 @@ const SeriesPage =
 const InstallPage =
   pages["./install/InstallPage.jsx"] &&
   lazy(pages["./install/InstallPage.jsx"]);
-const Animes=lazy(()=>import("./Animes"));
-const Player=lazy(()=>import("./Player"));
+const Animes = lazy(() => import("./Animes"));
+const Player = lazy(() => import("./Player"));
 import { useShelf, Filters, Details, Schedule } from "./Discovery";
 import { state, browse, rating, recommend, collection } from "./library";
 import "./discover.css";
@@ -322,11 +331,25 @@ function SiteHeader({ page, go, open, user }) {
         ].map((p) => (
           <button
             key={p}
-            aria-current={page===p?"page":undefined}
+            aria-current={page === p ? "page" : undefined}
             className={page === p ? "active" : ""}
             onClick={() => go(p)}
           >
-            {p === "Assistir junto" ? <UsersRound size={18} /> : React.createElement(({"Início":House,"Filmes":Clapperboard,"Animes":Sparkles,"Séries":Tv,"Minha lista":ListVideo,"Lives":Radio})[p],{size:18,className:"navGlyph","aria-hidden":true})}
+            {p === "Assistir junto" ? (
+              <UsersRound size={18} />
+            ) : (
+              React.createElement(
+                {
+                  Início: House,
+                  Filmes: Clapperboard,
+                  Animes: Sparkles,
+                  Séries: Tv,
+                  "Minha lista": ListVideo,
+                  Lives: Radio,
+                }[p],
+                { size: 18, className: "navGlyph", "aria-hidden": true },
+              )
+            )}
             {p}
           </button>
         ))}
@@ -614,24 +637,26 @@ function App() {
   const [webItems, replaceWeb] = use([]);
   const [target, setTarget] = use("");
   const [readCatalog] = use(reader); // Compartilha pedidos em curso entre abas do catálogo.
-  const [catalog, storeFilms] = use(() => enrich(cachedFilms(validFilm) ?? seed));
+  const [catalog, storeFilms] = use(() =>
+    enrich(cachedFilms(validFilm) ?? seed),
+  );
   const [catalogState, catalogStatus] = use("loading");
-  const [showFilters,toggleFilters] = use(false);
+  const [showFilters, toggleFilters] = use(false);
   // A vitrine recebe as novidades em segundo plano. A sessão usa a edição
   // escolhida no início até o espectador sair do player.
   const [playingCatalog, pinCatalog] = use(null);
   const films = playingCatalog ?? catalog;
-  const lastFilms=useRef("");
+  const lastFilms = useRef("");
   const setFilms = (rows) => {
     if (!Array.isArray(rows) || !rows.length) return;
     const valid = rows.filter(validFilm);
     if (!valid.length) return;
-    const signature=JSON.stringify(valid);
-    if(signature===lastFilms.current)return;
-    lastFilms.current=signature;
+    const signature = JSON.stringify(valid);
+    if (signature === lastFilms.current) return;
+    lastFilms.current = signature;
     const incoming = enrich(valid);
     if (valid.length === rows.length) {
-      readCatalog.replace("catalog",rows);
+      readCatalog.replace("catalog", rows);
       saveFilms(valid);
       storeFilms(incoming);
       return;
@@ -646,21 +671,43 @@ function App() {
   const [seriesData, setSeries] = use({ shows: [], checked: 0, issues: [] });
   const [seriesView, setSeriesView] = use({});
   const [readingSeries, setReadingSeries] = use(false);
-  const refreshSeries = useCallback(async (force=false) => {
-    if (document.hidden) return;
-    setReadingSeries(true);
-    try { setSeries(await readCatalog("series",force===true)); }
-    catch { setSeries(old=>({...old,issues:["Não foi possível atualizar as séries agora."]})); }
-    finally { setReadingSeries(false); }
-  },[readCatalog]);
+  const refreshSeries = useCallback(
+    async (force = false) => {
+      if (document.hidden) return;
+      setReadingSeries(true);
+      try {
+        setSeries(await readCatalog("series", force === true));
+      } catch {
+        setSeries((old) => ({
+          ...old,
+          issues: ["Não foi possível atualizar as séries agora."],
+        }));
+      } finally {
+        setReadingSeries(false);
+      }
+    },
+    [readCatalog],
+  );
   const seriesIndex = useMemo(() => {
     const map = new Map();
     for (const show of seriesData.shows) {
       for (const ep of show.episodes) {
         map.set(ep.id, {
-          ...ep, title: show.title + " · T" + ep.season + " E" + ep.episode + " · " + ep.title,
-          seriesTitle: show.title, poster: show.poster, backdrop: ep.still || show.backdrop,
-          year: show.year, genres: ["Série"], overview: ep.overview || show.overview,
+          ...ep,
+          title:
+            show.title +
+            " · T" +
+            ep.season +
+            " E" +
+            ep.episode +
+            " · " +
+            ep.title,
+          seriesTitle: show.title,
+          poster: show.poster,
+          backdrop: ep.still || show.backdrop,
+          year: show.year,
+          genres: ["Série"],
+          overview: ep.overview || show.overview,
         });
       }
     }
@@ -671,15 +718,25 @@ function App() {
     checked: 0,
     issues: [],
   });
-  const [readingAnime,loadAnime]=use(false);
-  const refreshAnimes = useCallback(async (force=false)=>{
-    loadAnime(true);
-    try {setAnimesData(await readCatalog("animes",force));} finally {loadAnime(false);}
-  },[readCatalog]);
-  const updateAnime = useCallback(data=>{
-    readCatalog.replace("animes",data);
-    setAnimesData(data);
-  },[readCatalog]);
+  const [readingAnime, loadAnime] = use(false);
+  const refreshAnimes = useCallback(
+    async (force = false) => {
+      loadAnime(true);
+      try {
+        setAnimesData(await readCatalog("animes", force));
+      } finally {
+        loadAnime(false);
+      }
+    },
+    [readCatalog],
+  );
+  const updateAnime = useCallback(
+    (data) => {
+      readCatalog.replace("animes", data);
+      setAnimesData(data);
+    },
+    [readCatalog],
+  );
   const animeById = useMemo(() => {
     const map = new Map();
     for (const anime of animesData.animes || []) {
@@ -741,9 +798,14 @@ function App() {
     [room, setRoom] = use(""),
     [pending, saveAfter] = use(null);
   useEffect(() => {
-    const active = ["Séries", "Busca", "Assistir junto", "Minha lista"].includes(page);
+    const active = [
+      "Séries",
+      "Busca",
+      "Assistir junto",
+      "Minha lista",
+    ].includes(page);
     if (!active && !location.hash && !location.search) {
-      if(page==="Início" && user?.library?.length && !modal) refreshSeries();
+      if (page === "Início" && user?.library?.length && !modal) refreshSeries();
       return;
     }
     if (modal === "play") return;
@@ -754,7 +816,7 @@ function App() {
       clearInterval(id);
       document.removeEventListener("visibilitychange", refreshSeries);
     };
-  }, [page, modal, refreshSeries,user?.id,!!user?.library?.length]);
+  }, [page, modal, refreshSeries, user?.id, !!user?.library?.length]);
   const [resolved, resolveSession] = use(false);
   const [monitor, enableMonitor] = use(false);
   const health = useMemo(
@@ -819,7 +881,10 @@ function App() {
   });
   const browseFilms = (mode) => browse(films, status, { mode }, "", "");
   const progress = user
-    ? continueWatching([...films,...animeById.values(),...seriesIndex.values()],status)
+    ? continueWatching(
+        [...films, ...animeById.values(), ...seriesIndex.values()],
+        status,
+      )
     : [];
   const historyItems = user ? browseFilms("history") : [];
   const thisYear = new Date().getFullYear();
@@ -841,8 +906,13 @@ function App() {
   )
     .filter((m) => !status(m).started)
     .slice(0, 10);
-  const otherResults = useMemo(()=>page==="Busca" ? findOther(query, webItems, seriesData.shows, animesData.animes) : null,
-    [page,query,webItems,seriesData,animesData]);
+  const otherResults = useMemo(
+    () =>
+      page === "Busca"
+        ? findOther(query, webItems, seriesData.shows, animesData.animes)
+        : null,
+    [page, query, webItems, seriesData, animesData],
+  );
   const visible = browse(
     page === "Minha lista" ? keep : films,
     status,
@@ -850,11 +920,13 @@ function App() {
     query,
     genre,
   );
-  const seriesEpisodes = seriesData.shows.find(s => s.id === film?.seriesId)?.episodes;
+  const seriesEpisodes = seriesData.shows.find(
+    (s) => s.id === film?.seriesId,
+  )?.episodes;
   const next = useMemo(() => {
     if (film?.isSeries) {
-      const i = seriesEpisodes?.findIndex(ep => ep.id === film.id) ?? -1;
-      return i >= 0 ? seriesIndex.get(seriesEpisodes[i+1]?.id) || null : null;
+      const i = seriesEpisodes?.findIndex((ep) => ep.id === film.id) ?? -1;
+      return i >= 0 ? seriesIndex.get(seriesEpisodes[i + 1]?.id) || null : null;
     }
     if (film?.isAnime && film.animeId) {
       const anime = (animesData.animes || []).find(
@@ -930,27 +1002,50 @@ function App() {
       .finally(() => resolveSession(true));
   }, []);
   useEffect(() => {
-    if (modal==="play") return;
-    let cancelled=false;
-    async function refresh(){
+    if (modal === "play") return;
+    let cancelled = false;
+    async function refresh() {
       if (document.hidden) return;
       try {
-        const rows=await readCatalog("catalog");
-        if(cancelled) return;
+        const rows = await readCatalog("catalog");
+        if (cancelled) return;
         setFilms(rows);
         catalogStatus(rows.every(validFilm) ? "ready" : "stale");
-      }catch{if(!cancelled)catalogStatus("stale");}
+      } catch {
+        if (!cancelled) catalogStatus("stale");
+      }
     }
     refresh();
-    const timer=setInterval(refresh,120000);
-    document.addEventListener("visibilitychange",refresh);
-    return ()=>{cancelled=true;clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
-  }, [modal==="play",readCatalog]);
-  useEffect(()=>{
-    if(modal==="play" || page==="Animes")return;
-    if(page==="Busca" || page==="Assistir junto" || location.hash || location.search || user?.library?.length)
-      refreshAnimes().catch(()=>setAnimesData(old=>({...old,issues:["Falha ao atualizar os animes."]})));
-  },[page,modal==="play",user?.id,!!user?.library?.length,refreshAnimes]);
+    const timer = setInterval(refresh, 120000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [modal === "play", readCatalog]);
+  useEffect(() => {
+    if (modal === "play" || page === "Animes") return;
+    if (
+      page === "Busca" ||
+      page === "Assistir junto" ||
+      location.hash ||
+      location.search ||
+      user?.library?.length
+    )
+      refreshAnimes().catch(() =>
+        setAnimesData((old) => ({
+          ...old,
+          issues: ["Falha ao atualizar os animes."],
+        })),
+      );
+  }, [
+    page,
+    modal === "play",
+    user?.id,
+    !!user?.library?.length,
+    refreshAnimes,
+  ]);
   useEffect(() => {
     function keys(e) {
       if (!modal && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -1079,7 +1174,10 @@ function App() {
     refine({});
     setPage(p);
     requestAnimationFrame(() =>
-      window.scrollTo(0, destination || p === page ? 0 : scroll.current.get(p) || 0),
+      window.scrollTo(
+        0,
+        destination || p === page ? 0 : scroll.current.get(p) || 0,
+      ),
     );
   }
   function save(m) {
@@ -1161,9 +1259,19 @@ function App() {
   }
   function card(m, rank) {
     const s = status(m);
-    if (m.isAnime || m.isSeries) return <ResumeCard key={m.id} movie={m} entry={s} play={(ep)=>{
-      setRoom(""); history.replaceState(null,"","/");open("play",ep,{roomKey:""});
-    }}/>;
+    if (m.isAnime || m.isSeries)
+      return (
+        <ResumeCard
+          key={m.id}
+          movie={m}
+          entry={s}
+          play={(ep) => {
+            setRoom("");
+            history.replaceState(null, "", "/");
+            open("play", ep, { roomKey: "" });
+          }}
+        />
+      );
     return (
       <Preview
         favorite={user ? s.favorite : false}
@@ -1252,12 +1360,12 @@ function App() {
       {page === "Lives" ? (
         user ? (
           <Suspense fallback={<p role="status">Carregando lives…</p>}>
-          <Lives
-            key={(user?.id || "guest") + ":" + target}
-            webItems={webItems}
-            replaceWeb={replaceWeb}
-            initialKey={target}
-          />
+            <Lives
+              key={(user?.id || "guest") + ":" + target}
+              webItems={webItems}
+              replaceWeb={replaceWeb}
+              initialKey={target}
+            />
           </Suspense>
         ) : (
           <main className="catalog memberGate">
@@ -1281,24 +1389,24 @@ function App() {
       ) : page === "Séries" && SeriesPage ? (
         <Suspense fallback={<p role="status">Carregando séries…</p>}>
           <SeriesPage
-                data={seriesData}
-                busy={readingSeries}
-                refresh={()=>refreshSeries(true)}
-                view={seriesView}
-                setView={setSeriesView}
-                status={status}
-                user={user}
-                patch={patch}
-                shelf={shelf}
-                mark={mark}
-                login={() => open("login")}
-                play={(ep) => {
-                  setRoom("");
-                  if (location.hash) history.replaceState(null, "", "/");
-                  open("play", seriesIndex.get(ep.id), { roomKey: "" });
-                }}
-                together={ep => together(seriesIndex.get(ep.id))}
-                onClose={() => go("Início")}
+            data={seriesData}
+            busy={readingSeries}
+            refresh={() => refreshSeries(true)}
+            view={seriesView}
+            setView={setSeriesView}
+            status={status}
+            user={user}
+            patch={patch}
+            shelf={shelf}
+            mark={mark}
+            login={() => open("login")}
+            play={(ep) => {
+              setRoom("");
+              if (location.hash) history.replaceState(null, "", "/");
+              open("play", seriesIndex.get(ep.id), { roomKey: "" });
+            }}
+            together={(ep) => together(seriesIndex.get(ep.id))}
+            onClose={() => go("Início")}
           />
         </Suspense>
       ) : page === "Instalar" && InstallPage ? (
@@ -1307,30 +1415,31 @@ function App() {
         </Suspense>
       ) : page === "Animes" ? (
         <Suspense fallback={<p role="status">Carregando animes…</p>}>
-        <Animes
-          key={target}
-          initialId={target}
-          refresh={refreshAnimes}
-          shelf={shelf} patch={patch}
-          user={user}
-          animesData={animesData}
-          onAnimesChange={updateAnime}
-          onRequireLogin={() => open("login")}
-          onClose={() => go("Início")}
-          onWatch={(episode) => {
-            const ep = animeById.get(episode.id) || episode;
-            setRoom("");
-            if (location.hash) history.replaceState(null, "", "/");
-            open("play", ep, { roomKey: "" });
-          }}
-          onWatchTogether={(episode) => {
-            const ep = animeById.get(episode.id) || episode;
-            const key = crypto.randomUUID();
-            setRoom(key);
-            history.replaceState(null, "", "/#" + ep.id + "/" + key);
-            open("room", ep, { roomKey: key });
-          }}
-        />
+          <Animes
+            key={target}
+            initialId={target}
+            refresh={refreshAnimes}
+            shelf={shelf}
+            patch={patch}
+            user={user}
+            animesData={animesData}
+            onAnimesChange={updateAnime}
+            onRequireLogin={() => open("login")}
+            onClose={() => go("Início")}
+            onWatch={(episode) => {
+              const ep = animeById.get(episode.id) || episode;
+              setRoom("");
+              if (location.hash) history.replaceState(null, "", "/");
+              open("play", ep, { roomKey: "" });
+            }}
+            onWatchTogether={(episode) => {
+              const ep = animeById.get(episode.id) || episode;
+              const key = crypto.randomUUID();
+              setRoom(key);
+              history.replaceState(null, "", "/#" + ep.id + "/" + key);
+              open("room", ep, { roomKey: key });
+            }}
+          />
         </Suspense>
       ) : home ? (
         <>
@@ -1561,29 +1670,70 @@ function App() {
               Surpreenda-me
             </button>
           </div>
-          <button className="toggleFilters" aria-controls="catalogFilters" aria-expanded={showFilters} onClick={()=>toggleFilters(!showFilters)}>
-            {showFilters ? "Fechar filtros" : "Filtros e ordenação"}{Object.values(filters).some(Boolean) ? " •" : ""} <ChevronDown size={16}/>
+          <button
+            className="toggleFilters"
+            aria-controls="catalogFilters"
+            aria-expanded={showFilters}
+            onClick={() => toggleFilters(!showFilters)}
+          >
+            {showFilters ? "Fechar filtros" : "Filtros e ordenação"}
+            {Object.values(filters).some(Boolean) ? " •" : ""}{" "}
+            <ChevronDown size={16} />
           </button>
-          <div id="catalogFilters" className={showFilters?"catalogFilters expanded":"catalogFilters"}>
-          <Explore {...{genres, filters, set:refine, genre,filter,query,search,shelf,patch,films:visible,open}}/>
-          <Filters
-            value={filters}
-            set={refine}
-            films={films}
-            reset={() => {
-              search("");
-              filter("");
-              refine({});
-            }}
-          />
+          <div
+            id="catalogFilters"
+            className={
+              showFilters ? "catalogFilters expanded" : "catalogFilters"
+            }
+          >
+            <Explore
+              {...{
+                genres,
+                filters,
+                set: refine,
+                genre,
+                filter,
+                query,
+                search,
+                shelf,
+                patch,
+                films: visible,
+                open,
+              }}
+            />
+            <Filters
+              value={filters}
+              set={refine}
+              films={films}
+              reset={() => {
+                search("");
+                filter("");
+                refine({});
+              }}
+            />
           </div>
-          {page==="Busca" && query && (catalogState==="stale" || animesData.issues?.length>0 || seriesData.issues?.length>0) &&
-            <p role="status">Algumas fontes não foram atualizadas. Os resultados podem estar incompletos.</p>}
-          {otherResults && <CrossSearch key={query} results={otherResults}
-            openVideo={key=>go("Lives",key)}
-            openSeries={id=>go("Séries",id)}
-            openAnime={id=>go("Animes",id)}/>}
-          {otherResults && visible.length>0 && <h3>Filmes · {visible.length}</h3>}
+          {page === "Busca" &&
+            query &&
+            (catalogState === "stale" ||
+              animesData.issues?.length > 0 ||
+              seriesData.issues?.length > 0) && (
+              <p role="status">
+                Algumas fontes não foram atualizadas. Os resultados podem estar
+                incompletos.
+              </p>
+            )}
+          {otherResults && (
+            <CrossSearch
+              key={query}
+              results={otherResults}
+              openVideo={(key) => go("Lives", key)}
+              openSeries={(id) => go("Séries", id)}
+              openAnime={(id) => go("Animes", id)}
+            />
+          )}
+          {otherResults && visible.length > 0 && (
+            <h3>Filmes · {visible.length}</h3>
+          )}
           {filters.mode === "history" && (
             <p>
               {visible.length} títulos no histórico ·{" "}
@@ -1611,7 +1761,13 @@ function App() {
               <p>
                 {page === "Minha lista" && !keep.length
                   ? "Salve seus filmes favoritos para assistir depois."
-                  : page==="Busca" ? (readingSeries || readingAnime || catalogState==="loading" ? "Buscando…" : "Nenhum resultado encontrado.") : "Nenhum filme encontrado."}
+                  : page === "Busca"
+                    ? readingSeries ||
+                      readingAnime ||
+                      catalogState === "loading"
+                      ? "Buscando…"
+                      : "Nenhum resultado encontrado."
+                    : "Nenhum filme encontrado."}
               </p>
               <button
                 className="primary"
@@ -1662,73 +1818,90 @@ function App() {
           <button onClick={() => open("admin")}>Administração</button>
         )}
         <button onClick={() => window.scrollTo(0, 0)}>Voltar ao topo ↑</button>
-        {warning} CineCorp · {catalogState==="loading" ? "Atualizando catálogo…" : films.length+" filmes"+(catalogState==="stale"?" · última versão disponível":"")} ·{" "}
+        {warning} CineCorp ·{" "}
+        {catalogState === "loading"
+          ? "Atualizando catálogo…"
+          : films.length +
+            " filmes" +
+            (catalogState === "stale"
+              ? " · última versão disponível"
+              : "")}{" "}
+        ·{" "}
         <a href="/drive.html" style={{ color: "inherit" }}>
           Google Drive
         </a>
       </footer>
       {modal === "play" && user ? (
-        <Suspense fallback={<div className="player"><p role="status">Preparando player…</p><button onClick={close}>Voltar</button></div>}>
-        <Player
-          health={health}
-          key={film.id + ":" + (user?.id ?? "guest")}
-          movie={film}
-          switchFilm={(id, nextRoom) => {
-            const m = byId.get(id);
-            if (m && m.id !== film.id) {
-              const targetRoom = nextRoom || room;
-              if (nextRoom) setRoom(nextRoom);
-              history.replaceState(
-                null,
-                "",
-                targetRoom ? "/#" + id + "/" + targetRoom : "/",
-              );
-              open("play", m);
+        <Suspense
+          fallback={
+            <div className="player">
+              <p role="status">Preparando player…</p>
+              <button onClick={close}>Voltar</button>
+            </div>
+          }
+        >
+          <Player
+            health={health}
+            key={film.id + ":" + (user?.id ?? "guest")}
+            movie={film}
+            switchFilm={(id, nextRoom) => {
+              const m = byId.get(id);
+              if (m && m.id !== film.id) {
+                const targetRoom = nextRoom || room;
+                if (nextRoom) setRoom(nextRoom);
+                history.replaceState(
+                  null,
+                  "",
+                  targetRoom ? "/#" + id + "/" + targetRoom : "/",
+                );
+                open("play", m);
+              }
+            }}
+            reportIssue={reportIssue}
+            playbackSignal={playbackSignal}
+            identity={user ? { name: user.name, avatar: user.avatar } : null}
+            extras={{
+              intro: film.extra?.intro,
+              credits: film.extra?.credits,
+              ...shelf[film.id],
+            }}
+            options={shelf.options || {}}
+            patch={patch}
+            films={films}
+            episodes={
+              film?.isSeries
+                ? seriesEpisodes || []
+                : film?.isAnime && film.animeId
+                  ? (animesData.animes || []).find((a) => a.id === film.animeId)
+                      ?.episodes || []
+                  : []
             }
-          }}
-          reportIssue={reportIssue}
-          playbackSignal={playbackSignal}
-          identity={user ? { name: user.name, avatar: user.avatar } : null}
-          extras={{
-            intro: film.extra?.intro,
-            credits: film.extra?.credits,
-            ...shelf[film.id],
-          }}
-          options={shelf.options || {}}
-          patch={patch}
-          films={films}
-          episodes={
-            film?.isSeries ? seriesEpisodes || [] : film?.isAnime && film.animeId
-              ? (animesData.animes || []).find((a) => a.id === film.animeId)
-                  ?.episodes || []
-              : []
-          }
-          next={next}
-          advance={() => {
-            if (next) open("play", next);
-          }}
-          room={location.hash ? room : ""}
-          preferences={user?.preferences || defaults}
-          start={
-            user &&
-            !(location.hash && room) &&
-            !shelf.options?.private &&
-            !restart &&
-            status(film).resume
-              ? status(film).position
-              : 0
-          }
-          onSave={(data) => {
-            if (shelf.options?.private) return;
-            if (!user) return;
-            if (shelf[film.id]?.done != null)
-              patch(film.id, { done: undefined });
-            api("save", { movie: film.id, ...data }).catch(() =>
-              fail("Não foi possível salvar o progresso."),
-            );
-          }}
-          close={close}
-        />
+            next={next}
+            advance={() => {
+              if (next) open("play", next);
+            }}
+            room={location.hash ? room : ""}
+            preferences={user?.preferences || defaults}
+            start={
+              user &&
+              !(location.hash && room) &&
+              !shelf.options?.private &&
+              !restart &&
+              status(film).resume
+                ? status(film).position
+                : 0
+            }
+            onSave={(data) => {
+              if (shelf.options?.private) return;
+              if (!user) return;
+              if (shelf[film.id]?.done != null)
+                patch(film.id, { done: undefined });
+              api("save", { movie: film.id, ...data }).catch(() =>
+                fail("Não foi possível salvar o progresso."),
+              );
+            }}
+            close={close}
+          />
         </Suspense>
       ) : (
         modal && (
@@ -1747,7 +1920,9 @@ function App() {
                 }}
               />
             ) : modal === "admin" ? (
-          user?.admin && <Dashboard films={films} update={setFilms} health={health} />
+              user?.admin && (
+                <Dashboard films={films} update={setFilms} health={health} />
+              )
             ) : modal === "info" ? (
               <>
                 <ModalPreview key={film.id} movie={film} />

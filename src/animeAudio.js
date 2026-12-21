@@ -8,9 +8,15 @@ function shortAnimeCode(track) {
   const code = String(track?.language || "").toLowerCase();
   const name = String(track?.label || "").toLowerCase();
   if (portugueseScore(track) > 0) return "PT";
-  if (/^(ja|jp|jpn|japanese|japones)\b/.test(code) || /japanese|japones|nihongo/.test(name))
+  if (
+    /^(ja|jp|jpn|japanese|japones)\b/.test(code) ||
+    /japanese|japones|nihongo/.test(name)
+  )
     return "JP";
-  if (/^(zh|zho|chi|cmn|yue|chinese|chines|mandarin)\b/.test(code) || /chinese|chines|mandarin/.test(name))
+  if (
+    /^(zh|zho|chi|cmn|yue|chinese|chines|mandarin)\b/.test(code) ||
+    /chinese|chines|mandarin/.test(name)
+  )
     return "ZH";
   if (/^(ko|kor|korean|coreano)\b/.test(code) || /korean|coreano/.test(name))
     return "KO";
@@ -20,7 +26,11 @@ function shortAnimeCode(track) {
 // Robô dedicado EXCLUSIVAMENTE para animes.
 // NÃO mexe no robô dos filmes (src/portuguese.js).
 // Exibe APENAS Português (PT) e o idioma original do anime (JP / ZH / KO).
-export function attachAnimeAudio(video, url, { report, onTracks, preference } = {}) {
+export function attachAnimeAudio(
+  video,
+  url,
+  { report, onTracks, preference } = {},
+) {
   const controller = new AbortController();
   const signal = controller.signal;
   const on = (event, fn) => video.addEventListener(event, fn, { signal });
@@ -133,7 +143,12 @@ export function attachAnimeAudio(video, url, { report, onTracks, preference } = 
     }
     const position = () => video.currentTime - delay;
     await scheduleDecoded(
-      video, context, gain, nodes, audioFrames(ready, position()), position,
+      video,
+      context,
+      gain,
+      nodes,
+      audioFrames(ready, position()),
+      position,
       () => seq === epoch,
       () => {
         if (!owned) {
@@ -249,7 +264,8 @@ export function attachAnimeAudio(video, url, { report, onTracks, preference } = 
 
     const needsDecode =
       dolby(chosen.codec) ||
-      (allOptions.length > 1 && (rawIdx !== 0 || allOptions.slice(1).some((t) => t.main)));
+      (allOptions.length > 1 &&
+        (rawIdx !== 0 || allOptions.slice(1).some((t) => t.main)));
 
     if (!needsDecode) {
       releaseAudioContext();
@@ -316,7 +332,8 @@ export function attachAnimeAudio(video, url, { report, onTracks, preference } = 
   on("volumechange", syncVolume);
   on("cine-user-mute", (e) => {
     userMuted = !!e.detail;
-    if (gain) gain.gain.value = userMuted ? 0 : Math.max(0, Math.min(1, video.volume));
+    if (gain)
+      gain.gain.value = userMuted ? 0 : Math.max(0, Math.min(1, video.volume));
   });
   on("cine-delay", (e) => {
     if (Number.isFinite(e.detail)) {
@@ -382,12 +399,14 @@ export function attachAnimeAudio(video, url, { report, onTracks, preference } = 
   const startup = setTimeout(() => {
     if (!switchEpoch) delete video.cineAudioPending;
   }, 15000);
-  init().catch(() => {
-    if (!signal.aborted) report?.("Áudio");
-  }).finally(() => {
-    clearTimeout(startup);
-    if (!signal.aborted && !switchEpoch) delete video.cineAudioPending;
-  });
+  init()
+    .catch(() => {
+      if (!signal.aborted) report?.("Áudio");
+    })
+    .finally(() => {
+      clearTimeout(startup);
+      if (!signal.aborted && !switchEpoch) delete video.cineAudioPending;
+    });
 
   return () => {
     controller.abort();

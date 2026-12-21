@@ -17,8 +17,7 @@ export function detailPlan(
   const low = width < 1280 && height < 720;
   if (!capped && mode === "ai" && !fallback) {
     const cap = Math.min(limit || 1080, 1080);
-    const scale =
-      height < cap ? Math.min(1920 / width, cap / height) : 1;
+    const scale = height < cap ? Math.min(1920 / width, cap / height) : 1;
     if (scale >= 1)
       return {
         width: 2 * Math.round((width * scale) / 2),

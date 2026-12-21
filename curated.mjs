@@ -104,12 +104,21 @@ export function enrich(items) {
       };
     }
     // IMDb tt8579674, consulta de 21/12/2026. Não substitui notas do catálogo.
-    if (m.id === "13310885f126" && m.title === "1917" &&
-        String(m.year) === "2019" && Number(m.minutes) === 119 && !Number(m.rating)) {
+    if (
+      m.id === "13310885f126" &&
+      m.title === "1917" &&
+      String(m.year) === "2019" &&
+      Number(m.minutes) === 119 &&
+      !Number(m.rating)
+    ) {
       m = { ...m, rating: "8.2" };
     }
     // Mulan (1998, IMDb tt0120762, TMDB 10674, 88 min). Preserva a capa escolhida no painel.
-    if (m.id === "840960b3c3a9" && !m.poster && (!m.year || m.year === "1998")) {
+    if (
+      m.id === "840960b3c3a9" &&
+      !m.poster &&
+      (!m.year || m.year === "1998")
+    ) {
       m = {
         ...m,
         title: "Mulan",

@@ -35,14 +35,20 @@ export function cleanAnimeTitle(raw) {
     String(raw || "")
       .replace(/\.[a-z0-9]{2,4}$/i, "")
       .replace(/\[[^\]]*]/g, " ")
-      .replace(/\(\s*(?:cr|nf|hidive|amz|dsnp|fun|sub|dub|\d{3,4}p|4k|dublado|legendado|dual|bd|web[- ]?dl|bluray|hevc|x26[45]|full\s*hd|hd|sd)[^)]*\)/gi, " ")
+      .replace(
+        /\(\s*(?:cr|nf|hidive|amz|dsnp|fun|sub|dub|\d{3,4}p|4k|dublado|legendado|dual|bd|web[- ]?dl|bluray|hevc|x26[45]|full\s*hd|hd|sd)[^)]*\)/gi,
+        " ",
+      )
       .replace(/[._]+/g, " ")
       .replace(
         /\b(?:s0*\d{1,2}(?:e0*\d{1,4})?|season\s*0*\d{1,2}|temporada\s*0*\d{1,2}|vostfr|multi(?:sub|audio)?|msubs?|web(?:[- ]?dl|rip)?|blu[ -]?ray|brrip|remux|dual(?:\s+audio)?|dublado|legendado|x26[45]|h\.?26[45]|hevc|aac(?:\d+\s*\d+)?|flac|10bit|cr|nf|[248]k|(?:480|720|1080|1440|2160)p)\b/gi,
         " ",
       )
       .replace(/\s*-[A-Za-z0-9]+-[A-Za-z0-9]+\s*$/g, "")
-      .replace(/\s*-(?:Tsundere-Raws|ToonsHub|SubsPlease|Erai-raws|Judas|ASW|EMBER|HorribleSubs|Yameii|LostYears)\b.*$/gi, "")
+      .replace(
+        /\s*-(?:Tsundere-Raws|ToonsHub|SubsPlease|Erai-raws|Judas|ASW|EMBER|HorribleSubs|Yameii|LostYears)\b.*$/gi,
+        "",
+      )
       .replace(/\s+-\s*$/g, "")
       .replace(/\s+/g, " ")
       .trim()
@@ -64,7 +70,11 @@ export function detectSeasonNumber(name) {
   return null;
 }
 
-export function parseEpisodeInfo(filename, fallbackSeason = 1, fallbackIndex = 1) {
+export function parseEpisodeInfo(
+  filename,
+  fallbackSeason = 1,
+  fallbackIndex = 1,
+) {
   const base = String(filename || "").replace(videoExt, "");
   const cleaned = base
     .replace(/\[[^\]]*]/g, " ")
@@ -88,7 +98,9 @@ export function parseEpisodeInfo(filename, fallbackSeason = 1, fallbackIndex = 1
     episode = Number(m[2]);
     rest = cleaned.slice(m.index + m[0].length);
   } else if (
-    (m = /\b(?:epis[oó]dio|episode|ep\.?|cap\.?)\s*0*(\d{1,4})\b/i.exec(cleaned))
+    (m = /\b(?:epis[oó]dio|episode|ep\.?|cap\.?)\s*0*(\d{1,4})\b/i.exec(
+      cleaned,
+    ))
   ) {
     episode = Number(m[1]);
     rest = cleaned.slice(m.index + m[0].length);
@@ -146,7 +158,8 @@ function qualityFromFile(f) {
 }
 
 function languageLabel(name) {
-  if (/[._-](pt[-_]?br|por|portugu[eê]s|bra?)\./i.test(name)) return "Português";
+  if (/[._-](pt[-_]?br|por|portugu[eê]s|bra?)\./i.test(name))
+    return "Português";
   if (/[._-](eng|en|ingl[eê]s)\./i.test(name)) return "Inglês";
   if (/[._-](es|spa|esp|espanhol)\./i.test(name)) return "Espanhol";
   if (/[._-](ja|jp|jpn|japon[eê]s)\./i.test(name)) return "Japonês";
@@ -278,12 +291,11 @@ export async function scanAnimeFolder(
   // Lê subpastas (Temporada 1, Season 2, _Legendas, etc.) — 1 nível de profundidade
   const subfolders = rootFiles
     .filter((f) => f.mimeType === folderMime && safeId.test(f.id))
-    .sort((a, b) =>
-      a.name.localeCompare(b.name, "pt-BR", { numeric: true }),
-    );
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { numeric: true }));
 
   for (const sub of subfolders.slice(0, 24)) {
-    const isSubFolder = /^_?legendas?/i.test(sub.name) || /^subtitles?$/i.test(sub.name);
+    const isSubFolder =
+      /^_?legendas?/i.test(sub.name) || /^subtitles?$/i.test(sub.name);
     const detectedSeason = detectSeasonNumber(sub.name);
     const items = await listChildren(env, sub.id);
     for (const f of items) {
@@ -301,16 +313,15 @@ export async function scanAnimeFolder(
   if (!posterId && fallbackCoverId) posterId = fallbackCoverId;
 
   // Ordenação natural dos arquivos para fallback de numeração
-  videos.sort((a, b) =>
-    a.seasonHint - b.seasonHint ||
-    a.file.name.localeCompare(b.file.name, "pt-BR", { numeric: true }),
+  videos.sort(
+    (a, b) =>
+      a.seasonHint - b.seasonHint ||
+      a.file.name.localeCompare(b.file.name, "pt-BR", { numeric: true }),
   );
 
   const animeId = await fingerprint("anime-folder:" + folderId);
   const title = cleanAnimeTitle(meta.title || folderName);
-  const poster = posterId
-    ? `/api/anime-cover/${posterId}`
-    : meta.poster || "";
+  const poster = posterId ? `/api/anime-cover/${posterId}` : meta.poster || "";
   const backdrop = backdropId
     ? `/api/anime-cover/${backdropId}`
     : meta.backdrop || poster;
@@ -418,7 +429,9 @@ export async function scanAnimeFolder(
         quality: ep.quality,
         minutes: ep.minutes,
         genres: ["Anime"],
-        overview: meta.overview || `${title} — Temporada ${ep.season}, Episódio ${ep.episode}.`,
+        overview:
+          meta.overview ||
+          `${title} — Temporada ${ep.season}, Episódio ${ep.episode}.`,
         poster,
         backdrop,
         avi: ep.avi,
@@ -470,8 +483,9 @@ export async function fetchAnimeMetadata(title, env = {}, request = fetch) {
         if (rows.length) {
           // Prioriza animação (gênero 16 no TMDB)
           const match =
-            rows.find((x) => Array.isArray(x.genre_ids) && x.genre_ids.includes(16)) ||
-            rows[0];
+            rows.find(
+              (x) => Array.isArray(x.genre_ids) && x.genre_ids.includes(16),
+            ) || rows[0];
           const poster = match.poster_path
             ? `https://image.tmdb.org/t/p/w500${match.poster_path}`
             : "";
@@ -479,7 +493,9 @@ export async function fetchAnimeMetadata(title, env = {}, request = fetch) {
             ? `https://image.tmdb.org/t/p/w1280${match.backdrop_path}`
             : poster;
           const year = String(match.first_air_date || "").slice(0, 4);
-          const overview = String(match.overview || "").trim().slice(0, 600);
+          const overview = String(match.overview || "")
+            .trim()
+            .slice(0, 600);
           const rating =
             Number(match.vote_average) > 0
               ? Number(match.vote_average).toFixed(1)
@@ -523,8 +539,7 @@ export async function fetchAnimeMetadata(title, env = {}, request = fetch) {
             .toLowerCase()
             .trim();
         const target = norm(clean);
-        const match =
-          metas.find((m) => norm(m.name) === target) || metas[0];
+        const match = metas.find((m) => norm(m.name) === target) || metas[0];
         const poster =
           typeof match.poster === "string" && /^https:\/\//.test(match.poster)
             ? match.poster
@@ -537,7 +552,9 @@ export async function fetchAnimeMetadata(title, env = {}, request = fetch) {
         const yearMatch = /\b(19|20)\d{2}\b/.exec(
           String(match.releaseInfo || match.year || ""),
         );
-        const overview = String(match.description || "").trim().slice(0, 600);
+        const overview = String(match.description || "")
+          .trim()
+          .slice(0, 600);
         if (poster || overview) {
           return {
             source: "Cinemeta",
@@ -578,11 +595,15 @@ export async function fetchAnimeSeasonEpisodes(
     for (const ep of eps) {
       if (!Number.isInteger(ep.episode_number)) continue;
       map[ep.episode_number] = {
-        name: String(ep.name || "").trim().slice(0, 120),
+        name: String(ep.name || "")
+          .trim()
+          .slice(0, 120),
         still: ep.still_path
           ? `https://image.tmdb.org/t/p/w300${ep.still_path}`
           : "",
-        overview: String(ep.overview || "").trim().slice(0, 400),
+        overview: String(ep.overview || "")
+          .trim()
+          .slice(0, 400),
         runtime: Number(ep.runtime) || null,
         date: String(ep.air_date || "").slice(0, 10),
       };
@@ -663,7 +684,9 @@ export async function scanAnimes(
       autoFolders = collected;
     }
   } catch (e) {
-    issues.push("Não foi possível ler a pasta Animes: " + (e.message || "erro"));
+    issues.push(
+      "Não foi possível ler a pasta Animes: " + (e.message || "erro"),
+    );
   }
 
   // 2. Combina com pastas importadas diretamente pelo usuário (prioridade para o que o usuário adicionou)
@@ -805,7 +828,9 @@ export async function scanAnimes(
         }
       }
       if (scanned.anime.episodeCount === 0) {
-        issues.push(`${scanned.anime.title}: nenhum vídeo encontrado na pasta.`);
+        issues.push(
+          `${scanned.anime.title}: nenhum vídeo encontrado na pasta.`,
+        );
       }
       animes.push(scanned.anime);
       for (const row of scanned.rows) {

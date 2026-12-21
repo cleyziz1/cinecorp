@@ -27,9 +27,9 @@ const amount = (n, noun) => n + " " + noun + (n === 1 ? "" : "s");
 
 function epProgress(row, ep) {
   const pos = Number(row?.position) || 0;
-  const dur =
-    Number(row?.duration) || (ep?.minutes ? ep.minutes * 60 : 0);
-  if (dur <= 0 || pos <= 5) return { pos: 0, dur, pct: 0, done: false, resume: false };
+  const dur = Number(row?.duration) || (ep?.minutes ? ep.minutes * 60 : 0);
+  if (dur <= 0 || pos <= 5)
+    return { pos: 0, dur, pct: 0, done: false, resume: false };
   const pct = Math.min(100, Math.round((pos / dur) * 100));
   const done = pct >= 90 || !!row?.done;
   return { pos, dur, pct: done ? 100 : pct, done, resume: !done && pct > 0 };
@@ -93,7 +93,11 @@ export default function Animes({
   onWatchTogether,
   onRequireLogin,
   animesData,
-  onAnimesChange, initialId, refresh, shelf, patch,
+  onAnimesChange,
+  initialId,
+  refresh,
+  shelf,
+  patch,
   onClose,
 }) {
   const isAdmin = !!user?.admin;
@@ -127,14 +131,29 @@ export default function Animes({
   const [customOverview, setCustomOverview] = useState("");
 
   useEffect(() => {
-    let active=true;
-    refresh().catch(()=>{if(active)setError("Não foi possível carregar os animes do Drive agora.");})
-      .finally(()=>{if(active)setLoading(false);});
-    return ()=>{active=false;};
+    let active = true;
+    refresh()
+      .catch(() => {
+        if (active)
+          setError("Não foi possível carregar os animes do Drive agora.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [refresh]);
 
   const animes = useMemo(() => data.animes || [], [data.animes]);
-  const known=useSeenEpisodes(animes,selectedId,user,shelf,patch,"seenAnime");
+  const known = useSeenEpisodes(
+    animes,
+    selectedId,
+    user,
+    shelf,
+    patch,
+    "seenAnime",
+  );
   const progressByEp = useMemo(() => {
     const map = new Map();
     for (const row of user?.library || []) {
@@ -303,7 +322,8 @@ export default function Animes({
   if (selected) {
     const summary = animeSummary(selected, progressByEp);
     const next = visibleEpisodes.length
-      ? animeSummary({...selected, episodes:visibleEpisodes},progressByEp).suggested
+      ? animeSummary({ ...selected, episodes: visibleEpisodes }, progressByEp)
+          .suggested
       : summary.suggested;
     const nextInfo = next ? epProgress(progressByEp.get(next.id), next) : null;
     const metaLine = [
@@ -415,9 +435,7 @@ export default function Animes({
         </div>
 
         {!visibleEpisodes.length ? (
-          <p role="status">
-            Nenhum episódio disponível nesta temporada ainda.
-          </p>
+          <p role="status">Nenhum episódio disponível nesta temporada ainda.</p>
         ) : (
           visibleEpisodes.map((ep) => {
             const info = epProgress(progressByEp.get(ep.id), ep);

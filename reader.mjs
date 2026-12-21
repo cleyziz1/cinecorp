@@ -2,7 +2,12 @@ import { scanSeries } from "./series-drive.mjs";
 import { reconcile } from "./inventory.mjs";
 import { converted } from "./drive.mjs";
 import { Metadata } from "./metadata.mjs";
-import { extractFolderId, scanAnimes, scanAnimeFolder, fetchAnimeMetadata } from "./anime-drive.mjs";
+import {
+  extractFolderId,
+  scanAnimes,
+  scanAnimeFolder,
+  fetchAnimeMetadata,
+} from "./anime-drive.mjs";
 import hints from "./src/audioHints.json" with { type: "json" };
 const api = "https://www.googleapis.com/drive/v3/files";
 const safe = /^[\w-]{10,128}$/;
@@ -348,7 +353,9 @@ export class Directory {
     const n = db.get("anime_pages");
     this.animeCache = n
       ? JSON.parse(
-          Array.from({ length: n }, (_, i) => db.get("anime_part" + i)).join(""),
+          Array.from({ length: n }, (_, i) => db.get("anime_part" + i)).join(
+            "",
+          ),
         )
       : { checked: 0, animes: [], episodesById: {}, covers: {}, issues: [] };
     return this.animeCache;
@@ -408,7 +415,11 @@ export class Directory {
     const db = this.storage.kv;
     const n = db.get("series_pages") || 0;
     this.seriesCache = n
-      ? JSON.parse(Array.from({ length: n }, (_, i) => db.get("series_part" + i)).join(""))
+      ? JSON.parse(
+          Array.from({ length: n }, (_, i) => db.get("series_part" + i)).join(
+            "",
+          ),
+        )
       : { checked: 0, shows: [], covers: {}, rows: {}, issues: [] };
     return this.seriesCache;
   }
@@ -417,7 +428,10 @@ export class Directory {
     const prior = this.loadSeries();
     if (Date.now() - prior.checked < 30000) return prior;
     if (Date.now() < this.retrySeriesAt)
-      return { ...prior, issues: ["Falha ao atualizar o Drive. Tente novamente em instantes."] };
+      return {
+        ...prior,
+        issues: ["Falha ao atualizar o Drive. Tente novamente em instantes."],
+      };
     this.seriesJob = (async () => {
       try {
         const data = await scanSeries(this.env, children, prior.metadata);
@@ -428,7 +442,8 @@ export class Directory {
         this.storage.transactionSync(() => {
           for (let i = 0; i < pages; i++) {
             const part = json.slice(i * 24000, (i + 1) * 24000);
-            if (db.get("series_part" + i) !== part) db.put("series_part" + i, part);
+            if (db.get("series_part" + i) !== part)
+              db.put("series_part" + i, part);
           }
           for (let i = pages; i < old; i++) db.delete("series_part" + i);
           db.put("series_pages", pages);
@@ -437,7 +452,10 @@ export class Directory {
         return data;
       } catch {
         this.retrySeriesAt = Date.now() + 30000;
-        return { ...prior, issues: ["Falha ao atualizar o Drive. Tente novamente em instantes."] };
+        return {
+          ...prior,
+          issues: ["Falha ao atualizar o Drive. Tente novamente em instantes."],
+        };
       }
     })();
     try {
@@ -449,12 +467,18 @@ export class Directory {
   async respond(action, data, keepAlive) {
     if (action === "series") {
       if (!this.env.CINECORP_READER)
-        return Response.json({ shows: [], checked: 0, issues: ["Drive não configurado."] });
+        return Response.json({
+          shows: [],
+          checked: 0,
+          issues: ["Drive não configurado."],
+        });
       const { shows, checked, issues } = await this.refreshSeries();
       return Response.json({ shows, checked, issues });
     }
     if (/^seriesCover:[a-f0-9]{12}$/.test(action))
-      return Response.json({ file: this.loadSeries().covers[action.slice(12)] || null });
+      return Response.json({
+        file: this.loadSeries().covers[action.slice(12)] || null,
+      });
     if (/^[a-f0-9]{12}$/.test(action)) {
       const row = this.loadSeries().rows[action];
       if (row) return Response.json(row);
@@ -519,7 +543,10 @@ export class Directory {
         // Valida lendo a pasta antes de salvar
         let autoMeta = null;
         if (!customPoster || !customOverview || !customYear) {
-          autoMeta = await fetchAnimeMetadata(customTitle || info.name, this.env);
+          autoMeta = await fetchAnimeMetadata(
+            customTitle || info.name,
+            this.env,
+          );
         }
         const preview = await scanAnimeFolder(
           this.env,

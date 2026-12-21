@@ -343,6 +343,23 @@ export function useSubtitles({
         <>
           <label>
             Atraso (s)
+            <div className="extraRow" style={{ width: "100%", marginTop: 4 }}>
+              <button
+                type="button"
+                onClick={() => offset((v) => +(Number(v || 0) - 0.5).toFixed(2))}
+              >
+                −0.5 s
+              </button>
+              <button type="button" onClick={() => offset(0)}>
+                0
+              </button>
+              <button
+                type="button"
+                onClick={() => offset((v) => +(Number(v || 0) + 0.5).toFixed(2))}
+              >
+                +0.5 s
+              </button>
+            </div>
             <input
               type="number"
               min="-60"

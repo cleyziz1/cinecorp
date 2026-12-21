@@ -1062,6 +1062,35 @@ export default function Player({
   }, [sceneLoading, room, count]);
   const [previewing, preview] = use(false);
   const [adjusting, holdVolume] = use(false);
+  const [pauseCard, setPauseCard] = use(false);
+  useEffect(() => {
+    if (
+      playing ||
+      loading ||
+      waitingForFilm ||
+      error ||
+      converting ||
+      detached ||
+      ended ||
+      panel ||
+      time < 1
+    ) {
+      setPauseCard(false);
+      return;
+    }
+    const t = setTimeout(() => setPauseCard(true), 1500);
+    return () => clearTimeout(t);
+  }, [
+    playing,
+    loading,
+    waitingForFilm,
+    error,
+    converting,
+    detached,
+    ended,
+    panel,
+    time,
+  ]);
   const hidden =
     playing &&
     !choosing &&
@@ -1360,6 +1389,32 @@ export default function Player({
             <Play fill="white" />
           </button>
         )
+      )}
+      {pauseCard && (
+        <aside className="pauseOverlay" aria-hidden="true">
+          <small>
+            Pausado
+            {duration > 0
+              ? ` · ${Math.min(99, Math.round((time / duration) * 100))}% assistido`
+              : ""}
+          </small>
+          <strong>{movie.title}</strong>
+          <span>
+            {[
+              movie.year,
+              movie.minutes && `${movie.minutes} min`,
+              movie.extra?.director,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          {movie.overview && movie.overview !== "Sinopse em processamento." && (
+            <p>{movie.overview}</p>
+          )}
+          {movie.extra?.cast?.length > 0 && (
+            <span>Elenco: {movie.extra.cast.slice(0, 3).join(", ")}</span>
+          )}
+        </aside>
       )}
       <div className="bar">
         <div className="movieInfo">

@@ -258,9 +258,17 @@ export function Extras({
                 aria-label={"Avatar de " + m.name}
                 style={portrait(m.avatar)}
               />
+              <em
+                className={
+                  "peerDot " +
+                  (m.loading ? "loading" : m.ready ? "ready" : "idle")
+                }
+                aria-hidden="true"
+                title={m.loading ? "Carregando…" : m.ready ? "Pronto" : "Conectado"}
+              />
               {m.name}
               {i === 0 && !session.reconnecting ? " · Controle" : ""}
-              {m.loading ? " · Carregando" : m.ready ? " ✓" : ""}{" "}
+              {m.loading ? " · Carregando" : m.ready ? " · Pronto" : ""}{" "}
               {m.reactionUntil > Math.max(stamp, Date.now()) ? m.reaction : ""}
             </span>
           ))}

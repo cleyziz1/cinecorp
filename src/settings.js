@@ -1,8 +1,13 @@
 export const edge = "https://cinecorp.cz-santosf.workers.dev";
-export const frontend = "https://cinecorpomp.vercel.app";
-export const mediaOrigin = (origin) => (origin === frontend ? edge : origin);
+export const frontend = "https://cinepomp.vercel.app";
+export const frontends = [
+  "https://cinepomp.vercel.app",
+  "https://cinecorpomp.vercel.app",
+];
+export const mediaOrigin = (origin) =>
+  frontends.includes(origin) ? edge : origin;
 export const allowedOrigin = (host, request) =>
-  request === host || (host === edge && request === frontend);
+  request === host || (host === edge && frontends.includes(request));
 export const avatars = [
   "Rolo",
   "Violeta",

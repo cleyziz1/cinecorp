@@ -103,17 +103,32 @@ export async function request(data, route = "save") {
 export function Security({ recover, finish }) {
   const [action, choose] = useState(recover ? "recover" : "sessions"),
     [message, note] = useState(""),
-    [busy, wait] = useState(false);
+    [busy, wait] = useState(false),
+    [step, setStep] = useState(1),
+    [email, setEmail] = useState(""),
+    [code, setCode] = useState("");
   return (
     <form
       className="studio"
       onSubmit={async (e) => {
         e.preventDefault();
         const values = Object.fromEntries(new FormData(e.currentTarget));
+        if (recover && step === 1) {
+          note("");
+          setStep(2);
+          return;
+        }
+        if (recover && values.password !== values.confirmPassword) {
+          note("As senhas não coincidem. Digite novamente.");
+          return;
+        }
         wait(true);
         note("");
         try {
-          const result = await request({ ...values, action }, "login");
+          const payload = recover
+            ? { email, code: code.trim(), password: values.password, action }
+            : { ...values, action };
+          const result = await request(payload, "login");
           if (result.code)
             note("Guarde fora do site. Código de uso único: " + result.code);
           else if (result.sessions)
@@ -151,52 +166,114 @@ export function Security({ recover, finish }) {
           <option value="endAll">Encerrar todas as sessões</option>
         </select>
       )}
-      <input
-        type="email"
-        autoComplete="username"
-        name="email"
-        placeholder="E-mail da conta"
-        required
-      />
-      {recover && (
-        <input
-          name="code"
-          autoComplete="off"
-          placeholder="Código de recuperação"
-          required
-          pattern="[a-f0-9]{64}"
-        />
+      {recover ? (
+        step === 1 ? (
+          <>
+            <input
+              type="email"
+              autoComplete="username"
+              name="email"
+              placeholder="E-mail da conta"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            <input
+              name="code"
+              autoComplete="off"
+              placeholder="Código de recuperação (64 caracteres)"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              required
+              pattern="[a-f0-9]{64}"
+            />
+            <small>
+              O envio automático por e-mail ainda não está conectado (custo
+              zero). Use o código salvo em Segurança → Gerar novo código.
+            </small>
+            <button className="primary" disabled={busy}>
+              Continuar
+            </button>
+          </>
+        ) : (
+          <>
+            <small>
+              Conta: <b>{email}</b>
+            </small>
+            <input
+              name="password"
+              autoComplete="new-password"
+              placeholder="Nova senha (mín. 8 caracteres)"
+              type="password"
+              minLength={8}
+              maxLength={128}
+              required
+            />
+            <input
+              name="confirmPassword"
+              autoComplete="new-password"
+              placeholder="Confirme a nova senha"
+              type="password"
+              minLength={8}
+              maxLength={128}
+              required
+            />
+            <button className="primary" disabled={busy}>
+              Salvar nova senha
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setStep(1);
+                note("");
+              }}
+            >
+              Voltar
+            </button>
+          </>
+        )
+      ) : (
+        <>
+          <input
+            type="email"
+            autoComplete="username"
+            name="email"
+            placeholder="E-mail da conta"
+            required
+          />
+          <input
+            name="password"
+            autoComplete="current-password"
+            placeholder="Senha atual"
+            type="password"
+            minLength={8}
+            maxLength={128}
+            required
+          />
+          {action === "change" && (
+            <input
+              type="password"
+              name="next"
+              autoComplete="new-password"
+              placeholder="Nova senha"
+              minLength={8}
+              maxLength={128}
+              required
+            />
+          )}
+          <small>
+            {action === "issue"
+              ? "O novo código substitui o anterior. Guarde-o em local seguro."
+              : action === "sessions"
+                ? "Confirme suas credenciais para consultar as sessões."
+                : "As sessões serão encerradas. Entre novamente após confirmar."}
+          </small>
+          <button className="primary" disabled={busy}>
+            Confirmar
+          </button>
+        </>
       )}
-      <input
-        name="password"
-        autoComplete={recover ? "new-password" : "current-password"}
-        placeholder={recover ? "Nova senha" : "Senha atual"}
-        type="password"
-        minLength={8}
-        maxLength={128}
-        required
-      />
-      {action === "change" && (
-        <input
-          type="password"
-          name="next"
-          autoComplete="new-password"
-          placeholder="Nova senha"
-          minLength={8}
-          maxLength={128}
-          required
-        />
-      )}
-      <small>
-        {action === "issue"
-          ? "O novo código substitui o anterior. Guarde-o em local seguro."
-          : action === "sessions"
-            ? "Confirme suas credenciais para consultar as sessões."
-            : "As sessões serão encerradas. Entre novamente após confirmar."}
-      </small>
-      <button className="primary" disabled={busy}>
-        Confirmar
-      </button>
       <output style={{ overflowWrap: "anywhere" }}>{message}</output>
     </form>
   );

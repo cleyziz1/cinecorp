@@ -312,10 +312,14 @@ function CinemaIntro() {
       return "done";
     }
   });
-  const [flight, setFlight] = use(null);
   const logoRef = useRef(null);
+  const backdropRef = useRef(null);
+  const finishedRef = useRef(false);
 
   const finish = useCallback(() => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    document.body.classList.remove("introActive");
     try {
       sessionStorage.setItem("cinepomp.intro", "1");
     } catch {}
@@ -323,38 +327,79 @@ function CinemaIntro() {
   }, []);
 
   useEffect(() => {
-    if (phase === "done") return;
+    if (phase === "done") {
+      document.body.classList.remove("introActive");
+      return;
+    }
+    document.body.classList.add("introActive");
     const onKey = (e) => {
       if (e.key === "Escape") finish();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.classList.remove("introActive");
+    };
   }, [phase, finish]);
 
   useEffect(() => {
     if (phase !== "hold") return;
-    const t = setTimeout(() => {
-      const target = document.querySelector("header .brand");
+    const holdTimer = setTimeout(() => {
       const logo = logoRef.current;
-      if (target && logo) {
-        const a = logo.getBoundingClientRect();
-        const b = target.getBoundingClientRect();
-        if (b.width > 0 && a.width > 0) {
-          const dx = b.left + b.width / 2 - (a.left + a.width / 2);
-          const dy = b.top + b.height / 2 - (a.top + a.height / 2);
-          const scale = Math.max(0.24, Math.min(0.65, b.height / a.height));
-          setFlight(`translate3d(${dx}px, ${dy}px, 0) scale(${scale})`);
-        }
+      const backdrop = backdropRef.current;
+      const target = document.querySelector("header .brand");
+      if (!logo || !target) {
+        finish();
+        return;
       }
-      setPhase("fly");
-    }, 2800);
-    return () => clearTimeout(t);
-  }, [phase]);
 
-  useEffect(() => {
-    if (phase !== "fly") return;
-    const t = setTimeout(finish, 1450);
-    return () => clearTimeout(t);
+      // Garante medição exata no instante atual antes de encerrar a animação de entrada
+      const a = logo.getBoundingClientRect();
+      const b = target.getBoundingClientRect();
+      if (a.width <= 0 || b.width <= 0) {
+        finish();
+        return;
+      }
+
+      // Destino: centro da logo no header
+      const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+      const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+      const scale = Math.max(0.2, Math.min(0.85, b.width / a.width));
+
+      setPhase("fly");
+
+      // Cortina de cinema dissolve suavemente enquanto a logo voa
+      backdrop?.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 1150,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "forwards",
+      });
+
+      // Voo FLIP real via Web Animations API: diminui e vai até a posição natural
+      const anim = logo.animate(
+        [
+          {
+            transform: "translate3d(0px, 0px, 0px) scale(1)",
+            opacity: 1,
+            filter: "drop-shadow(0 0 42px rgba(255, 88, 45, 0.5))",
+          },
+          {
+            transform: `translate3d(${dx}px, ${dy}px, 0px) scale(${scale})`,
+            opacity: 1,
+            filter: "drop-shadow(0 0 0px rgba(255, 88, 45, 0))",
+          },
+        ],
+        {
+          duration: 1300,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "forwards",
+        },
+      );
+
+      anim.onfinish = () => finish();
+    }, 2400);
+
+    return () => clearTimeout(holdTimer);
   }, [phase, finish]);
 
   if (phase === "done") return null;
@@ -365,13 +410,11 @@ function CinemaIntro() {
       role="presentation"
       aria-hidden="true"
     >
-      <div className="cinemaBeam" />
-      <div className="cinemaVignette" />
-      <div
-        className="cinemaLogo"
-        ref={logoRef}
-        style={phase === "fly" && flight ? { transform: flight } : undefined}
-      >
+      <div className="cinemaBackdrop" ref={backdropRef}>
+        <div className="cinemaBeam" />
+        <div className="cinemaVignette" />
+      </div>
+      <div className="cinemaLogo" ref={logoRef}>
         <svg width="40" height="42" viewBox="0 0 40 42" fill="currentColor">
           <path d="M6 2q-5 0-5 6v26q0 8 8 5l26-14q7-4 0-8L10 3Z" />
           <path d="M9 13l16 8-16 8Z" fill="#110e0e" />

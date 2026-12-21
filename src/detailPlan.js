@@ -31,7 +31,7 @@ export function detailPlan(
     return {
       width: 2 * Math.round((width * scale) / 2),
       height: 2 * Math.round((height * scale) / 2),
-      strength: height < cap ? 0.72 : 0.55,
+      strength: height < cap ? 0.85 : 0.65,
       upscaled: height < cap,
     };
   }

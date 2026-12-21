@@ -259,6 +259,16 @@ export default function Player({
     }
   });
   const [unavailable, disable] = use(false);
+  const [sharpness, setSharpness] = use(() => {
+    try {
+      const saved = Number(localStorage.getItem("cinecorp.sharpness"));
+      return Number.isFinite(saved) && saved >= 0.2 && saved <= 1.5 ? saved : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const [comparing, setComparing] = use(false);
+  const rendererRef = useRef(null);
   const capped = limit > 0 && height > limit;
   const plan = unavailable
     ? null
@@ -271,12 +281,36 @@ export default function Player({
       localStorage.setItem(detailKey, value);
     } catch {}
   }
+  function changeSharpness(value) {
+    const nextVal = Math.min(1.5, Math.max(0.2, Number(value) || 1));
+    setSharpness(nextVal);
+    try {
+      localStorage.setItem("cinecorp.sharpness", String(nextVal));
+    } catch {}
+  }
+  const effectiveStrength = plan?.strength
+    ? Math.min(1.5, plan.strength * sharpness)
+    : 0;
   useEffect(() => {
-    if (!plan || !surface.current) return;
-    return renderMovie(ref.current, surface.current, plan, () =>
+    if (!plan || !surface.current) {
+      rendererRef.current = null;
+      return;
+    }
+    const scaledPlan = plan.strength
+      ? { ...plan, strength: effectiveStrength }
+      : plan;
+    const close = renderMovie(ref.current, surface.current, scaledPlan, () =>
       plan.ai ? skipAI(true) : disable(true),
     );
+    rendererRef.current = close;
+    return () => {
+      rendererRef.current = null;
+      close();
+    };
   }, [width, height, mode, limit, unavailable, aiFailed]);
+  useEffect(() => {
+    if (plan?.strength) rendererRef.current?.setStrength?.(effectiveStrength);
+  }, [effectiveStrength, plan?.strength]);
   const [converting, pending] = use(false);
   const [language, report] = use("Verificando áudio…");
   useEffect(() => {
@@ -1145,6 +1179,7 @@ export default function Player({
           key={plan.ai ? "ai" : plan.strength ? "detail" : "limit"}
           ref={surface}
           className="resolution"
+          style={comparing ? { opacity: 0 } : undefined}
           hidden
           aria-hidden
         />
@@ -1197,6 +1232,10 @@ export default function Player({
           height,
           mode,
           changeMode,
+          sharpness,
+          changeSharpness,
+          comparing,
+          setComparing,
           plan,
           autoPlan,
           aiFailed,

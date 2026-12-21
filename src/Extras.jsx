@@ -42,6 +42,10 @@ export function Extras({
   height,
   mode,
   changeMode,
+  sharpness = 1,
+  changeSharpness,
+  comparing = false,
+  setComparing,
   plan,
   autoPlan,
   aiFailed,
@@ -357,13 +361,62 @@ export function Extras({
                         {autoPlan?.ai ? "IA" : autoPlan ? "Leve" : "Original"}
                       </option>
                       <option value="off">Original</option>
-                      <option value="light">Leve</option>
-                      <option value="strong">Forte</option>
-                      <option value="upscale1080">Upscale 1080p</option>
+                      <option value="light">Leve (CAS)</option>
+                      <option value="strong">Forte (CAS)</option>
+                      <option value="upscale1080">Upscale 1080p (CAS)</option>
                       <option value="ai">Upscale IA · 1080p</option>
                     </select>
                   </label>
                 )}
+                {!unavailable &&
+                  width >= 1200 &&
+                  height > 0 &&
+                  height < 720 && (
+                    <small>
+                      Fonte 720p widescreen. Use Forte (CAS) ou Upscale 1080p
+                      (CAS) para realçar detalhes em tempo real.
+                    </small>
+                  )}
+                {!unavailable &&
+                  plan &&
+                  !plan.ai &&
+                  plan.strength > 0 &&
+                  changeSharpness && (
+                    <label>
+                      <span>
+                        Intensidade (CAS) · {Math.round(sharpness * 100)}%
+                      </span>
+                      <input
+                        type="range"
+                        aria-label="Intensidade da nitidez"
+                        min={0.2}
+                        max={1.5}
+                        step={0.05}
+                        value={sharpness}
+                        onChange={(e) =>
+                          changeSharpness(Number(e.target.value))
+                        }
+                      />
+                    </label>
+                  )}
+                {!unavailable &&
+                  plan &&
+                  (plan.ai || plan.strength > 0) &&
+                  setComparing && (
+                    <button
+                      type="button"
+                      aria-pressed={comparing}
+                      onPointerDown={() => setComparing(true)}
+                      onPointerUp={() => setComparing(false)}
+                      onPointerLeave={() => setComparing(false)}
+                      onPointerCancel={() => setComparing(false)}
+                      onBlur={() => setComparing(false)}
+                    >
+                      {comparing
+                        ? "Mostrando original…"
+                        : "Segurar: comparar original"}
+                    </button>
+                  )}
                 {aiFailed &&
                   (mode === "auto" || mode === "ai") &&
                   !unavailable && (

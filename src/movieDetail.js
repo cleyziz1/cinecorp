@@ -1,6 +1,7 @@
 import { neuralRenderer } from "./movieAI";
-// Realça variações de luminância sem aumentar a saturação. Limita halos
-// nos contornos fortes e evita amplificar o ruído em áreas quase uniformes.
+// AMD FidelityFX CAS (Contrast Adaptive Sharpening) adaptado para WebGL 1.
+// Realça detalhes reais e micro-contraste respeitando as bordas locais,
+// sem criar halos fortes nem amplificar ruído em áreas uniformes.
 const vertex = `
  attribute vec2 pos;
  varying vec2 uv;
@@ -14,21 +15,33 @@ const fragment = `
  uniform vec2 pixel;
  uniform float amount;
  varying vec2 uv;
- float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
  void main(){
-   vec3 rgb=texture2D(frame,uv).rgb;
-   float y=luma(rgb);
+   vec3 e=texture2D(frame,uv).rgb;
+   if(amount<=.001){gl_FragColor=vec4(e,1.);return;}
    vec2 x=vec2(pixel.x,0.), z=vec2(0.,pixel.y);
-   float a=luma(texture2D(frame,uv-x).rgb);
-   float b=luma(texture2D(frame,uv+x).rgb);
-   float c=luma(texture2D(frame,uv-z).rgb);
-   float d=luma(texture2D(frame,uv+z).rgb);
-   float lo=min(min(a,b),min(c,d)), hi=max(max(a,b),max(c,d));
-   float delta=y-.25*(a+b+c+d);
-   float gain=amount*smoothstep(.015,.09,max(y,hi)-min(y,lo));
-   float lift=clamp(delta*gain*1.6,-.065,.065);
-   lift=clamp(lift,min(lo-y,0.)-.022,max(hi-y,0.)+.022);
-   gl_FragColor=vec4(rgb+lift,1.);
+   vec3 b=texture2D(frame,uv-z).rgb;
+   vec3 d=texture2D(frame,uv-x).rgb;
+   vec3 f=texture2D(frame,uv+x).rgb;
+   vec3 h=texture2D(frame,uv+z).rgb;
+   vec3 a=texture2D(frame,uv-x-z).rgb;
+   vec3 c=texture2D(frame,uv+x-z).rgb;
+   vec3 g=texture2D(frame,uv-x+z).rgb;
+   vec3 i=texture2D(frame,uv+x+z).rgb;
+   vec3 mnRGB=min(min(min(d,e),min(f,b)),h);
+   vec3 mnRGB2=min(min(min(mnRGB,a),min(g,c)),i);
+   mnRGB+=mnRGB2;
+   vec3 mxRGB=max(max(max(d,e),max(f,b)),h);
+   vec3 mxRGB2=max(max(max(mxRGB,a),max(g,c)),i);
+   mxRGB+=mxRGB2;
+   vec3 ampRGB=clamp(min(mnRGB,2.-mxRGB)/max(mxRGB,vec3(.0001)),0.,1.);
+   ampRGB=sqrt(ampRGB);
+   float peak=-1./mix(8.0,3.8,clamp(amount,0.,1.5));
+   vec3 wRGB=ampRGB*peak;
+   vec3 rcpWeight=1./(1.+4.*wRGB);
+   vec3 outRGB=((b+d+f+h)*wRGB+e)*rcpWeight;
+   // Evita ultrapassar o contraste local extremo em cenas escuras.
+   vec3 lo=mnRGB*.5, hi=mxRGB*.5;
+   gl_FragColor=vec4(clamp(outRGB,lo-.04,hi+.04),1.);
  }`;
 
 function sharpen(canvas, video, strength) {
@@ -78,10 +91,16 @@ function sharpen(canvas, video, strength) {
     1 / video.videoWidth,
     1 / video.videoHeight,
   );
-  gl.uniform1f(gl.getUniformLocation(program, "amount"), strength);
+  const amountLoc = gl.getUniformLocation(program, "amount");
+  gl.uniform1f(amountLoc, strength);
   gl.viewport(0, 0, canvas.width, canvas.height);
   let first = true;
   return {
+    setStrength(value) {
+      gl.useProgram(program);
+      gl.uniform1f(amountLoc, value);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
     draw() {
       gl.texImage2D(
         gl.TEXTURE_2D,
@@ -192,5 +211,8 @@ export function renderMovie(video, canvas, plan, unavailable) {
   } catch {
     fallback();
   }
+  close.setStrength = (value) => {
+    if (!closed && renderer?.setStrength) renderer.setStrength(value);
+  };
   return close;
 }

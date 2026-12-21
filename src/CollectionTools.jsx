@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { diagnostics, usage, newEpisodes } from "./catalogSession";
+import {
+  diagnostics,
+  usage,
+  newEpisodes,
+  resumeProgress,
+} from "./catalogSession";
 import { matches } from "./library";
 export function LibraryHealth({ films, health }) {
   const [term, search] = useState("");
@@ -77,6 +82,7 @@ export function useSeenEpisodes(shows, selected, user, shelf, patch, kind) {
 }
 export function ResumeCard({ movie, entry, play }) {
   const [bad, fail] = useState(false);
+  const progress = resumeProgress(entry);
   const name = movie.animeTitle || movie.seriesTitle;
   return (
     <article className="card resumeEpisode">
@@ -99,12 +105,17 @@ export function ResumeCard({ movie, entry, play }) {
         <span className="episodeTag">
           T{movie.season ?? 1} · E{movie.episode}
         </span>
-        <progress value={entry.position} max={entry.duration} />
+        {progress && (
+          <progress value={progress.value} max={progress.duration} />
+        )}
       </div>
       <strong>{name}</strong>
-      <small>
-        {Math.ceil((entry.duration - entry.position) / 60)} min restantes
-      </small>
+      {progress && (
+        <small>
+          {progress.minutes} min{" "}
+          {progress.minutes === 1 ? "restante" : "restantes"}
+        </small>
+      )}
     </article>
   );
 }

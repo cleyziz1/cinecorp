@@ -247,15 +247,17 @@ export default function SeriesPage({
               <h1>{selected.title}</h1>
               {selected.overview && <p>{selected.overview}</p>}
               <div className="dsRow">
-                <button className="dsMain" onClick={() => play(next)}>
-                  <Play size={17} fill="currentColor" />
-                  {status(next).resume
-                    ? "Continuar"
-                    : status(next).done
-                      ? "Rever"
-                      : "Assistir"}{" "}
-                  · {code(next)}
-                </button>
+                {next && (
+                  <button className="dsMain" onClick={() => play(next)}>
+                    <Play size={17} fill="currentColor" />
+                    {status(next).resume
+                      ? "Continuar"
+                      : status(next).done
+                        ? "Rever"
+                        : "Assistir"}{" "}
+                    · {code(next)}
+                  </button>
+                )}
                 <button
                   aria-pressed={favorite(selected)}
                   onClick={() =>
@@ -277,18 +279,25 @@ export default function SeriesPage({
           </section>
           <div className="dsToolbar dsSeason">
             <h2>Episódios</h2>
-            <select
-              aria-label="Temporada"
-              value={season}
-              onChange={(e) => change({ season: Number(e.target.value) })}
-            >
-              {selected.seasons.map((n) => (
-                <option key={n} value={n}>
-                  {seasonName(n)}
-                </option>
-              ))}
-            </select>
+            {next && (
+              <select
+                aria-label="Temporada"
+                value={season}
+                onChange={(e) => change({ season: Number(e.target.value) })}
+              >
+                {selected.seasons.map((n) => (
+                  <option key={n} value={n}>
+                    {seasonName(n)}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
+          {!episodes.length && (
+            <p role="status">
+              Nenhum episódio disponível nesta temporada ainda.
+            </p>
+          )}
           {episodes.map((ep) => {
             const entry = status(ep);
             const details = [

@@ -66,7 +66,6 @@ export function reader() {
                   !s?.id ||
                   typeof s.title !== "string" ||
                   !Array.isArray(s.episodes) ||
-                  !s.episodes.length ||
                   s.episodes.some((ep) => !ep?.id) ||
                   (name === "series" && !Array.isArray(s.seasons)),
               ))
@@ -87,6 +86,14 @@ export function reader() {
   }
   read.replace = (name, data) => recent.set(name, { at: Date.now(), data });
   return read;
+}
+export function resumeProgress(entry) {
+  const duration = entry?.duration;
+  const position = entry?.position;
+  if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(position))
+    return null;
+  const value = Math.min(duration, Math.max(0, position));
+  return { value, duration, minutes: Math.ceil((duration - value) / 60) };
 }
 export function continueWatching(items, status) {
   const seen = new Set();

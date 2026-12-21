@@ -161,6 +161,12 @@ export default function Player({
     reconnect = useRef(),
     host = useRef(!room),
     timer = useRef();
+  const [isHost, setIsHost] = use(!room);
+  // Os callbacks do socket precisam do valor atual antes da próxima renderização.
+  function updateHost(value) {
+    host.current = value;
+    setIsHost(value);
+  }
   usePlaybackHealth(
     ref,
     options.private || detached ? null : health,
@@ -428,7 +434,7 @@ export default function Player({
       ? location.origin + "/#" + movie.id + "/" + session.publicKey
       : ""
     : location.href;
-  const canControl = host.current || !!session?.shared;
+  const canControl = isHost || !!session?.shared;
   function delegate(time, paused, jump = false, pauseRoom = false) {
     if (canControl && sock.current?.readyState === 1) {
       sentAt.current = performance.now();
@@ -704,7 +710,7 @@ export default function Player({
         recovering = false;
         disconnected(false);
         notice("");
-        host.current = false;
+        updateHost(false);
         lastAction.current = 0;
         const ws = (sock.current = new WebSocket(
           endpoint.replace(/^http/, "ws") +
@@ -748,6 +754,7 @@ export default function Player({
         ws.onmessage = (e) => {
           if (sock.current !== ws) return;
           const data = JSON.parse(e.data);
+          if (typeof data.host === "boolean") updateHost(data.host);
           if (Number.isFinite(data.filmPong)) {
             clearTimeout(watchdog);
             watchdog = null;
@@ -779,7 +786,6 @@ export default function Player({
           }
           if ("host" in data) {
             retry.reset();
-            host.current = data.host;
             if (!data.preparing && gate.current && !gate.current.lead)
               clearGate();
             if (data.hasClock) recovery.current = 0;
@@ -852,7 +858,7 @@ export default function Player({
                     ? "Reconectando à sala…"
                     : "Sala indisponível.",
           );
-          host.current = false;
+          updateHost(false);
           remotePlaying.current = false;
           v.pause();
           if (removed || replaced || closedByHost) {
@@ -1188,7 +1194,7 @@ export default function Player({
           patch,
           seek,
           room,
-          host: host.current,
+          host: isHost,
           session,
           send,
           films,
@@ -1217,7 +1223,7 @@ export default function Player({
           <ArrowLeft />
         </button>
         <b>{movie.title}</b>
-        {episodes.length > 1 && epIndex >= 0 && (!room || host.current) && (
+        {episodes.length > 1 && epIndex >= 0 && (!room || isHost) && (
           <select
             className="copySelect"
             aria-label="Escolher episódio"
@@ -1288,7 +1294,7 @@ export default function Player({
             >
               <UsersRound />
               {count
-                ? `${count} · ${host.current ? "Controle" : "Espectador"}`
+                ? `${count} · ${isHost ? "Controle" : "Espectador"}`
                 : "Conectando…"}{" "}
               {invite && <Copy />}
               {count > 0 && roundTrip > 0 && (

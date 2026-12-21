@@ -77,6 +77,12 @@ try {
     if (path === "/api/series")
       return send({
         shows: [
+          {
+            id: "eeeeeeeeeeee",
+            title: "Série em preparo",
+            seasons: [],
+            episodes: [],
+          },
           updated
             ? {
                 ...series,
@@ -128,10 +134,16 @@ try {
   await page.locator(".matchList button").filter({ hasText: "Loki" }).click();
   await page.getByRole("heading", { name: "Loki" }).waitFor();
   await page.getByText("Todas as séries").click();
+  await page.locator(".dsCard").filter({ hasText: "Série em preparo" }).click();
+  await page
+    .getByText("Nenhum episódio disponível nesta temporada ainda.")
+    .waitFor();
+  assert.equal(await page.locator(".dsMain").count(), 0);
+  await page.getByText("Todas as séries").click();
   updated = true;
   await page.getByLabel("Atualizar séries").click();
   await page.getByText("+1 episódio", { exact: true }).waitFor();
-  await page.locator(".dsCard").click();
+  await page.locator(".dsCard").filter({ hasText: "Loki" }).click();
   await page.getByText("Todas as séries").click();
   assert.equal(await page.locator(".episodeNews").count(), 0);
   unavailable = true;

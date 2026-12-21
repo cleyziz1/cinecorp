@@ -43,7 +43,12 @@ const server = await createServer({
   optimizeDeps: { entries: ["qa/playback-fixture.jsx"] },
 });
 const peers = [];
-const room = filmSession(peers, (p) => p.state, (p, s) => (p.state = s));
+const room = filmSession(peers, (p) => p.state, (p, s) => (p.state = s), (target) => {
+  peers.splice(peers.indexOf(target), 1);
+  peers.unshift(target);
+  // Só o papel muda. A contagem e a sessão não podem forçar o redesenho.
+  for (const p of peers) p.send(JSON.stringify({ host: p === target, count: peers.length }));
+});
 const errors = [];
 let browser;
 try {
@@ -87,7 +92,11 @@ try {
       });
     });
     await page.routeWebSocket("**/api/room/**", (socket) => {
-      const peer = { state: { memberId: String(peers.length) }, send: (s) => socket.send(s) };
+      const peer = {
+        state: { memberId: String(peers.length) },
+        send: (s) => socket.send(s),
+        close: (code) => socket.close({ code }),
+      };
       peers.push(peer);
       socket.onMessage((raw) => {
         const msg = JSON.parse(raw);
@@ -173,12 +182,20 @@ try {
   await host.locator(".subtitleLine").waitFor({ state: "detached" });
   assert.equal(await guest.getByLabel("Escolher episódio").count(),0);
   assert.equal(await host.getByLabel("Escolher episódio").count(),1);
-  await host.getByLabel("Escolher episódio").selectOption("bbbbbbbbbbbb");
+  const former = peers[0];
+  const newHost = peers[1];
+  assert.equal(room.update(former, {kind:"transfer", value:newHost.state.memberId}), true);
+  await host.getByLabel("Escolher episódio").waitFor({state:"detached"});
+  await guest.getByLabel("Escolher episódio").waitFor({state:"attached"});
+  assert.equal(room.update(former,{kind:"episode",value:"bbbbbbbbbbbb"}),false);
+  await guest.getByLabel("Escolher episódio").selectOption("bbbbbbbbbbbb");
   for (const page of [host, guest])
     await page.waitForFunction(() => window.destination?.id === "bbbbbbbbbbbb");
   assert.deepEqual(await host.evaluate(() => window.destination), await guest.evaluate(() => window.destination));
+  await newHost.close(4004);
+  await guest.getByLabel("Escolher episódio").waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
-  console.log("Diagnóstico, SRT, CC e troca de episódio OK");
+  console.log("Diagnóstico, SRT, CC, transferência de controle, troca de episódio e desconexão OK");
 } finally {
   await browser?.close();
   await server.close();

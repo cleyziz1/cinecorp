@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { enrich } from "../curated.mjs";
 import assert from "node:assert/strict";
 import {
+  resumeProgress,
   continueWatching,
   episodeChoice,
   reader,
@@ -10,6 +11,61 @@ import {
   newEpisodes,
   diagnostics,
 } from "../src/catalogSession.js";
+
+test("Retomada ignora duração inválida e limita a posição ao vídeo", () => {
+  for (const duration of [0, -1, undefined, null, NaN, Infinity]) {
+    assert.equal(resumeProgress({ duration, position: 10 }), null);
+  }
+  assert.equal(resumeProgress(), null);
+  assert.equal(resumeProgress({ duration: 60, position: NaN }), null);
+  assert.deepEqual(resumeProgress({ duration: 90, position: 120 }), {
+    duration: 90,
+    value: 90,
+    minutes: 0,
+  });
+  assert.deepEqual(resumeProgress({ duration: 90, position: -1 }), {
+    duration: 90,
+    value: 0,
+    minutes: 2,
+  });
+  assert.deepEqual(resumeProgress({ duration: 90, position: 35 }), {
+    duration: 90,
+    value: 35,
+    minutes: 1,
+  });
+});
+
+for (const [route, key] of [
+  ["series", "shows"],
+  ["animes", "animes"],
+]) {
+  test(
+    route + " mantém o índice com obras vazias e rejeita episódios sem ID",
+    async (t) => {
+      const empty = {
+        id: "empty",
+        title: "A caminho",
+        seasons: [],
+        episodes: [],
+      };
+      const available = {
+        id: "ready",
+        title: "Com episódios",
+        seasons: [1],
+        episodes: [{ id: "ep" }],
+      };
+      const data = { [key]: [empty, available] };
+      t.mock.method(globalThis, "fetch", async () => Response.json(data));
+      const read = reader();
+      assert.deepEqual(await read(route), data);
+      for (const bad of [null, {}, [{}], [null], [{ id: "" }]]) {
+        empty.episodes = bad;
+        await assert.rejects(read(route, true), /Índice inválido/);
+      }
+      assert.equal((await read(route))[key][1].episodes[0].id, "ep");
+    },
+  );
+}
 
 test("Retomada intercala filmes e episódios, mantém o último de cada série e respeita ocultos", () => {
   const items = [

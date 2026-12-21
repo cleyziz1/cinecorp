@@ -10,7 +10,7 @@ import { attachAnimeAudio } from "./animeAudio";
 import "./playerExperience.css";
 import { usePlaybackHealth } from "./PlaybackHealth";
 import PlaybackDiagnostics from "./PlaybackDiagnostics";
-import { episodeAction, nextCopy, preparePacket } from "./playbackCommands.js";
+import { nextCopy, preparePacket } from "./playbackCommands.js";
 import React, { useEffect, useRef, useState as use } from "react";
 import {
   Play,
@@ -46,7 +46,6 @@ export default function Player({
   options,
   patch,
   films,
-  episodes = [],
   next,
   advance,
   close,
@@ -56,20 +55,8 @@ export default function Player({
   const [activeAudio, setActiveAudio] = use(0);
   const [coordinated, setCoordinated] = use(true);
   const drift = useRef(0);
-  const epIndex = episodes.findIndex((e) => e.id === movie.id);
   const [cinema, setCinema] = use(false);
   const [roundTrip, setRoundTrip] = use(0);
-  function jumpToEpisode(targetId) {
-    if (!targetId || targetId === movie.id) return;
-    if (room) {
-      if (host.current) {
-        if (!send(episodeAction(targetId)))
-          hint("Aguarde e tente trocar novamente.");
-      }
-    } else {
-      switchFilm?.(targetId, "");
-    }
-  }
   function selectAudioTrack(idx) {
     const v = ref.current;
     if (!v) return;
@@ -1223,34 +1210,6 @@ export default function Player({
           <ArrowLeft />
         </button>
         <b>{movie.title}</b>
-        {episodes.length > 1 && epIndex >= 0 && (!room || isHost) && (
-          <select
-            className="copySelect"
-            aria-label="Escolher episódio"
-            value={movie.id}
-            onFocus={() => setChoosing(true)}
-            onBlur={() => setChoosing(false)}
-            onChange={(e) => jumpToEpisode(e.target.value)}
-          >
-            {[...new Set(episodes.map((e) => e.season ?? 1))]
-              .sort((a, b) => a - b)
-              .map((s) => (
-                <optgroup
-                  key={s}
-                  label={s === 0 ? "Especiais" : `Temporada ${s}`}
-                >
-                  {episodes
-                    .filter((ep) => (ep.season ?? 1) === s)
-                    .map((ep) => (
-                      <option key={ep.id} value={ep.id}>
-                        T{ep.season ?? 1}·E{String(ep.episode).padStart(2, "0")}
-                        {ep.episodeTitle ? " · " + ep.episodeTitle : ""}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
-          </select>
-        )}
         {versions.length > 1 && (
           <select
             className="copySelect"

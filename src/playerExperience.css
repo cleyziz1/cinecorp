@@ -1,15 +1,6 @@
 .player .top b {
   min-width: 0;
 }
-.player .top select[aria-label="Escolher episódio"] {
-  max-width: min(230px, 38vw);
-  flex-shrink: 0;
-  min-height: 38px;
-  padding: 6px 9px;
-  border: 1px solid #ffffff36;
-  color: white;
-  background: #151518e8;
-}
 .player .top select option,
 .player .top optgroup {
   background: #151518;
@@ -45,10 +36,6 @@
   }
   .player .top:has(.roomLatency) b {
     display: none;
-  }
-  .player .top select[aria-label="Escolher episódio"] {
-    font-size: 12px;
-    max-width: 31vw;
   }
   .player .top button {
     font-size: 12px;

@@ -10,6 +10,7 @@ import {
   X,
   ExternalLink,
   Clapperboard,
+  Check,
 } from "lucide-react";
 import { request } from "./Control";
 import { EpisodeBadge, useSeenEpisodes } from "./CollectionTools";
@@ -98,6 +99,7 @@ export default function Animes({
   refresh,
   shelf,
   patch,
+  mark,
   onClose,
 }) {
   const isAdmin = !!user?.admin;
@@ -493,6 +495,15 @@ export default function Animes({
                       <UsersRound size={16} />
                       Assistir junto
                     </button>
+                    {user && mark && (
+                      <button
+                        aria-pressed={info.done}
+                        onClick={() => mark(ep, !info.done)}
+                      >
+                        <Check size={15} />
+                        {info.done ? "Assistido" : "Marcar como visto"}
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>

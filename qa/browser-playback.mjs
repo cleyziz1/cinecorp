@@ -180,22 +180,38 @@ try {
   assert.equal(await host.locator(".subtitleLine").count(), 1);
   await host.getByLabel("Desativar legendas", { exact: true }).first().click();
   await host.locator(".subtitleLine").waitFor({ state: "detached" });
-  assert.equal(await guest.getByLabel("Escolher episódio").count(),0);
-  assert.equal(await host.getByLabel("Escolher episódio").count(),1);
+  assert.equal(await guest.getByLabel("Escolher episódio").count(), 0);
+  assert.equal(await host.getByLabel("Escolher episódio").count(), 0);
+  await host.getByText(/Controle/).waitFor();
+  await guest.getByText(/Espectador/).waitFor();
   const former = peers[0];
   const newHost = peers[1];
-  assert.equal(room.update(former, {kind:"transfer", value:newHost.state.memberId}), true);
-  await host.getByLabel("Escolher episódio").waitFor({state:"detached"});
-  await guest.getByLabel("Escolher episódio").waitFor({state:"attached"});
-  assert.equal(room.update(former,{kind:"episode",value:"bbbbbbbbbbbb"}),false);
-  await guest.getByLabel("Escolher episódio").selectOption("bbbbbbbbbbbb");
+  assert.equal(
+    room.update(former, { kind: "transfer", value: newHost.state.memberId }),
+    true,
+  );
+  await host.getByText(/Espectador/).waitFor();
+  await guest.getByText(/Controle/).waitFor();
+  assert.equal(
+    room.update(former, { kind: "episode", value: "bbbbbbbbbbbb" }),
+    false,
+  );
+  assert.equal(
+    room.update(newHost, { kind: "episode", value: "bbbbbbbbbbbb" }),
+    true,
+  );
   for (const page of [host, guest])
     await page.waitForFunction(() => window.destination?.id === "bbbbbbbbbbbb");
-  assert.deepEqual(await host.evaluate(() => window.destination), await guest.evaluate(() => window.destination));
+  assert.deepEqual(
+    await host.evaluate(() => window.destination),
+    await guest.evaluate(() => window.destination),
+  );
   await newHost.close(4004);
-  await guest.getByLabel("Escolher episódio").waitFor({ state: "detached" });
+  await guest.getByText(/Controle/).waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
-  console.log("Diagnóstico, SRT, CC, transferência de controle, troca de episódio e desconexão OK");
+  console.log(
+    "Diagnóstico, SRT, CC, transferência de controle, troca de episódio e desconexão OK",
+  );
 } finally {
   await browser?.close();
   await server.close();

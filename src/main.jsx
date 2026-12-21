@@ -1421,6 +1421,7 @@ function App() {
             refresh={refreshAnimes}
             shelf={shelf}
             patch={patch}
+            mark={mark}
             user={user}
             animesData={animesData}
             onAnimesChange={updateAnime}

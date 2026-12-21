@@ -53,8 +53,17 @@ export function usePlaybackHealth(ref, health, id, title, source, room, drift) {
         commit();
       },
       timeupdate() {
-        if (started && room && !video.paused && !video.seeking && Number.isFinite(drift.current))
-          row.peak = Math.max(row.peak, Math.round(Math.abs(drift.current) * 1000));
+        if (
+          started &&
+          room &&
+          !video.paused &&
+          !video.seeking &&
+          Number.isFinite(drift.current)
+        )
+          row.peak = Math.max(
+            row.peak,
+            Math.round(Math.abs(drift.current) * 1000),
+          );
       },
     };
     for (const [key, fn] of Object.entries(events))
@@ -85,22 +94,28 @@ export function PlaybackHealth({ health }) {
         {total("stalls")} esperas ({seconds(total("stalledMs"))})
       </p>
       <small>
-        O tempo até o início inclui esperas pelo anfitrião. Erros podem ter
-        sido recuperados automaticamente.
+        O tempo até o início inclui esperas pelo anfitrião. Erros podem ter sido
+        recuperados automaticamente.
       </small>
       {rows.map(([id, row]) => (
         <p key={id}>
-          <strong>{row.title}</strong> · {row.plays} inícios · {row.failures} erros
-          {" · "}{row.stalls} esperas ({seconds(row.stalledMs)})
-          {row.plays > 0 && " · início médio em " + seconds(row.startMs / row.plays)}
+          <strong>{row.title}</strong> · {row.plays} inícios · {row.failures}{" "}
+          erros
+          {" · "}
+          {row.stalls} esperas ({seconds(row.stalledMs)})
+          {row.plays > 0 &&
+            " · início médio em " + seconds(row.startMs / row.plays)}
           {row.peak > 0 && " · maior desvio da sala " + row.peak + " ms"}
         </p>
       ))}
       {rows.length > 0 && (
-        <button type="button" onClick={() => {
-          health.clear();
-          refresh((n) => n + 1);
-        }}>
+        <button
+          type="button"
+          onClick={() => {
+            health.clear();
+            refresh((n) => n + 1);
+          }}
+        >
           Limpar métricas desta aba
         </button>
       )}

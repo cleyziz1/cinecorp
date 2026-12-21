@@ -41,10 +41,18 @@ export async function createApp(path = "cine.sqlite", source = globalThis) {
           if (!/^[a-f0-9]{12}$/.test(key)) return false;
           const r = await fetch(siteAPI + "/api/catalog");
           if (r.ok && (await r.json()).some((m) => m.id === key)) return true;
-          for (const [path, field] of [["animes", "animes"], ["series", "shows"]]) {
+          for (const [path, field] of [
+            ["animes", "animes"],
+            ["series", "shows"],
+          ]) {
             const response = await fetch(siteAPI + "/api/" + path);
-            if (response.ok && (await response.json())[field]?.some((show) =>
-              show.episodes?.some((ep) => ep.id === key))) return true;
+            if (
+              response.ok &&
+              (await response.json())[field]?.some((show) =>
+                show.episodes?.some((ep) => ep.id === key),
+              )
+            )
+              return true;
           }
           return false;
         },

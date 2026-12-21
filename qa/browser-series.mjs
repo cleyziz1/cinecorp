@@ -69,6 +69,7 @@ try {
   await page.getByRole("heading",{name:"Partida"}).waitFor();
   await page.getByLabel("Temporada",{exact:true}).selectOption("2");
   await page.getByText("Uma nova pista.").waitFor();
+  await page.getByRole("button",{name:"Assistir · T2 · E01",exact:true}).waitFor();
   assert.equal(await page.locator(".dsEpisode").count(),1);
   for(const width of [1440,390]) {
     await page.setViewportSize({width,height:844});

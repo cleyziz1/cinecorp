@@ -65,11 +65,19 @@ function soundRouter(video, note) {
   };
 }
 
-export function useSound(video, isAnime = false, extras = {}, save = () => {}, source) {
+export function useSound(
+  video,
+  isAnime = false,
+  extras = {},
+  save = () => {},
+  source,
+) {
   const initialMode = ["compress", "dialog"].includes(extras.soundMode)
-    ? extras.soundMode : "normal";
+    ? extras.soundMode
+    : "normal";
   const initialDelay = Number.isFinite(extras.soundDelay)
-    ? Math.max(-3, Math.min(3, extras.soundDelay)) : 0;
+    ? Math.max(-3, Math.min(3, extras.soundDelay))
+    : 0;
   const [offset, set] = useState(initialDelay),
     [mode, select] = useState(initialMode),
     [error, note] = useState(""),
@@ -95,7 +103,9 @@ export function useSound(video, isAnime = false, extras = {}, save = () => {}, s
       if (separate && delay.current) {
         queueMicrotask(() => {
           if (router.current === graph)
-            v.dispatchEvent(new CustomEvent("cine-delay", { detail: delay.current }));
+            v.dispatchEvent(
+              new CustomEvent("cine-delay", { detail: delay.current }),
+            );
         });
       }
     }
@@ -115,7 +125,8 @@ export function useSound(video, isAnime = false, extras = {}, save = () => {}, s
     return () => {
       router.current = null;
       graph.dispose();
-      for (const name of changes) v.audioTracks?.removeEventListener(name, refresh);
+      for (const name of changes)
+        v.audioTracks?.removeEventListener(name, refresh);
       v.removeEventListener("cine-audio-tracks", update);
       v.removeEventListener("cine-audio-routing", routing);
       v.removeEventListener("emptied", reset);
@@ -131,7 +142,11 @@ export function useSound(video, isAnime = false, extras = {}, save = () => {}, s
         <label>
           Faixa de áudio
           <select
-            value={viaDecoder ? decoded.activeIndex : native.findIndex((t) => t.enabled)}
+            value={
+              viaDecoder
+                ? decoded.activeIndex
+                : native.findIndex((t) => t.enabled)
+            }
             onChange={(e) => {
               const index = Number(e.target.value);
               if (viaDecoder) {
@@ -159,7 +174,10 @@ export function useSound(video, isAnime = false, extras = {}, save = () => {}, s
           >
             {tracks.map((track, i) => (
               <option key={i} value={viaDecoder ? track.index : i}>
-                {track.name || track.label || track.language || "Faixa " + (i + 1)}
+                {track.name ||
+                  track.label ||
+                  track.language ||
+                  "Faixa " + (i + 1)}
               </option>
             ))}
           </select>

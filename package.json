@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node --import ./test-streams.mjs --test test.mjs qa/metadata.test.mjs qa/series-unit.test.mjs qa/playback.test.mjs qa/mkv-reader.test.mjs qa/audio-clock.test.mjs qa/series-drive.test.mjs",
+    "test": "node --import ./test-streams.mjs --test test.mjs qa/metadata.test.mjs qa/series-unit.test.mjs qa/playback.test.mjs qa/mkv-reader.test.mjs qa/audio-clock.test.mjs qa/series-drive.test.mjs qa/anime-drive.test.mjs qa/experience.test.mjs",
     "build": "vite build --mode localapp",
     "start": "node server.mjs",
     "audit:audio": "node audit-audio.mjs",

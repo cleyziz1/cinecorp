@@ -96,9 +96,15 @@ export function trackDisplayName(t, index = 0) {
     /\b(korean|coreano)\b/.test(name)
   )
     return "Coreano (Original)";
-  if (/^(en|eng|english|ingles)\b/.test(code) || /\b(english|ingles)\b/.test(name))
+  if (
+    /^(en|eng|english|ingles)\b/.test(code) ||
+    /\b(english|ingles)\b/.test(name)
+  )
     return "Inglês";
-  if (/^(es|spa|spanish|espanhol)\b/.test(code) || /\b(spanish|espanhol)\b/.test(name))
+  if (
+    /^(es|spa|spanish|espanhol)\b/.test(code) ||
+    /\b(spanish|espanhol)\b/.test(name)
+  )
     return "Espanhol";
   if (t?.label?.trim()) return t.label.trim().slice(0, 32);
   if (t?.language?.trim()) return t.language.trim().toUpperCase().slice(0, 12);

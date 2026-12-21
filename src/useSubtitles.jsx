@@ -5,8 +5,20 @@ import { isPortugueseSubtitle, wantsPortuguese } from "./subtitlePolicy.js";
 
 const empty = [];
 export function useSubtitles({
-  video, movie, source, endpoint, detached, activeAnimePref, language,
-  options, patch, time, duration, tell, openMenu, inspect,
+  video,
+  movie,
+  source,
+  endpoint,
+  detached,
+  activeAnimePref,
+  language,
+  options,
+  patch,
+  time,
+  duration,
+  tell,
+  openMenu,
+  inspect,
 }) {
   const url = detached || !source ? "" : endpoint + "/api/play/" + source;
   const [choice, pick] = useState("auto");
@@ -21,7 +33,8 @@ export function useSubtitles({
   const reader = useRef(null);
   const previous = useRef("");
   const upload = useRef(0);
-  const automatic = options.autoSub !== false &&
+  const automatic =
+    options.autoSub !== false &&
     wantsPortuguese(movie.isAnime, activeAnimePref, language);
 
   useEffect(() => {
@@ -36,12 +49,19 @@ export function useSubtitles({
     if (!url) return;
     const controller = new AbortController();
     fetch(url + "/subtitles", { signal: controller.signal })
-      .then((r) => r.ok ? r.json() : [])
+      .then((r) => (r.ok ? r.json() : []))
       .then((list) => {
         if (!controller.signal.aborted && Array.isArray(list))
-          setRemote(list.filter((s) => /^[\w-]{10,80}$/.test(s?.id)).map((s) => ({
-            ...s, url, key: "drive:" + s.id, title: (s.label || s.name || "Legenda") + " · Drive",
-          })));
+          setRemote(
+            list
+              .filter((s) => /^[\w-]{10,80}$/.test(s?.id))
+              .map((s) => ({
+                ...s,
+                url,
+                key: "drive:" + s.id,
+                title: (s.label || s.name || "Legenda") + " · Drive",
+              })),
+          );
       })
       .catch(() => {});
     return () => {
@@ -50,7 +70,9 @@ export function useSubtitles({
     };
   }, [url]);
 
-  const drivePt = remote.find((t) => !failed.includes(t.key) && isPortugueseSubtitle(t));
+  const drivePt = remote.find(
+    (t) => !failed.includes(t.key) && isPortugueseSubtitle(t),
+  );
   useEffect(() => {
     if (inspect || movie.isAnime || (automatic && !drivePt)) setProbe(true);
   }, [url, inspect, movie.isAnime, automatic, drivePt]);
@@ -59,21 +81,33 @@ export function useSubtitles({
     setEmbedded([]);
     if (!url || !probe) return;
     let alive = true;
-    const r = createMkvSubtitleReader(url, fetch, () => {
-      if (alive) update((n) => n + 1);
-    }, () => {
-      if (alive && reader.current?.getTrack()) tell("Falha ao ler MKV. Tente outra faixa ou carregue um arquivo.");
-    });
+    const r = createMkvSubtitleReader(
+      url,
+      fetch,
+      () => {
+        if (alive) update((n) => n + 1);
+      },
+      () => {
+        if (alive && reader.current?.getTrack())
+          tell("Falha ao ler MKV. Tente outra faixa ou carregue um arquivo.");
+      },
+    );
     reader.current = r;
-    r.init().then((best) => {
-      if (!alive || !best) return;
-      setEmbedded(r.getTracks().map((t) => ({
-        ...t,
-        key: "mkv:" + t.num,
-        title: [t.code, t.name, "MKV #" + t.num].filter(Boolean).join(" · "),
-        preferred: t.num === best.num,
-      })));
-    }).catch(() => {});
+    r.init()
+      .then((best) => {
+        if (!alive || !best) return;
+        setEmbedded(
+          r.getTracks().map((t) => ({
+            ...t,
+            key: "mkv:" + t.num,
+            title: [t.code, t.name, "MKV #" + t.num]
+              .filter(Boolean)
+              .join(" · "),
+            preferred: t.num === best.num,
+          })),
+        );
+      })
+      .catch(() => {});
     return () => {
       alive = false;
       reader.current = null;
@@ -82,11 +116,15 @@ export function useSubtitles({
   }, [url, probe]);
 
   const tracks = [...remote, ...embedded, ...(local ? [local] : [])];
-  const pt = drivePt || embedded.find((t) => t.preferred && isPortugueseSubtitle(t))
-    || embedded.find(isPortugueseSubtitle);
-  const selected = !url ? null : choice === "auto"
-    ? automatic && pt
-    : tracks.find((t) => t.key === choice);
+  const pt =
+    drivePt ||
+    embedded.find((t) => t.preferred && isPortugueseSubtitle(t)) ||
+    embedded.find(isPortugueseSubtitle);
+  const selected = !url
+    ? null
+    : choice === "auto"
+      ? automatic && pt
+      : tracks.find((t) => t.key === choice);
 
   function choose(key) {
     upload.current++;
@@ -107,9 +145,16 @@ export function useSubtitles({
   }
   useEffect(() => {
     function keys(e) {
-      if (e.key.toLowerCase() === "c" && !e.repeat &&
-          !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.isContentEditable &&
-          !["INPUT", "SELECT", "TEXTAREA"].includes(e.target.nodeName)) toggle();
+      if (
+        e.key.toLowerCase() === "c" &&
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.target.isContentEditable &&
+        !["INPUT", "SELECT", "TEXTAREA"].includes(e.target.nodeName)
+      )
+        toggle();
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
@@ -121,7 +166,8 @@ export function useSubtitles({
     const controller = new AbortController();
     fetch(url + "/subtitle/" + drive, { signal: controller.signal })
       .then(async (r) => {
-        if (!r.ok || Number(r.headers.get("content-length")) > 2e6) throw Error();
+        if (!r.ok || Number(r.headers.get("content-length")) > 2e6)
+          throw Error();
         const body = await r.text();
         if (body.length > 2e6) throw Error();
         const rows = captions(body);
@@ -167,11 +213,16 @@ export function useSubtitles({
     }
     r.loadAround(position, duration);
   }, [num, position, duration, url]);
-  const mkv = num && reader.current?.getTrack()?.num === num ? reader.current : null;
-  const rows = selected?.rows || (drive && loaded?.url === url && loaded.drive === drive
-    ? loaded.rows : empty);
+  const mkv =
+    num && reader.current?.getTrack()?.num === num ? reader.current : null;
+  const rows =
+    selected?.rows ||
+    (drive && loaded?.url === url && loaded.drive === drive
+      ? loaded.rows
+      : empty);
   const at = useMemo(() => indexCaptions(rows), [rows]);
-  const text = time < delta ? "" : mkv ? mkv.cueAt(position) : at(position)?.text;
+  const text =
+    time < delta ? "" : mkv ? mkv.cueAt(position) : at(position)?.text;
 
   // Native cues are shown only while the browser owns the picture-in-picture window.
   const native = useRef(null);
@@ -190,7 +241,8 @@ export function useSubtitles({
   }, [video]);
   useEffect(() => {
     const v = video.current;
-    if (!v || !pip || typeof VTTCue === "undefined" || !(mkv || rows.length)) return;
+    if (!v || !pip || typeof VTTCue === "undefined" || !(mkv || rows.length))
+      return;
     let track;
     try {
       track = native.current ??= v.addTextTrack("subtitles", "CineCorp");
@@ -200,7 +252,9 @@ export function useSubtitles({
         const to = (row.end ?? row.to) + delta;
         if (to > from) track.addCue(new VTTCue(from, to, row.text));
       }
-    } catch { /* PiP subtitles depend on the browser. */ }
+    } catch {
+      /* PiP subtitles depend on the browser. */
+    }
     return () => {
       if (!track) return;
       for (const cue of Array.from(track.cues || [])) track.removeCue(cue);
@@ -208,29 +262,38 @@ export function useSubtitles({
     };
   }, [video, pip, mkv, rows, revision, delta]);
 
-  const overlay = text && !pip ? (
-    <div
-      className="subtitleLine"
-      style={{
-        fontSize: (options.font || 28) + "px",
-        color: options.color || "white",
-        transform: "translateY(-" + (options.subtitleLift || 0) + "vh)",
-        textShadow: options.subtitleOutline === false ? "none" :
-          "-1px -1px 1px #000, 1px 1px 1px #000, 0 2px 6px #000",
-      }}
-    >
-      <span style={{ background: options.subtitleClear ? "transparent" : "#000c" }}>
-        {text}
-      </span>
-    </div>
-  ) : null;
+  const overlay =
+    text && !pip ? (
+      <div
+        className="subtitleLine"
+        style={{
+          fontSize: (options.font || 28) + "px",
+          color: options.color || "white",
+          transform: "translateY(-" + (options.subtitleLift || 0) + "vh)",
+          textShadow:
+            options.subtitleOutline === false
+              ? "none"
+              : "-1px -1px 1px #000, 1px 1px 1px #000, 0 2px 6px #000",
+        }}
+      >
+        <span
+          style={{
+            background: options.subtitleClear ? "transparent" : "#000c",
+          }}
+        >
+          {text}
+        </span>
+      </div>
+    ) : null;
 
   const button = (
     <button
       type="button"
       onClick={toggle}
       aria-pressed={!!selected}
-      aria-label={selected ? "Desativar legendas" : "Ativar ou escolher legenda"}
+      aria-label={
+        selected ? "Desativar legendas" : "Ativar ou escolher legenda"
+      }
       title={selected ? selected.title + " (C)" : "Legendas (C)"}
       style={{ marginRight: 6, color: selected ? "#8cefc2" : "white" }}
     >
@@ -244,9 +307,16 @@ export function useSubtitles({
       <label>
         Faixa
         <select value={choice} onChange={(e) => choose(e.target.value)}>
-          <option value="auto">Automática{choice === "auto" && selected ? " · " + selected.title : ""}</option>
+          <option value="auto">
+            Automática
+            {choice === "auto" && selected ? " · " + selected.title : ""}
+          </option>
           <option value="off">Desativadas</option>
-          {tracks.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}
+          {tracks.map((t) => (
+            <option key={t.key} value={t.key}>
+              {t.title}
+            </option>
+          ))}
         </select>
       </label>
       <label>
@@ -286,9 +356,7 @@ export function useSubtitles({
             Tamanho
             <select
               value={options.font || 28}
-              onChange={(e) =>
-                patch("options", { font: +e.target.value })
-              }
+              onChange={(e) => patch("options", { font: +e.target.value })}
             >
               {[20, 24, 28, 32, 40, 48].map((n) => (
                 <option key={n}>{n}</option>
@@ -299,9 +367,7 @@ export function useSubtitles({
             Cor
             <select
               value={options.color || "white"}
-              onChange={(e) =>
-                patch("options", { color: e.target.value })
-              }
+              onChange={(e) => patch("options", { color: e.target.value })}
             >
               <option value="white">Branco</option>
               <option value="yellow">Amarelo</option>
@@ -311,20 +377,35 @@ export function useSubtitles({
           <label>
             Elevar legenda
             <input
-              type="range" min="0" max="40" step="1"
+              type="range"
+              min="0"
+              max="40"
+              step="1"
               value={options.subtitleLift || 0}
-              onChange={(e) => patch("options", { subtitleLift: +e.target.value })}
+              onChange={(e) =>
+                patch("options", { subtitleLift: +e.target.value })
+              }
             />
           </label>
           <label>
             Fundo transparente
-            <input type="checkbox" checked={!!options.subtitleClear}
-              onChange={(e) => patch("options", { subtitleClear: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={!!options.subtitleClear}
+              onChange={(e) =>
+                patch("options", { subtitleClear: e.target.checked })
+              }
+            />
           </label>
           <label>
             Contorno e sombra
-            <input type="checkbox" checked={options.subtitleOutline !== false}
-              onChange={(e) => patch("options", { subtitleOutline: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={options.subtitleOutline !== false}
+              onChange={(e) =>
+                patch("options", { subtitleOutline: e.target.checked })
+              }
+            />
           </label>
           <button onClick={() => choose("off")}>Desativar legendas</button>
         </>

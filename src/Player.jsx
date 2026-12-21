@@ -7,6 +7,7 @@ import { aiMovies, detailPlan } from "./detailPlan";
 import { renderMovie } from "./movieDetail";
 import { prepareMovie } from "./portuguese";
 import { attachAnimeAudio } from "./animeAudio";
+import "./playerExperience.css";
 import { usePlaybackHealth } from "./PlaybackHealth";
 import PlaybackDiagnostics from "./PlaybackDiagnostics";
 import { episodeAction, nextCopy, preparePacket } from "./playbackCommands.js";
@@ -56,13 +57,14 @@ export default function Player({
   const [coordinated, setCoordinated] = use(true);
   const drift = useRef(0);
   const epIndex = episodes.findIndex((e) => e.id === movie.id);
-  const nextEp =
-    epIndex >= 0 && epIndex + 1 < episodes.length ? episodes[epIndex + 1] : null;
+  const [cinema, setCinema] = use(false);
+  const [roundTrip, setRoundTrip] = use(0);
   function jumpToEpisode(targetId) {
     if (!targetId || targetId === movie.id) return;
     if (room) {
       if (host.current) {
-        if (!send(episodeAction(targetId))) hint("Aguarde e tente trocar novamente.");
+        if (!send(episodeAction(targetId)))
+          hint("Aguarde e tente trocar novamente.");
       }
     } else {
       switchFilm?.(targetId, "");
@@ -159,6 +161,12 @@ export default function Player({
     reconnect = useRef(),
     host = useRef(!room),
     timer = useRef();
+  const [isHost, setIsHost] = use(!room);
+  // Os callbacks do socket precisam do valor atual antes da próxima renderização.
+  function updateHost(value) {
+    host.current = value;
+    setIsHost(value);
+  }
   usePlaybackHealth(
     ref,
     options.private || detached ? null : health,
@@ -318,7 +326,8 @@ export default function Player({
         if (source === movie.id) {
           if (
             movie.audioCheck === "pt" &&
-            (!message || message === "Áudio do arquivo · idioma não identificado")
+            (!message ||
+              message === "Áudio do arquivo · idioma não identificado")
           )
             message = "Português";
           if (
@@ -359,7 +368,7 @@ export default function Player({
   function reveal() {
     display(true);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => display(false), 3000);
+    timer.current = setTimeout(() => display(false), cinema ? 1400 : 3000);
   }
   const latency = useRef(filmLatency());
   const gate = useRef(null),
@@ -399,8 +408,16 @@ export default function Player({
     if (!room || !coordinated || !loading || !playing || waitingForFilm) return;
     const timer = setTimeout(() => {
       const v = ref.current;
-      if (host.current && v && !v.paused && !v.seeking && !v.error &&
-          remotePlaying.current && v.readyState < 3 && !gate.current)
+      if (
+        host.current &&
+        v &&
+        !v.paused &&
+        !v.seeking &&
+        !v.error &&
+        remotePlaying.current &&
+        v.readyState < 3 &&
+        !gate.current
+      )
         requestStart(v.currentTime);
     }, 1800);
     return () => clearTimeout(timer);
@@ -417,7 +434,7 @@ export default function Player({
       ? location.origin + "/#" + movie.id + "/" + session.publicKey
       : ""
     : location.href;
-  const canControl = host.current || !!session?.shared;
+  const canControl = isHost || !!session?.shared;
   function delegate(time, paused, jump = false, pauseRoom = false) {
     if (canControl && sock.current?.readyState === 1) {
       sentAt.current = performance.now();
@@ -448,7 +465,8 @@ export default function Player({
     if (canControl && duration && !gate.current) {
       ref.current.currentTime = Math.max(0, Math.min(duration, t));
       const v = ref.current;
-      if (room && !v.paused && coordinated && host.current) requestStart(v.currentTime);
+      if (room && !v.paused && coordinated && host.current)
+        requestStart(v.currentTime);
       else delegate(v.currentTime, v.paused, true);
     }
   }
@@ -692,7 +710,7 @@ export default function Player({
         recovering = false;
         disconnected(false);
         notice("");
-        host.current = false;
+        updateHost(false);
         lastAction.current = 0;
         const ws = (sock.current = new WebSocket(
           endpoint.replace(/^http/, "ws") +
@@ -707,6 +725,7 @@ export default function Player({
         lastSeek = -Infinity;
         remotePlaying.current = false;
         latency.current = filmLatency();
+        setRoundTrip(0);
         let extraProbes = 2;
         const probe = (probeNow = () => {
           if (ws !== sock.current || ws.readyState !== 1) return;
@@ -735,10 +754,12 @@ export default function Player({
         ws.onmessage = (e) => {
           if (sock.current !== ws) return;
           const data = JSON.parse(e.data);
+          if (typeof data.host === "boolean") updateHost(data.host);
           if (Number.isFinite(data.filmPong)) {
             clearTimeout(watchdog);
             watchdog = null;
             latency.current.sample(performance.now() - data.filmPong);
+            setRoundTrip(Math.round(latency.current.seconds * 2000));
             // Uma única ida e volta na abertura pode incluir a fila de conexão.
             if (extraProbes > 0) {
               extraProbes--;
@@ -765,7 +786,6 @@ export default function Player({
           }
           if ("host" in data) {
             retry.reset();
-            host.current = data.host;
             if (!data.preparing && gate.current && !gate.current.lead)
               clearGate();
             if (data.hasClock) recovery.current = 0;
@@ -797,7 +817,8 @@ export default function Player({
             return;
           if (data.cancelStart) {
             clearGate();
-            if (data.timedOut) notice("A sala demorou para carregar. Tente iniciar novamente.");
+            if (data.timedOut)
+              notice("A sala demorou para carregar. Tente iniciar novamente.");
           }
           if (gate.current) return;
           remotePlaying.current = !data.paused;
@@ -837,7 +858,7 @@ export default function Player({
                     ? "Reconectando à sala…"
                     : "Sala indisponível.",
           );
-          host.current = false;
+          updateHost(false);
           remotePlaying.current = false;
           v.pause();
           if (removed || replaced || closedByHost) {
@@ -1038,7 +1059,9 @@ export default function Player({
       aria-modal="true"
       aria-label={movie.title}
       tabIndex={-1}
-      className={"player " + (hidden ? "hidden" : "")}
+      className={
+        "player " + (hidden ? "hidden " : "") + (cinema ? "cinemaMode" : "")
+      }
       style={picture}
       onContextMenu={(e) => e.preventDefault()}
       onFocus={reveal}
@@ -1150,7 +1173,8 @@ export default function Player({
       />
       <Extras
         {...{
-          activeAnimePref: audioTracks.find((t) => t.index === activeAudio)?.pref,
+          activeAnimePref: audioTracks.find((t) => t.index === activeAudio)
+            ?.pref,
           coordinated,
           setCoordinated,
           detached,
@@ -1170,7 +1194,7 @@ export default function Player({
           patch,
           seek,
           room,
-          host: host.current,
+          host: isHost,
           session,
           send,
           films,
@@ -1189,6 +1213,8 @@ export default function Player({
           plan,
           autoPlan,
           aiFailed,
+          cinema,
+          setCinema,
           unavailable,
         }}
       />
@@ -1197,45 +1223,33 @@ export default function Player({
           <ArrowLeft />
         </button>
         <b>{movie.title}</b>
-        {episodes.length > 1 && !movie.isSeries && !movie.isAnime && (!room || host.current) && (
-          <>
-            <select
-              className="copySelect"
-              aria-label="Escolher episódio"
-              value={movie.id}
-              onFocus={() => setChoosing(true)}
-              onBlur={() => setChoosing(false)}
-              onChange={(e) => jumpToEpisode(e.target.value)}
-            >
-              {[...new Set(episodes.map((e) => e.season ?? 1))]
-                .sort((a, b) => a - b)
-                .map((s) => (
-                  <optgroup key={s} label={s === 0 ? "Especiais" : `Temporada ${s}`}>
-                    {episodes
-                      .filter((ep) => (ep.season ?? 1) === s)
-                      .map((ep) => (
-                        <option key={ep.id} value={ep.id}>
-                          T{ep.season ?? 1}·E{String(ep.episode).padStart(2, "0")}
-                          {ep.episodeTitle ? " · " + ep.episodeTitle : ""}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-            </select>
-            {nextEp && (
-              <button
-                className="copySelect"
-                title={
-                  room
-                    ? "Avançar todos na mesma sala para o próximo episódio"
-                    : "Ir para o próximo episódio"
-                }
-                onClick={() => jumpToEpisode(nextEp.id)}
-              >
-                Próx. Ep. {nextEp.episode} →
-              </button>
-            )}
-          </>
+        {episodes.length > 1 && epIndex >= 0 && (!room || isHost) && (
+          <select
+            className="copySelect"
+            aria-label="Escolher episódio"
+            value={movie.id}
+            onFocus={() => setChoosing(true)}
+            onBlur={() => setChoosing(false)}
+            onChange={(e) => jumpToEpisode(e.target.value)}
+          >
+            {[...new Set(episodes.map((e) => e.season ?? 1))]
+              .sort((a, b) => a - b)
+              .map((s) => (
+                <optgroup
+                  key={s}
+                  label={s === 0 ? "Especiais" : `Temporada ${s}`}
+                >
+                  {episodes
+                    .filter((ep) => (ep.season ?? 1) === s)
+                    .map((ep) => (
+                      <option key={ep.id} value={ep.id}>
+                        T{ep.season ?? 1}·E{String(ep.episode).padStart(2, "0")}
+                        {ep.episodeTitle ? " · " + ep.episodeTitle : ""}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+          </select>
         )}
         {versions.length > 1 && (
           <select
@@ -1280,9 +1294,17 @@ export default function Player({
             >
               <UsersRound />
               {count
-                ? `${count} · ${host.current ? "Controle" : "Espectador"}`
+                ? `${count} · ${isHost ? "Controle" : "Espectador"}`
                 : "Conectando…"}{" "}
               {invite && <Copy />}
+              {count > 0 && roundTrip > 0 && (
+                <small
+                  className="roomLatency"
+                  title="Menor tempo de ida e volta das últimas amostras"
+                >
+                  {roundTrip} ms
+                </small>
+              )}
             </button>
           )
         )}
@@ -1299,7 +1321,8 @@ export default function Player({
         )}
       {waitingForFilm && !waitingForFilm.lead && !error && !converting && (
         <div className="signal" role="status">
-          Preparando a sala · {waitingForFilm.ready}/{waitingForFilm.total} prontos
+          Preparando a sala · {waitingForFilm.ready}/{waitingForFilm.total}{" "}
+          prontos
         </div>
       )}
       {waitingForFilm && !error && !converting && waitingForFilm.lead > 0 && (

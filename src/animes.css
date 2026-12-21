@@ -548,7 +548,9 @@
   color: #ff9a74;
 }
 .animePosterFallback span {
-  font: 800 38px/1 "Barlow Condensed", sans-serif;
+  font:
+    800 38px/1 "Barlow Condensed",
+    sans-serif;
   letter-spacing: 0.06em;
   color: #fff;
   opacity: 0.9;
@@ -830,7 +832,9 @@
   object-fit: cover;
 }
 .animeHeroMeta h2 {
-  font: 800 clamp(34px, 4.5vw, 56px)/1.02 "Barlow Condensed", sans-serif;
+  font:
+    800 clamp(34px, 4.5vw, 56px)/1.02 "Barlow Condensed",
+    sans-serif;
   text-transform: uppercase;
   margin: 8px 0 12px;
 }
@@ -945,7 +949,9 @@
   border-radius: 14px;
   background: #15151c;
   border: 1px solid #ffffff16;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 .animeEpisodeRow:hover {
   border-color: #ffffff34;
@@ -980,7 +986,9 @@
   border-radius: 6px;
   background: rgba(10, 10, 14, 0.85);
   color: #fff;
-  font: 800 13px/1.2 "Barlow Condensed", sans-serif;
+  font:
+    800 13px/1.2 "Barlow Condensed",
+    sans-serif;
   letter-spacing: 0.04em;
 }
 .animeEpThumbPlay {
@@ -1037,7 +1045,9 @@
   font-weight: 600;
 }
 .animeEpNumber {
-  font: 800 22px/1 "Barlow Condensed", sans-serif;
+  font:
+    800 22px/1 "Barlow Condensed",
+    sans-serif;
   color: var(--accent);
   min-width: 34px;
   text-align: center;
@@ -1065,7 +1075,9 @@
   background: transparent;
   border: none;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 .animeLangPills button:hover {
   color: #fff;

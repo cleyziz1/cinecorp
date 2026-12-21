@@ -12,7 +12,7 @@ import {
   Clapperboard,
 } from "lucide-react";
 import { request } from "./Control";
-import { mediaOrigin } from "./settings";
+import { EpisodeBadge, useSeenEpisodes } from "./CollectionTools";
 import "./series/driveSeries.css";
 import "./animes.css";
 import "./install/prompt";
@@ -22,14 +22,14 @@ const DRIVE_ANIMES_URL =
 
 const seasonName = (n) => (n === 0 ? "Especiais" : "Temporada " + n);
 const epCode = (ep) =>
-  "T" + (ep.season || 1) + " · E" + String(ep.episode).padStart(2, "0");
+  "T" + (ep.season ?? 1) + " · E" + String(ep.episode).padStart(2, "0");
 const amount = (n, noun) => n + " " + noun + (n === 1 ? "" : "s");
 
 function epProgress(row, ep) {
   const pos = Number(row?.position) || 0;
-  const dur =
-    Number(row?.duration) || (ep?.minutes ? ep.minutes * 60 : 0);
-  if (dur <= 0 || pos <= 5) return { pos: 0, dur, pct: 0, done: false, resume: false };
+  const dur = Number(row?.duration) || (ep?.minutes ? ep.minutes * 60 : 0);
+  if (dur <= 0 || pos <= 5)
+    return { pos: 0, dur, pct: 0, done: false, resume: false };
   const pct = Math.min(100, Math.round((pos / dur) * 100));
   const done = pct >= 90 || !!row?.done;
   return { pos, dur, pct: done ? 100 : pct, done, resume: !done && pct > 0 };
@@ -94,6 +94,10 @@ export default function Animes({
   onRequireLogin,
   animesData,
   onAnimesChange,
+  initialId,
+  refresh,
+  shelf,
+  patch,
   onClose,
 }) {
   const isAdmin = !!user?.admin;
@@ -112,7 +116,7 @@ export default function Animes({
   const [loading, setLoading] = useState(!data.checked);
   const [syncing, setSyncing] = useState(false);
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(initialId || null);
   const [season, setSeason] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const [status, setStatus] = useState("");
@@ -126,27 +130,30 @@ export default function Animes({
   const [customPoster, setCustomPoster] = useState("");
   const [customOverview, setCustomOverview] = useState("");
 
-  const fetchAnimes = useCallback(async () => {
-    try {
-      const res = await fetch(mediaOrigin(location.origin) + "/api/animes", {
-        cache: "no-store",
-      });
-      if (!res.ok) throw Error("Falha ao carregar animes.");
-      const json = await res.json();
-      updateData(json);
-      setError("");
-    } catch {
-      setError("Não foi possível carregar os animes do Drive agora.");
-    } finally {
-      setLoading(false);
-    }
-  }, [updateData]);
-
   useEffect(() => {
-    fetchAnimes();
-  }, [fetchAnimes]);
+    let active = true;
+    refresh()
+      .catch(() => {
+        if (active)
+          setError("Não foi possível carregar os animes do Drive agora.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [refresh]);
 
   const animes = useMemo(() => data.animes || [], [data.animes]);
+  const known = useSeenEpisodes(
+    animes,
+    selectedId,
+    user,
+    shelf,
+    patch,
+    "seenAnime",
+  );
   const progressByEp = useMemo(() => {
     const map = new Map();
     for (const row of user?.library || []) {
@@ -161,7 +168,7 @@ export default function Animes({
   );
 
   useEffect(() => {
-    if (selected) {
+    if (selected?.episodes?.length) {
       const summary = animeSummary(selected, progressByEp);
       const preferredSeason =
         summary.suggested?.season ?? selected.seasons?.[0] ?? 1;
@@ -212,7 +219,7 @@ export default function Animes({
         if (res.error) throw Error(res.error);
         updateData(res);
       } else {
-        await fetchAnimes();
+        await refresh(true);
       }
       setStatus("Catálogo de animes atualizado.");
     } catch (e) {
@@ -306,6 +313,7 @@ export default function Animes({
   }
 
   const openAnime = (id) => {
+    setSeason(null);
     setSelectedId(id);
     setError("");
     window.scrollTo(0, 0);
@@ -313,7 +321,10 @@ export default function Animes({
 
   if (selected) {
     const summary = animeSummary(selected, progressByEp);
-    const next = summary.suggested;
+    const next = visibleEpisodes.length
+      ? animeSummary({ ...selected, episodes: visibleEpisodes }, progressByEp)
+          .suggested
+      : summary.suggested;
     const nextInfo = next ? epProgress(progressByEp.get(next.id), next) : null;
     const metaLine = [
       selected.year,
@@ -424,9 +435,7 @@ export default function Animes({
         </div>
 
         {!visibleEpisodes.length ? (
-          <p role="status">
-            Nenhum episódio disponível nesta temporada ainda.
-          </p>
+          <p role="status">Nenhum episódio disponível nesta temporada ainda.</p>
         ) : (
           visibleEpisodes.map((ep) => {
             const info = epProgress(progressByEp.get(ep.id), ep);
@@ -687,6 +696,7 @@ export default function Animes({
                 onClick={() => openAnime(anime.id)}
               >
                 <div className="dsArt">
+                  <EpisodeBadge show={anime} known={known[anime.id]} />
                   <Art
                     src={anime.poster}
                     fallback={anime.backdrop}

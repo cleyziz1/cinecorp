@@ -26,7 +26,8 @@ export function filmCorrection(video, packet, latency, sinceSeek) {
   // Só uma mudança deliberada ou um desvio grande justifica descartar o quadro.
   if (
     (packet.jump && gap > 0.1) ||
-    (sinceSeek >= 4000 && video.readyState >= 3 &&
+    (sinceSeek >= 4000 &&
+      video.readyState >= 3 &&
       (gap > 1.5 || (gap > 0.8 && buffered(video, target) > 0.5)))
   )
     return { rate: 1, seek: target };

@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { ArrowLeft, Check, Clapperboard, Heart, Play, RefreshCw, Search, UsersRound } from "lucide-react";
 import { matches } from "../library";
 import "./driveSeries.css";
+import {episodeChoice} from "../catalogSession";
+import {EpisodeBadge,useSeenEpisodes} from "../CollectionTools";
 
 const seasonName = n => n === 0 ? "Especiais" : "Temporada " + n;
 const code = ep => "T" + ep.season + " · E" + String(ep.episode).padStart(2, "0");
@@ -16,11 +18,7 @@ function Image({ src, fallback, title, eager = false }) {
         referrerPolicy="no-referrer" onError={() => failed(url === fallback ? "*" : url)} style={bad === "*" ? { display: "none" } : undefined} />
     : <span className="dsInitial">{title.slice(0, 1)}</span>;
 }
-function suggestion(show, status) {
-  const resume = show.episodes.filter(e => status(e).resume)
-    .sort((a,b) => (status(b).stamp || 0) - (status(a).stamp || 0))[0];
-  return resume || show.episodes.find(e => !status(e).done) || show.episodes[0];
-}
+const suggestion = (show,status) => episodeChoice(show.episodes,status);
 
 export default function SeriesPage({
   data, busy, refresh, view, setView, status, user, patch, shelf, mark, login, play, together, onClose,
@@ -34,9 +32,11 @@ export default function SeriesPage({
     change({ id, season: undefined });
     window.scrollTo(0, 0);
   };
-  const next = selected && suggestion(selected, status);
-  const season = selected?.seasons.includes(view.season) ? view.season : next?.season;
+  const known = useSeenEpisodes(shows,selected?.id,user,shelf,patch,"seenSeries");
+  const suggested = selected && suggestion(selected, status);
+  const season = selected?.seasons.includes(view.season) ? view.season : suggested?.season;
   const episodes = selected?.episodes.filter(e => e.season === season) || [];
+  const next = episodeChoice(episodes,status) || suggested;
   const latest = data.checked ? new Date(data.checked).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
   return (
     <main className="dsPage">
@@ -75,6 +75,7 @@ export default function SeriesPage({
                   : 0;
                 return <button className="dsCard" key={s.id} onClick={() => open(s.id)}>
                   <div className="dsArt">
+                    <EpisodeBadge show={s} known={known[s.id]}/>
                     <Image src={s.poster} fallback={s.backdrop} title={s.title}/>
                     {favorite(s) && <Heart size={18} fill="currentColor"/>}
                     {epEntry.resume && (

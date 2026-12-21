@@ -2,6 +2,7 @@ import { PlaybackHealth } from "./PlaybackHealth";
 import { CatalogEditor } from "./CatalogEditor";
 import React, { useState, useEffect, useRef } from "react";
 import { mediaOrigin } from "./settings";
+import { LibraryHealth } from "./CollectionTools";
 import { AdminReport } from "./AdminReport";
 export function usePresence(enabled, watch, room) {
   const state = useRef(),
@@ -206,7 +207,7 @@ export function Dashboard({ films, update, health }) {
   const busy = useRef(false),
     previous = useRef(null);
   const [idle, notify] = useState(false),
-    [automatic, enable] = useState(true);
+    [automatic, enable] = useState(false);
   const [changes, log] = useState([]),
     seen = useRef(new Map(films.map((m) => [m.id, m.title])));
   useEffect(() => {
@@ -329,6 +330,7 @@ export function Dashboard({ films, update, health }) {
           }}
         />
       )}
+      <LibraryHealth films={films} health={health}/>
       <AdminReport films={films} stats={stats} />
       <PlaybackHealth health={health} />
       {changes.length > 0 && (

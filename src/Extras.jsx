@@ -45,6 +45,7 @@ export function Extras({
   plan,
   autoPlan,
   aiFailed,
+  cinema, setCinema,
   unavailable,
 }) {
   const sound = useSound(video, movie.isAnime, extras, (changes) => {
@@ -111,6 +112,8 @@ export function Extras({
     );
     return () => clearTimeout(timer);
   }, [session?.until]);
+  const episodic = movie.isSeries || movie.isAnime;
+  const auto = !!options.auto;
   const active = useRef(advance);
   active.current = advance;
   useEffect(() => {
@@ -128,7 +131,7 @@ export function Extras({
       !ended ||
       room ||
       !next ||
-      !options.auto ||
+      !auto ||
       document.hidden ||
       document.pictureInPictureElement
     ) {
@@ -136,7 +139,7 @@ export function Extras({
       return;
     }
     tick(10);
-  }, [ended, room, next?.id, options.auto]);
+  }, [ended, room, next?.id, auto]);
   useEffect(() => {
     if (count === null) return;
     if (
@@ -144,7 +147,7 @@ export function Extras({
       document.hidden ||
       document.pictureInPictureElement ||
       room ||
-      !options.auto ||
+      !auto ||
       !next
     ) {
       tick(null);
@@ -164,7 +167,7 @@ export function Extras({
       document.removeEventListener("visibilitychange", cancel);
       element?.removeEventListener("enterpictureinpicture", cancel);
     };
-  }, [count, ended, room, options.auto, next?.id]);
+  }, [count, ended, room, auto, next?.id]);
   const skipped = useRef(false);
   useEffect(() => {
     if (
@@ -223,7 +226,7 @@ export function Extras({
         <aside
           aria-label="Participantes"
           tabIndex={0}
-          className={"crew " + (options.crew === "hover" ? "folded" : "")}
+          className={"crew " + (cinema || options.crew === "hover" ? "folded" : "")}
         >
           {session.members.map((m, i) => (
             <span key={m.id || i}>
@@ -251,7 +254,7 @@ export function Extras({
       )}
       {ended && !room && next && (
         <div className="upNext">
-          <small>Próximo filme {count !== null && "em " + count + " s"}</small>
+          <small>{episodic ? "Próximo episódio" : "Próximo filme"} {count !== null && "em " + count + " s"}</small>
           <strong>{next.title}</strong>
           <div className="utility">
             <button onClick={() => patch(movie.id, { vote: 1 })}>
@@ -732,10 +735,14 @@ export function Extras({
                       </select>
                     </label>
                     <label>
-                      <span>Próximo automático</span>
+                      <span>Modo cinema</span>
+                      <input type="checkbox" checked={cinema} onChange={e => setCinema(e.target.checked)} />
+                    </label>
+                    <label>
+                      <span>{episodic ? "Próximo episódio automático" : "Próximo automático"}</span>
                       <input
                         type="checkbox"
-                        checked={!!options.auto}
+                        checked={!!auto}
                         onChange={(e) =>
                           patch("options", { auto: e.target.checked })
                         }

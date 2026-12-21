@@ -4,7 +4,7 @@ import { fileInvite, otherVideo } from "./otherAnime";
 import { episodeSync } from "./episodeSync";
 import React, { useEffect, useRef, useState } from "react";
 import { UsersRound, Copy } from "lucide-react";
-import { youtube } from "./Lives";
+import { youtube } from "./youtube";
 import { mediaOrigin } from "./settings";
 import { animePeer, capturePlayer, stopCapture } from "./animePeer";
 

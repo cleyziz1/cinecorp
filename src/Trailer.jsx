@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { youtube } from "./Lives";
+import { youtube } from "./youtube";
 export function trailerId(movie) {
   return /^https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})$/.exec(
     movie.extra?.trailer,

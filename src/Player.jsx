@@ -7,6 +7,7 @@ import { aiMovies, detailPlan } from "./detailPlan";
 import { renderMovie } from "./movieDetail";
 import { prepareMovie } from "./portuguese";
 import { attachAnimeAudio } from "./animeAudio";
+import "./playerExperience.css";
 import { usePlaybackHealth } from "./PlaybackHealth";
 import PlaybackDiagnostics from "./PlaybackDiagnostics";
 import { episodeAction, nextCopy, preparePacket } from "./playbackCommands.js";
@@ -56,8 +57,8 @@ export default function Player({
   const [coordinated, setCoordinated] = use(true);
   const drift = useRef(0);
   const epIndex = episodes.findIndex((e) => e.id === movie.id);
-  const nextEp =
-    epIndex >= 0 && epIndex + 1 < episodes.length ? episodes[epIndex + 1] : null;
+  const [cinema, setCinema] = use(false);
+  const [roundTrip, setRoundTrip] = use(0);
   function jumpToEpisode(targetId) {
     if (!targetId || targetId === movie.id) return;
     if (room) {
@@ -359,7 +360,7 @@ export default function Player({
   function reveal() {
     display(true);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => display(false), 3000);
+    timer.current = setTimeout(() => display(false), cinema ? 1400 : 3000);
   }
   const latency = useRef(filmLatency());
   const gate = useRef(null),
@@ -707,6 +708,7 @@ export default function Player({
         lastSeek = -Infinity;
         remotePlaying.current = false;
         latency.current = filmLatency();
+        setRoundTrip(0);
         let extraProbes = 2;
         const probe = (probeNow = () => {
           if (ws !== sock.current || ws.readyState !== 1) return;
@@ -739,6 +741,7 @@ export default function Player({
             clearTimeout(watchdog);
             watchdog = null;
             latency.current.sample(performance.now() - data.filmPong);
+            setRoundTrip(Math.round(latency.current.seconds * 2000));
             // Uma única ida e volta na abertura pode incluir a fila de conexão.
             if (extraProbes > 0) {
               extraProbes--;
@@ -1038,7 +1041,7 @@ export default function Player({
       aria-modal="true"
       aria-label={movie.title}
       tabIndex={-1}
-      className={"player " + (hidden ? "hidden" : "")}
+      className={"player " + (hidden ? "hidden " : "") + (cinema ? "cinemaMode" : "")}
       style={picture}
       onContextMenu={(e) => e.preventDefault()}
       onFocus={reveal}
@@ -1189,6 +1192,7 @@ export default function Player({
           plan,
           autoPlan,
           aiFailed,
+          cinema, setCinema,
           unavailable,
         }}
       />
@@ -1197,8 +1201,7 @@ export default function Player({
           <ArrowLeft />
         </button>
         <b>{movie.title}</b>
-        {episodes.length > 1 && !movie.isSeries && !movie.isAnime && (!room || host.current) && (
-          <>
+        {episodes.length > 1 && epIndex >= 0 && (!room || host.current) && (
             <select
               className="copySelect"
               aria-label="Escolher episódio"
@@ -1222,20 +1225,6 @@ export default function Player({
                   </optgroup>
                 ))}
             </select>
-            {nextEp && (
-              <button
-                className="copySelect"
-                title={
-                  room
-                    ? "Avançar todos na mesma sala para o próximo episódio"
-                    : "Ir para o próximo episódio"
-                }
-                onClick={() => jumpToEpisode(nextEp.id)}
-              >
-                Próx. Ep. {nextEp.episode} →
-              </button>
-            )}
-          </>
         )}
         {versions.length > 1 && (
           <select
@@ -1283,6 +1272,11 @@ export default function Player({
                 ? `${count} · ${host.current ? "Controle" : "Espectador"}`
                 : "Conectando…"}{" "}
               {invite && <Copy />}
+              {count > 0 && roundTrip > 0 && (
+                <small className="roomLatency" title="Menor tempo de ida e volta das últimas amostras">
+                  {roundTrip} ms
+                </small>
+              )}
             </button>
           )
         )}

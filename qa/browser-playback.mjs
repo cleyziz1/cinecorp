@@ -171,6 +171,8 @@ try {
   assert.equal(await host.locator(".subtitleLine").count(), 1);
   await host.getByLabel("Desativar legendas", { exact: true }).first().click();
   await host.locator(".subtitleLine").waitFor({ state: "detached" });
+  assert.equal(await guest.getByLabel("Escolher episódio").count(),0);
+  assert.equal(await host.getByLabel("Escolher episódio").count(),1);
   await host.getByLabel("Escolher episódio").selectOption("bbbbbbbbbbbb");
   for (const page of [host, guest])
     await page.waitForFunction(() => window.destination?.id === "bbbbbbbbbbbb");

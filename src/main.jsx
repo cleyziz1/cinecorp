@@ -347,13 +347,13 @@ function CinemaIntro() {
         }
       }
       setPhase("fly");
-    }, 1250);
+    }, 3650);
     return () => clearTimeout(t);
   }, [phase]);
 
   useEffect(() => {
     if (phase !== "fly") return;
-    const t = setTimeout(finish, 820);
+    const t = setTimeout(finish, 1080);
     return () => clearTimeout(t);
   }, [phase, finish]);
 

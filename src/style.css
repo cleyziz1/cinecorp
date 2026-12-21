@@ -2423,7 +2423,7 @@ dialog:has(.authTabs) .nickname input {
   background: #060608;
   overflow: hidden;
   cursor: pointer;
-  transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.14s;
+  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
 }
 .cinemaIntro.flying {
   opacity: 0;
@@ -2448,7 +2448,7 @@ dialog:has(.authTabs) .nickname input {
       rgba(255, 120, 70, 0.05) 215deg,
       transparent 255deg
     );
-  animation: cinemaSpotlight 1.25s ease-out both;
+  animation: cinemaSpotlight 2.4s ease-out both;
   pointer-events: none;
 }
 .cinemaVignette {
@@ -2472,10 +2472,10 @@ dialog:has(.authTabs) .nickname input {
   letter-spacing: 0.02em;
   color: #fff;
   transform-origin: center center;
-  animation: cinemaLogoIn 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cinemaLogoIn 1.35s cubic-bezier(0.16, 1, 0.3, 1) both;
   transition:
-    transform 0.76s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.52s ease 0.24s;
+    transform 0.96s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.62s ease 0.34s;
   will-change: transform, opacity;
   filter: drop-shadow(0 0 36px rgba(255, 88, 45, 0.35));
 }
@@ -2511,7 +2511,7 @@ dialog:has(.authTabs) .nickname input {
   transform: translateY(-50%) scaleX(0);
   opacity: 0;
   filter: blur(0.6px);
-  animation: cinemaFlareSweep 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+  animation: cinemaFlareSweep 1.7s cubic-bezier(0.22, 1, 0.36, 1) 0.5s both;
   pointer-events: none;
 }
 @keyframes cinemaSpotlight {

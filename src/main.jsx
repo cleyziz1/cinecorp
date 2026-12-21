@@ -342,18 +342,18 @@ function CinemaIntro() {
         if (b.width > 0 && a.width > 0) {
           const dx = b.left + b.width / 2 - (a.left + a.width / 2);
           const dy = b.top + b.height / 2 - (a.top + a.height / 2);
-          const scale = Math.max(0.28, Math.min(0.65, b.height / a.height));
+          const scale = Math.max(0.24, Math.min(0.65, b.height / a.height));
           setFlight(`translate3d(${dx}px, ${dy}px, 0) scale(${scale})`);
         }
       }
       setPhase("fly");
-    }, 3650);
+    }, 2800);
     return () => clearTimeout(t);
   }, [phase]);
 
   useEffect(() => {
     if (phase !== "fly") return;
-    const t = setTimeout(finish, 1080);
+    const t = setTimeout(finish, 1450);
     return () => clearTimeout(t);
   }, [phase, finish]);
 
@@ -404,7 +404,7 @@ function SiteHeader({ page, go, open, user }) {
           <path d="M9 13l16 8-16 8Z" fill="#110e0e" />
           <path d="M1 13l12-8M1 23l9-6" stroke="#110e0e" strokeWidth="3" />
         </svg>
-        CINE<span>CORP</span>
+        CINE<span>POMP</span>
       </button>
       <nav>
         {[
@@ -444,7 +444,7 @@ function SiteHeader({ page, go, open, user }) {
         {user && (
           <button
             title="Novidades, preferências e tempo assistido"
-            aria-label="Seu CineCorp"
+            aria-label="Seu CinePomp"
             onClick={() => open("pulse")}
           >
             <History size={21} />
@@ -1467,7 +1467,7 @@ function App() {
     return (
       <main className="loadingCorp" aria-busy="true">
         <strong>
-          CINE<span>CORP</span>
+          CINE<span>POMP</span>
         </strong>
         <span role="status">Carregando sua biblioteca…</span>
         <div />
@@ -1498,7 +1498,7 @@ function App() {
             <center>
               <h1>Lives exclusivas para membros</h1>
               <p>
-                Entre ou crie uma conta gratuita no CineCorp para acompanhar e
+                Entre ou crie uma conta gratuita no CinePomp para acompanhar e
                 participar das lives.
               </p>
               <div className="actions" style={{ justifyContent: "center" }}>
@@ -1672,7 +1672,7 @@ function App() {
               card={card}
             />
             <Row
-              name="Seleção CineCorp"
+              name="Seleção CinePomp"
               Icon={Flame}
               items={picks}
               card={card}
@@ -1922,7 +1922,7 @@ function App() {
       )}
       <footer>
         {InstallPage && (
-          <button onClick={() => go("Instalar")}>Instalar CineCorp</button>
+          <button onClick={() => go("Instalar")}>Instalar CinePomp</button>
         )}
         <details>
           <summary>Créditos do catálogo</summary>
@@ -1938,14 +1938,14 @@ function App() {
             TMDB.
           </p>
           <small>
-            Dados complementares de Cinemeta e fichas revisadas pelo CineCorp.
+            Dados complementares de Cinemeta e fichas revisadas pelo CinePomp.
           </small>
         </details>
         {user?.admin && (
           <button onClick={() => open("admin")}>Administração</button>
         )}
         <button onClick={() => window.scrollTo(0, 0)}>Voltar ao topo ↑</button>
-        {warning} CineCorp ·{" "}
+        {warning} CinePomp ·{" "}
         {catalogState === "loading"
           ? "Atualizando catálogo…"
           : films.length +
@@ -2213,7 +2213,7 @@ function App() {
                       ? "Meu perfil"
                       : modal === "register"
                         ? "Criar conta"
-                        : "Entrar no CineCorp"}
+                        : "Entrar no CinePomp"}
                   </h2>
                   {modal !== "login" && (
                     <>
@@ -2355,7 +2355,7 @@ function App() {
                 )}
                 {modal === "profile" && user?.admin && (
                   <button type="button" onClick={() => open("admin")}>
-                    Administração do CineCorp
+                    Administração do CinePomp
                   </button>
                 )}
                 {modal === "profile" && (

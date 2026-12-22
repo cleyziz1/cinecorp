@@ -175,6 +175,16 @@ function Stream({ id, back }) {
     clock.current.receive = (data) => {
       if (guest && data.key === id) receive(data);
     };
+    const preferHD = (p) => {
+      try {
+        const levels = p.getAvailableQualityLevels?.() || [];
+        const best =
+          ["hd1080", "hd720", "large"].find((q) => levels.includes(q)) ||
+          "hd1080";
+        p.setPlaybackQualityRange?.(best, "highres");
+        p.setPlaybackQuality?.(best);
+      } catch {}
+    };
     youtube()
       .then((YT) => {
         if (controller.signal.aborted) return;
@@ -186,6 +196,7 @@ function Stream({ id, back }) {
             playsinline: 1,
             origin: location.origin,
             disablekb: guest ? 1 : 0,
+            vq: "hd1080",
           },
           events: {
             onReady() {
@@ -193,6 +204,7 @@ function Stream({ id, back }) {
               ready = true;
               player.setVolume(50);
               player.unMute();
+              preferHD(player);
               if (guest) {
                 setStatus("Acompanhando a sala");
                 const sample = clock.current.sample;
@@ -235,11 +247,15 @@ function Stream({ id, back }) {
               start.current = () => {
                 player.unMute();
                 player.playVideo();
+                preferHD(player);
               };
               setBlocked(true);
             },
             onStateChange: ({ data } = {}) => {
-              if (data === 1) setBlocked(false);
+              if (data === 1) {
+                setBlocked(false);
+                preferHD(player);
+              }
               if (!ready || guest) return;
               const { room, items, play } = latest.current;
               if (

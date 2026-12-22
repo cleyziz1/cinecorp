@@ -226,7 +226,7 @@ export default function Player({
     return true;
   }
   const [[width, height], dimensions] = use([0, 0]);
-  const [limit, setLimit] = use(() => preferences.quality || 0);
+  const [limit, setLimit] = use(0);
   const [qualityOpen, setQualityOpen] = use(false);
   const qualityRef = useRef(null);
   useEffect(() => {

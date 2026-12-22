@@ -2,6 +2,15 @@ import { liveSource } from "./src/live.js";
 
 const valid = (key) =>
   typeof key === "string" && key.length <= 40 && !!liveSource(key);
+const cleanIdentity = (id) => {
+  if (!id || typeof id !== "object") return null;
+  const name = typeof id.name === "string" ? id.name.trim().slice(0, 32) : "";
+  const avatar =
+    Number.isInteger(id.avatar) && id.avatar >= 0 && id.avatar < 22
+      ? id.avatar
+      : 0;
+  return name ? { name, avatar } : null;
+};
 const send = (socket, data) => {
   if (socket.readyState !== 1) return;
   try {
@@ -45,13 +54,30 @@ export function liveRoom(sockets, read, write, grace) {
     const active = owner();
     const current = active ? read(active) : grace?.get();
     const size = current ? count() : 0;
-    const members = peers
-      .filter((x) => read(x)?.role === "guest")
-      .map((x, i) => ({
-        id: read(x).peerId || "g-" + (i + 1),
-        label: "Convidado " + (i + 1),
-        canQueue: !!read(x).canQueue,
-      }));
+    const members = [];
+    if (active) {
+      const h = read(active);
+      members.push({
+        id: "host",
+        role: "host",
+        name: h?.name || "Anfitrião",
+        avatar: Number.isInteger(h?.avatar) ? h.avatar : 0,
+        canQueue: true,
+      });
+    }
+    let guestNum = 0;
+    for (const x of peers) {
+      const info = read(x);
+      if (info?.role !== "guest") continue;
+      guestNum++;
+      members.push({
+        id: info.peerId || "g-" + guestNum,
+        role: "guest",
+        name: info.name || "Convidado " + guestNum,
+        avatar: Number.isInteger(info.avatar) ? info.avatar : 0,
+        canQueue: info.canQueue !== false,
+      });
+    }
     for (const p of peers) {
       if (!current && read(p)?.role === "guest") write(p, { role: "lobby" });
       const info = read(p);
@@ -68,8 +94,8 @@ export function liveRoom(sockets, read, write, grace) {
           role === "guest" || (role === "host" && includeHostQueue)
             ? current.queue
             : undefined,
-        canQueue: role === "guest" ? !!info?.canQueue : undefined,
-        members: role === "host" ? members : undefined,
+        canQueue: role === "guest" ? info?.canQueue !== false : undefined,
+        members: role !== "lobby" ? members : undefined,
       });
     }
   }
@@ -137,10 +163,13 @@ export function liveRoom(sockets, read, write, grace) {
       )
         return deny("O conteúdo mudou. Confira a sala e tente novamente.");
       if (count() >= 12) return deny("A sala está cheia.");
+      const who = cleanIdentity(m.identity);
       write(p, {
         role: "guest",
         peerId: crypto.randomUUID().slice(0, 8),
-        canQueue: false,
+        name: who?.name || "",
+        avatar: who?.avatar ?? 0,
+        canQueue: true,
       });
       announce();
       send(host, { type: "sample" });
@@ -208,10 +237,13 @@ export function liveRoom(sockets, read, write, grace) {
       new Set([m.key, ...m.queue]).size !== m.queue.length + 1
     )
       return deny("Fila inválida.");
+    const who = cleanIdentity(m.identity);
     write(p, {
       role: "host",
       key: m.key,
       queue: m.queue,
+      name: who?.name || state?.name || "",
+      avatar: who?.avatar ?? state?.avatar ?? 0,
       session: state?.session || crypto.randomUUID(),
       ticket: state?.ticket || crypto.randomUUID(),
     });

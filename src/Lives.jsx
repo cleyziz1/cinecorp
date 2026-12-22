@@ -289,7 +289,12 @@ function Stream({ id, back }) {
   );
 }
 
-export default function Lives({ webItems = [], replaceWeb, initialKey }) {
+export default function Lives({
+  webItems = [],
+  replaceWeb,
+  initialKey,
+  identity = null,
+}) {
   const [key, select] = useState(
     () => initialKey || location.hash.slice("#live/".length),
   );
@@ -299,7 +304,7 @@ export default function Lives({ webItems = [], replaceWeb, initialKey }) {
     select(next);
     setQueue(list);
     history.replaceState(null, "", "#live/" + next);
-  });
+  }, identity);
   const { room, send, notify, notice } = publicSession;
   const guest = room.role === "guest";
   const current = guest ? room.key : key;

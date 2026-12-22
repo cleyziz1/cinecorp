@@ -748,11 +748,14 @@ export default function Player({
         latency.current = filmLatency();
         setRoundTrip(0);
         let extraProbes = 2;
+        let firstProbe = true;
         const probe = (probeNow = () => {
           if (ws !== sock.current || ws.readyState !== 1) return;
-          ws.send(
-            JSON.stringify({ filmPing: performance.now(), sample: true }),
-          );
+          const payload = firstProbe
+            ? { filmPing: performance.now(), sample: true }
+            : { filmPing: performance.now() };
+          firstProbe = false;
+          ws.send(JSON.stringify(payload));
           if (!watchdog && !document.hidden)
             watchdog = setTimeout(() => {
               watchdog = null;

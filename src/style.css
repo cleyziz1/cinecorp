@@ -2822,3 +2822,20 @@ select option:checked {
 .livePermRow[aria-pressed="true"] b {
   color: #ffb09c;
 }
+.liveMemberId {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.liveMemberId .avatar {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.livePermRow.static {
+  cursor: default;
+}

@@ -17,17 +17,23 @@ import {
   UsersRound,
 } from "lucide-react";
 import { liveKey, liveSource } from "./live";
-import { mediaOrigin } from "./settings";
+import { mediaOrigin, portrait } from "./settings";
 
 export const Session = createContext(null);
 const offline = { role: "lobby", key: "", count: 0, connected: false };
-export function useLiveRoom(restore) {
+export function useLiveRoom(restore, identity = null) {
   const [room, setRoom] = useState(offline);
   const [notice, notify] = useState("");
   const socket = useRef(null);
   const clock = useRef({});
+  const idRef = useRef(identity);
+  idRef.current = identity;
   function send(msg) {
-    socket.current?.send(msg);
+    const withIdentity =
+      (msg.type === "open" || msg.type === "join") && idRef.current
+        ? { ...msg, identity: idRef.current }
+        : msg;
+    socket.current?.send(withIdentity);
   }
   useEffect(() => {
     const connection = connectLive(
@@ -130,9 +136,10 @@ export function Queue() {
   const [error, fail] = useState("");
   const guest = room.role === "guest",
     host = room.role === "host",
-    canAdd = !guest || !!room.canQueue;
-  const members = host && Array.isArray(room.members) ? room.members : [];
-  const allAllowed = members.length > 0 && members.every((m) => m.canQueue);
+    canAdd = !guest || room.canQueue !== false;
+  const members = Array.isArray(room.members) ? room.members : [];
+  const guests = members.filter((m) => m.role === "guest");
+  const allAllowed = guests.length > 0 && guests.every((m) => m.canQueue);
   function move(i, offset) {
     const list = items.slice();
     const [entry] = list.splice(i, 1);
@@ -246,42 +253,63 @@ export function Queue() {
               {room.recovering
                 ? "Reconectando o anfitrião…"
                 : guest
-                  ? room.canQueue
-                    ? "O anfitrião permitiu que você adicione vídeos à fila."
-                    : "O anfitrião controla a fila."
+                  ? room.canQueue !== false
+                    ? "Você pode adicionar vídeos à fila."
+                    : "O anfitrião bloqueou a adição de vídeos."
                   : "Quem abrir Lives pode ver o que está tocando e entrar."}
             </p>
-            {host && members.length > 0 && (
+            {members.length > 0 && (
               <div className="livePermissions">
                 <div className="livePermHead">
-                  <span>Permissão para adicionar vídeos</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      send({ type: "grantAll", allow: !allAllowed })
-                    }
-                  >
-                    {allAllowed ? "Revogar todos" : "Liberar todos"}
-                  </button>
+                  <span>Na sala ({members.length})</span>
+                  {host && guests.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        send({ type: "grantAll", allow: !allAllowed })
+                      }
+                    >
+                      {allAllowed ? "Bloquear fila" : "Liberar todos"}
+                    </button>
+                  )}
                 </div>
-                {members.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    className="livePermRow"
-                    aria-pressed={m.canQueue}
-                    onClick={() =>
-                      send({
-                        type: "grant",
-                        peerId: m.id,
-                        allow: !m.canQueue,
-                      })
-                    }
-                  >
-                    <span>{m.label}</span>
-                    <b>{m.canQueue ? "Permitido" : "Bloqueado"}</b>
-                  </button>
-                ))}
+                {members.map((m) =>
+                  host && m.role === "guest" ? (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className="livePermRow"
+                      aria-pressed={m.canQueue}
+                      onClick={() =>
+                        send({
+                          type: "grant",
+                          peerId: m.id,
+                          allow: !m.canQueue,
+                        })
+                      }
+                    >
+                      <span className="liveMemberId">
+                        <i className="avatar" style={portrait(m.avatar)} />
+                        {m.name}
+                      </span>
+                      <b>{m.canQueue ? "Pode adicionar" : "Bloqueado"}</b>
+                    </button>
+                  ) : (
+                    <div key={m.id} className="livePermRow static">
+                      <span className="liveMemberId">
+                        <i className="avatar" style={portrait(m.avatar)} />
+                        {m.name}
+                      </span>
+                      <b>
+                        {m.role === "host"
+                          ? "Anfitrião"
+                          : m.canQueue
+                            ? "Pode adicionar"
+                            : "Espectador"}
+                      </b>
+                    </div>
+                  ),
+                )}
               </div>
             )}
             <button

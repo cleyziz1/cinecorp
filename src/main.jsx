@@ -1535,6 +1535,7 @@ function App() {
               webItems={webItems}
               replaceWeb={replaceWeb}
               initialKey={target}
+              identity={user ? { name: user.name, avatar: user.avatar } : null}
             />
           </Suspense>
         ) : (

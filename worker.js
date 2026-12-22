@@ -780,14 +780,18 @@ async function handleRequest(r, env, ctx) {
     r.headers.get("Upgrade") === "websocket" &&
     allowedOrigin(origin, r.headers.get("Origin"))
   )
-    return ctx.exports.Room.getByName("anime-" + anime[1]).fetch(r);
+    return ctx.exports.Room.getByName("anime-" + anime[1], {
+      locationHint: "sam",
+    }).fetch(r);
   if (
     pathname === "/api/live-room" &&
     r.method === "GET" &&
     r.headers.get("Upgrade") === "websocket" &&
     allowedOrigin(origin, r.headers.get("Origin"))
   )
-    return ctx.exports.Room.getByName("public-live-v1").fetch(r);
+    return ctx.exports.Room.getByName("public-live-v1", {
+      locationHint: "sam",
+    }).fetch(r);
   if (pathname === "/api/film-rooms" && r.method === "GET") {
     const list =
       await ctx.exports.Room.getByName("film-directory-v1").listFilms();
@@ -816,7 +820,7 @@ async function handleRequest(r, env, ctx) {
         )
       : key + room;
     if (!id) return bad("Sala indisponível", 404);
-    return ctx.exports.Room.getByName(id).fetch(r);
+    return ctx.exports.Room.getByName(id, { locationHint: "sam" }).fetch(r);
   }
   if (
     !["register", "login", "save", "me", "logout"].includes(op) ||

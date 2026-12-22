@@ -188,8 +188,9 @@ export function Security({ recover, finish }) {
               pattern="[a-f0-9]{64}"
             />
             <small>
-              O envio automático por e-mail ainda não está conectado (custo
-              zero). Use o código salvo em Segurança → Gerar novo código.
+              Para manter o CinePomp gratuito (sem servidor de e-mail pago), o
+              envio automático por e-mail não está ativo. Use o código único de
+              64 caracteres gerado em <b>Perfil → Segurança e sessões</b>.
             </small>
             <button className="primary" disabled={busy}>
               Continuar

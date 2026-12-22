@@ -168,17 +168,20 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       "/api/" + route,
       { config: { rateLimit: { max: 15, timeWindow: "1 minute" } } },
       async (req, res) => {
-        const { email, password, name, avatar } = req.body || {};
+        const { password, name, avatar } = req.body || {};
+        const mail =
+          typeof req.body?.email === "string"
+            ? req.body.email.trim().toLowerCase()
+            : "";
         if (
-          typeof email !== "string" ||
-          !/^\S+@[^\s@]+\.\S+$/.test(email) ||
-          email.length > 254 ||
+          !mail ||
+          !/^\S+@[^\s@]+\.\S+$/.test(mail) ||
+          mail.length > 254 ||
           typeof password !== "string" ||
           password.length < 8 ||
           password.length > 128
         )
           return bad(res, "Confira o e-mail e a senha (8 a 128 caracteres).");
-        const mail = email.toLowerCase();
         if (route === "register") {
           if (
             typeof name !== "string" ||
@@ -261,7 +264,12 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
             sql("DELETE FROM recovery WHERE uid=?").run(u.id);
           } else if (action !== "endAll") return bad(res, "Ação inválida.");
           sql("DELETE FROM sessions WHERE uid=?").run(u.id);
-          res.clearCookie("sid", { path: "/", httpOnly: true, sameSite: "strict", secure: !!site });
+          res.clearCookie("sid", {
+            path: "/",
+            httpOnly: true,
+            sameSite: "strict",
+            secure: !!site,
+          });
           return { user: null };
         }
         const sid = token();
@@ -286,7 +294,12 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     );
   app.post("/api/logout", async (r, res) => {
     sql("DELETE FROM sessions WHERE key=?").run(hash(r.cookies.sid));
-    res.clearCookie("sid", { path: "/", httpOnly: true, sameSite: "strict", secure: !!site });
+    res.clearCookie("sid", {
+      path: "/",
+      httpOnly: true,
+      sameSite: "strict",
+      secure: !!site,
+    });
     return { user: null };
   });
   app.post("/api/save", async (r, res) => {

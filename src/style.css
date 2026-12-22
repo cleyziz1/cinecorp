@@ -2762,3 +2762,63 @@ select option:checked {
 .themedSelectMenu button.selected svg {
   color: var(--accent);
 }
+
+/* Permissões de fila nas Lives (tema CinePomp) */
+.livePermissions {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 12px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid #ffffff1c;
+  background: rgba(255, 255, 255, 0.03);
+}
+.livePermHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cfcbd4;
+}
+.livePermHead button {
+  width: auto;
+  height: auto;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 88, 45, 0.45);
+  background: rgba(255, 88, 45, 0.14);
+  color: #ffb09c;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.livePermHead button:hover {
+  background: rgba(255, 88, 45, 0.25);
+  color: #fff;
+}
+.livePermRow {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid #ffffff1c;
+  background: #1b1b22;
+  color: #e4e2ea;
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.livePermRow b {
+  font-size: 11.5px;
+  color: #9e9aa8;
+}
+.livePermRow[aria-pressed="true"] {
+  border-color: rgba(255, 88, 45, 0.55);
+  background: rgba(255, 88, 45, 0.14);
+}
+.livePermRow[aria-pressed="true"] b {
+  color: #ffb09c;
+}

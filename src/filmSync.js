@@ -22,7 +22,7 @@ export function filmCorrection(video, packet, latency, sinceSeek) {
   const gap = Math.abs(drift);
   const normal = { rate: 1 };
   if (!video.readyState || video.seeking) return normal;
-  if (stopped) return gap > 0.05 ? { rate: 1, seek: target } : normal;
+  if (stopped) return gap > 0.025 ? { rate: 1, seek: target } : normal;
   // Só uma mudança deliberada ou um desvio grande justifica descartar o quadro.
   if (
     (packet.jump && gap > 0.1) ||
@@ -31,8 +31,8 @@ export function filmCorrection(video, packet, latency, sinceSeek) {
       (gap > 1.5 || (gap > 0.8 && buffered(video, target) > 0.5)))
   )
     return { rate: 1, seek: target };
-  if (gap <= 0.055 || video.readyState < 3 || video.paused) return normal;
-  return { rate: 1 + Math.max(-0.05, Math.min(0.05, drift * 0.4)) };
+  if (gap <= 0.021 || video.readyState < 3 || video.paused) return normal;
+  return { rate: 1 + Math.max(-0.05, Math.min(0.05, drift * 0.85)) };
 }
 
 export function buffered(v, time = v?.currentTime) {

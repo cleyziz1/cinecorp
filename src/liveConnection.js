@@ -170,6 +170,9 @@ export function connectLive(url, clock, setRoom, notify, restore) {
               queue = returning.queue;
               restore(m.key, queue);
               notify("");
+            } else if (Array.isArray(m.queue)) {
+              queue = m.queue;
+              restore(m.key, queue);
             }
             remember();
           }

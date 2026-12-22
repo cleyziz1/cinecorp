@@ -404,7 +404,8 @@ export class Room extends DurableObject {
     try {
       const state = await dir.refresh();
       more = await dir.meta.process(state.rows, false, true);
-      if (Date.now() - dir.loadSeries().checked >= 900000) await dir.refreshSeries();
+      if (Date.now() - dir.loadSeries().checked >= 900000)
+        await dir.refreshSeries();
     } finally {
       await this.ctx.storage.setAlarm(Date.now() + (more ? 30000 : 900000));
     }
@@ -623,311 +624,315 @@ export default {
   },
 };
 async function handleRequest(r, env, ctx) {
-    const { pathname, origin } = new URL(r.url);
-    const reqOrigin = r.headers.get("Origin");
-    const fetchSite = r.headers.get("Sec-Fetch-Site");
-    if (reqOrigin && !allowedOrigin(origin, reqOrigin))
-      return bad("Origem inválida.", 403);
-    if (
-      fetchSite === "cross-site" &&
-      r.method !== "GET" &&
-      r.method !== "HEAD" &&
-      !(reqOrigin && allowedOrigin(origin, reqOrigin))
-    )
-      return bad("Origem inválida.", 403);
-    const [, api, op, key, room] = pathname.split("/");
-    if (api !== "api") return bad("Não encontrado", 404);
-    if (op === "avi" && r.method === "POST" && /^[a-f0-9]{12}$/.test(key))
-      return upload(
-        r,
-        env,
-        {
-          list: () => index(ctx, "list"),
-          sound: async (id, addedAt, sound, asset) => {
-            const result = await index(ctx, "sound", {
-              id,
-              addedAt,
-              sound,
-              asset,
-            });
-            return Response.json(result, { status: result.ok ? 200 : 409 });
-          },
-          classify: async (id, addedAt, convert) => {
-            const result = await index(ctx, "classify", {
-              id,
-              addedAt,
-              convert,
-            });
-            return Response.json(result, { status: result.ok ? 200 : 409 });
-          },
+  const { pathname, origin } = new URL(r.url);
+  const reqOrigin = r.headers.get("Origin");
+  const fetchSite = r.headers.get("Sec-Fetch-Site");
+  if (reqOrigin && !allowedOrigin(origin, reqOrigin))
+    return bad("Origem inválida.", 403);
+  if (
+    fetchSite === "cross-site" &&
+    r.method !== "GET" &&
+    r.method !== "HEAD" &&
+    !(reqOrigin && allowedOrigin(origin, reqOrigin))
+  )
+    return bad("Origem inválida.", 403);
+  const [, api, op, key, room] = pathname.split("/");
+  if (api !== "api") return bad("Não encontrado", 404);
+  if (op === "avi" && r.method === "POST" && /^[a-f0-9]{12}$/.test(key))
+    return upload(
+      r,
+      env,
+      {
+        list: () => index(ctx, "list"),
+        sound: async (id, addedAt, sound, asset) => {
+          const result = await index(ctx, "sound", {
+            id,
+            addedAt,
+            sound,
+            asset,
+          });
+          return Response.json(result, { status: result.ok ? 200 : 409 });
         },
-        key,
-      ).catch(() => bad("Erro de conversão", 502));
-    if ((op === "animes" || op === "series") && r.method === "GET" && pathname === "/api/" + op) {
-      let response;
-      try {
-        response = json(await index(ctx, op));
-      } catch {
-        response = bad("Catálogo temporariamente indisponível.", 503);
-      }
+        classify: async (id, addedAt, convert) => {
+          const result = await index(ctx, "classify", {
+            id,
+            addedAt,
+            convert,
+          });
+          return Response.json(result, { status: result.ok ? 200 : 409 });
+        },
+      },
+      key,
+    ).catch(() => bad("Erro de conversão", 502));
+  if (
+    (op === "animes" || op === "series") &&
+    r.method === "GET" &&
+    pathname === "/api/" + op
+  ) {
+    let response;
+    try {
+      response = json(await index(ctx, op));
+    } catch {
+      response = bad("Catálogo temporariamente indisponível.", 503);
+    }
+    if (r.headers.has("Origin")) {
+      response.headers.set(
+        "Access-Control-Allow-Origin",
+        r.headers.get("Origin"),
+      );
+      response.headers.set(
+        "Access-Control-Expose-Headers",
+        "Content-Range, Content-Length, Accept-Ranges, X-Storyboard",
+      );
+      response.headers.set("Vary", "Origin");
+    }
+    return response;
+  }
+  if (op === "series-cover" && r.method === "GET") {
+    const match = /^\/api\/series-cover\/([a-f0-9]{12})$/.exec(pathname);
+    if (!match) return bad("Não encontrado", 404);
+    try {
+      const { file } = await index(ctx, "seriesCover:" + match[1]);
+      return file
+        ? await coverStream(env, file, r.signal)
+        : bad("Não encontrado", 404);
+    } catch {
+      return bad("Capa indisponível", 502);
+    }
+  }
+  if (op === "anime-cover" && r.method === "GET") {
+    const m = /^\/api\/anime-cover\/([\w-]{10,128})$/.exec(pathname);
+    if (!m) return bad("Não encontrado", 404);
+    try {
+      const check = await index(ctx, "animeCover:" + m[1]);
+      if (!check?.allowed) return bad("Não encontrado", 404);
+      const response = await coverStream(env, m[1], r.signal);
       if (r.headers.has("Origin")) {
         response.headers.set(
           "Access-Control-Allow-Origin",
           r.headers.get("Origin"),
         );
-        response.headers.set(
-          "Access-Control-Expose-Headers",
-          "Content-Range, Content-Length, Accept-Ranges, X-Storyboard",
-        );
         response.headers.set("Vary", "Origin");
       }
       return response;
+    } catch {
+      return bad("Capa indisponível", 502);
     }
-    if (op === "series-cover" && r.method === "GET") {
-      const match = /^\/api\/series-cover\/([a-f0-9]{12})$/.exec(pathname);
-      if (!match) return bad("Não encontrado", 404);
-      try {
-        const { file } = await index(ctx, "seriesCover:" + match[1]);
-        return file ? await coverStream(env, file, r.signal) : bad("Não encontrado", 404);
-      } catch {
-        return bad("Capa indisponível", 502);
-      }
-    }
-    if (op === "anime-cover" && r.method === "GET") {
-      const m = /^\/api\/anime-cover\/([\w-]{10,128})$/.exec(pathname);
-      if (!m) return bad("Não encontrado", 404);
-      try {
-        const check = await index(ctx, "animeCover:" + m[1]);
-        if (!check?.allowed) return bad("Não encontrado", 404);
-        const response = await coverStream(env, m[1], r.signal);
-        if (r.headers.has("Origin")) {
-          response.headers.set(
-            "Access-Control-Allow-Origin",
-            r.headers.get("Origin"),
-          );
-          response.headers.set("Vary", "Origin");
-        }
-        return response;
-      } catch {
-        return bad("Capa indisponível", 502);
-      }
-    }
-    if ((op === "play" || op === "catalog") && r.method === "GET") {
-      const match =
-        /^\/api\/play\/([a-f0-9]{12})(?:\/([\w.-]+|subtitle\/[a-zA-Z0-9_-]{10,80}))?$/.exec(
-          pathname,
-        );
-      let response;
-      try {
-        if (pathname === "/api/catalog") {
-          const films = await index(ctx, "list");
-          response = films.length
-            ? json(films)
-            : bad("Catálogo temporariamente indisponível.", 503);
-        } else if (match)
-          response = await stream(
-            env,
-            (await index(ctx, match[1])) ??
-              (await index(ctx, "copy-" + match[1])),
-            match[2],
-            r.headers.get("range"),
-            r.signal,
-          );
-        else response = bad("Não encontrado", 404);
-      } catch {
-        response = bad("Mídia indisponível", 502);
-      }
-      if (r.headers.has("Origin")) {
-        response.headers.set(
-          "Access-Control-Allow-Origin",
-          r.headers.get("Origin"),
-        );
-        response.headers.set(
-          "Access-Control-Expose-Headers",
-          "Content-Range, Content-Length, Accept-Ranges, X-Storyboard",
-        );
-        response.headers.set("Vary", "Origin");
-      }
-      return response;
-    }
-    if (
-      pathname === "/api/activity" &&
-      env.CINECORP_ADMIN_ID &&
-      r.headers.get("Upgrade") === "websocket" &&
-      allowedOrigin(origin, r.headers.get("Origin"))
-    ) {
-      if (
-        !(
-          await env.LIMIT.limit({
-            key: "presence:" + (r.headers.get("cf-connecting-ip") || "local"),
-          })
-        ).success
-      )
-        return bad("Aguarde", 429);
-      return ctx.exports.Room.getByName("monitor-v1").fetch(r);
-    }
-    const anime = animeRoute.exec(pathname);
-    if (
-      anime &&
-      r.method === "GET" &&
-      r.headers.get("Upgrade") === "websocket" &&
-      allowedOrigin(origin, r.headers.get("Origin"))
-    )
-      return ctx.exports.Room.getByName("anime-" + anime[1]).fetch(r);
-    if (
-      pathname === "/api/live-room" &&
-      r.method === "GET" &&
-      r.headers.get("Upgrade") === "websocket" &&
-      allowedOrigin(origin, r.headers.get("Origin"))
-    )
-      return ctx.exports.Room.getByName("public-live-v1").fetch(r);
-    if (pathname === "/api/film-rooms" && r.method === "GET") {
-      const list =
-        await ctx.exports.Room.getByName("film-directory-v1").listFilms();
-      return json(
-        list,
-        200,
-        r.headers.has("Origin")
-          ? {
-              "Access-Control-Allow-Origin": r.headers.get("Origin"),
-              Vary: "Origin",
-            }
-          : {},
+  }
+  if ((op === "play" || op === "catalog") && r.method === "GET") {
+    const match =
+      /^\/api\/play\/([a-f0-9]{12})(?:\/([\w.-]+|subtitle\/[a-zA-Z0-9_-]{10,80}))?$/.exec(
+        pathname,
       );
+    let response;
+    try {
+      if (pathname === "/api/catalog") {
+        const films = await index(ctx, "list");
+        response = films.length
+          ? json(films)
+          : bad("Catálogo temporariamente indisponível.", 503);
+      } else if (match)
+        response = await stream(
+          env,
+          (await index(ctx, match[1])) ??
+            (await index(ctx, "copy-" + match[1])),
+          match[2],
+          r.headers.get("range"),
+          r.signal,
+        );
+      else response = bad("Não encontrado", 404);
+    } catch {
+      response = bad("Mídia indisponível", 502);
     }
-    if (
-      op === "room" &&
-      (await known(ctx, key)) &&
-      /^(public-)?[a-f0-9-]{36}$/.test(room) &&
-      r.headers.get("Upgrade") === "websocket" &&
-      allowedOrigin(origin, r.headers.get("Origin"))
-    ) {
-      const id = room.startsWith("public-")
-        ? await ctx.exports.Room.getByName("film-directory-v1").resolveFilm(
-            key,
-            room,
-          )
-        : key + room;
-      if (!id) return bad("Sala indisponível", 404);
-      return ctx.exports.Room.getByName(id).fetch(r);
-    }
-    if (
-      !["register", "login", "save", "me", "logout"].includes(op) ||
-      r.method !== (op === "me" ? "GET" : "POST")
-    )
-      return bad("Não encontrado", 404);
-    let data = {};
-    if (op !== "me") {
-      if (!r.headers.get("content-type")?.startsWith("application/json"))
-        return bad("Requisição inválida.");
-      const parsed = await readBoundedJson(r, 8192);
-      if (parsed.error === "size") return bad("Requisição inválida.", 413);
-      if (parsed.error) return bad("JSON inválido.");
-      data = parsed.data;
-      if (!data || typeof data !== "object" || Array.isArray(data))
-        return bad("Dados inválidos.");
-    }
-    let [, id, token] =
-      r.headers
-        .get("Cookie")
-        ?.match(
-          /(?:^|;\s*)__Host-cine=([a-f0-9]{64})\.([a-f0-9]{64})(?:;|$)/,
-        ) || [];
-    if (["register", "login"].includes(op)) {
-      if (
-        !(
-          await env.LIMIT.limit({
-            key: r.headers.get("cf-connecting-ip") || "local",
-          })
-        ).success
-      )
-        return bad("Tente novamente em um minuto.", 429);
-      const { email, password } = data;
-      if (
-        typeof email !== "string" ||
-        !/^\S+@[^\s@]+\.\S+$/.test(email) ||
-        email.length > 254 ||
-        typeof password !== "string" ||
-        password.length < 8 ||
-        password.length > 128
-      )
-        return bad("Confira seu e-mail e senha.");
-      id = await hash(email.toLowerCase());
-    }
-    if (
-      op === "save" &&
-      [
-        "admin",
-        "syncDrive",
-        "metadata",
-        "syncAnimes",
-        "importAnimeFolder",
-        "removeAnime",
-      ].includes(data.action)
-    ) {
-      if (!id || !env.CINECORP_ADMIN_ID) return bad("Acesso restrito", 403);
-      if (
-        !(
-          await env.LIMIT.limit({
-            key: "admin:" + (r.headers.get("cf-connecting-ip") || "local"),
-          })
-        ).success
-      )
-        return bad("Tente novamente em um minuto.", 429);
-      const res = await ctx.exports.Account.getByName(id).fetch(
-        "https://account.internal/",
-        {
-          method: "POST",
-          body: JSON.stringify({ op: "me", id, session: await hash(token) }),
-        },
+    if (r.headers.has("Origin")) {
+      response.headers.set(
+        "Access-Control-Allow-Origin",
+        r.headers.get("Origin"),
       );
-      if (!(await res.json()).user?.admin) return bad("Acesso restrito", 403);
-      if (data.action === "metadata")
-        return json(await index(ctx, "metadata", data));
-      if (data.action === "syncDrive") return json(await index(ctx, "sync"));
-      if (data.action === "syncAnimes")
-        return json(await index(ctx, "syncAnimes"));
-      if (data.action === "importAnimeFolder")
-        return json(await index(ctx, "importAnimeFolder", data));
-      if (data.action === "removeAnime")
-        return json(await index(ctx, "removeAnime", data));
-      const activity = await (
-        await ctx.exports.Room.getByName("monitor-v1").fetch(
-          "https://internal/summary",
+      response.headers.set(
+        "Access-Control-Expose-Headers",
+        "Content-Range, Content-Length, Accept-Ranges, X-Storyboard",
+      );
+      response.headers.set("Vary", "Origin");
+    }
+    return response;
+  }
+  if (
+    pathname === "/api/activity" &&
+    env.CINECORP_ADMIN_ID &&
+    r.headers.get("Upgrade") === "websocket" &&
+    allowedOrigin(origin, r.headers.get("Origin"))
+  ) {
+    if (
+      !(
+        await env.LIMIT.limit({
+          key: "presence:" + (r.headers.get("cf-connecting-ip") || "local"),
+        })
+      ).success
+    )
+      return bad("Aguarde", 429);
+    return ctx.exports.Room.getByName("monitor-v1").fetch(r);
+  }
+  const anime = animeRoute.exec(pathname);
+  if (
+    anime &&
+    r.method === "GET" &&
+    r.headers.get("Upgrade") === "websocket" &&
+    allowedOrigin(origin, r.headers.get("Origin"))
+  )
+    return ctx.exports.Room.getByName("anime-" + anime[1]).fetch(r);
+  if (
+    pathname === "/api/live-room" &&
+    r.method === "GET" &&
+    r.headers.get("Upgrade") === "websocket" &&
+    allowedOrigin(origin, r.headers.get("Origin"))
+  )
+    return ctx.exports.Room.getByName("public-live-v1").fetch(r);
+  if (pathname === "/api/film-rooms" && r.method === "GET") {
+    const list =
+      await ctx.exports.Room.getByName("film-directory-v1").listFilms();
+    return json(
+      list,
+      200,
+      r.headers.has("Origin")
+        ? {
+            "Access-Control-Allow-Origin": r.headers.get("Origin"),
+            Vary: "Origin",
+          }
+        : {},
+    );
+  }
+  if (
+    op === "room" &&
+    (await known(ctx, key)) &&
+    /^(public-)?[a-f0-9-]{36}$/.test(room) &&
+    r.headers.get("Upgrade") === "websocket" &&
+    allowedOrigin(origin, r.headers.get("Origin"))
+  ) {
+    const id = room.startsWith("public-")
+      ? await ctx.exports.Room.getByName("film-directory-v1").resolveFilm(
+          key,
+          room,
         )
-      ).json();
-      const { report } = await index(ctx, "status");
-      return json({ ...activity, drive: report });
-    }
-    if (op === "me" && env.CINECORP_ADMIN_ID) {
-      const info = id
-        ? await (
-            await ctx.exports.Account.getByName(id).fetch(
-              "https://account.internal/",
-              {
-                method: "POST",
-                body: JSON.stringify({ op, id, session: await hash(token) }),
-              },
-            )
-          ).json()
-        : { user: null };
-      return json({ ...info, monitor: true });
-    }
-    if (!id)
-      return op === "save"
-        ? bad("Entre para continuar.", 401)
-        : json({ user: null });
-    return ctx.exports.Account.getByName(id).fetch(
+      : key + room;
+    if (!id) return bad("Sala indisponível", 404);
+    return ctx.exports.Room.getByName(id).fetch(r);
+  }
+  if (
+    !["register", "login", "save", "me", "logout"].includes(op) ||
+    r.method !== (op === "me" ? "GET" : "POST")
+  )
+    return bad("Não encontrado", 404);
+  let data = {};
+  if (op !== "me") {
+    if (!r.headers.get("content-type")?.startsWith("application/json"))
+      return bad("Requisição inválida.");
+    const parsed = await readBoundedJson(r, 8192);
+    if (parsed.error === "size") return bad("Requisição inválida.", 413);
+    if (parsed.error) return bad("JSON inválido.");
+    data = parsed.data;
+    if (!data || typeof data !== "object" || Array.isArray(data))
+      return bad("Dados inválidos.");
+  }
+  let [, id, token] =
+    r.headers
+      .get("Cookie")
+      ?.match(/(?:^|;\s*)__Host-cine=([a-f0-9]{64})\.([a-f0-9]{64})(?:;|$)/) ||
+    [];
+  if (["register", "login"].includes(op)) {
+    if (
+      !(
+        await env.LIMIT.limit({
+          key: r.headers.get("cf-connecting-ip") || "local",
+        })
+      ).success
+    )
+      return bad("Tente novamente em um minuto.", 429);
+    const { password } = data;
+    const email =
+      typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
+    if (
+      !email ||
+      !/^\S+@[^\s@]+\.\S+$/.test(email) ||
+      email.length > 254 ||
+      typeof password !== "string" ||
+      password.length < 8 ||
+      password.length > 128
+    )
+      return bad("Confira seu e-mail e senha.");
+    id = await hash(email);
+  }
+  if (
+    op === "save" &&
+    [
+      "admin",
+      "syncDrive",
+      "metadata",
+      "syncAnimes",
+      "importAnimeFolder",
+      "removeAnime",
+    ].includes(data.action)
+  ) {
+    if (!id || !env.CINECORP_ADMIN_ID) return bad("Acesso restrito", 403);
+    if (
+      !(
+        await env.LIMIT.limit({
+          key: "admin:" + (r.headers.get("cf-connecting-ip") || "local"),
+        })
+      ).success
+    )
+      return bad("Tente novamente em um minuto.", 429);
+    const res = await ctx.exports.Account.getByName(id).fetch(
       "https://account.internal/",
       {
         method: "POST",
-        body: JSON.stringify({
-          op,
-          data,
-          id,
-          validMovie: op === "save" && (await known(ctx, data.movie)),
-          session: token ? await hash(token) : null,
-        }),
+        body: JSON.stringify({ op: "me", id, session: await hash(token) }),
       },
     );
+    if (!(await res.json()).user?.admin) return bad("Acesso restrito", 403);
+    if (data.action === "metadata")
+      return json(await index(ctx, "metadata", data));
+    if (data.action === "syncDrive") return json(await index(ctx, "sync"));
+    if (data.action === "syncAnimes")
+      return json(await index(ctx, "syncAnimes"));
+    if (data.action === "importAnimeFolder")
+      return json(await index(ctx, "importAnimeFolder", data));
+    if (data.action === "removeAnime")
+      return json(await index(ctx, "removeAnime", data));
+    const activity = await (
+      await ctx.exports.Room.getByName("monitor-v1").fetch(
+        "https://internal/summary",
+      )
+    ).json();
+    const { report } = await index(ctx, "status");
+    return json({ ...activity, drive: report });
+  }
+  if (op === "me" && env.CINECORP_ADMIN_ID) {
+    const info = id
+      ? await (
+          await ctx.exports.Account.getByName(id).fetch(
+            "https://account.internal/",
+            {
+              method: "POST",
+              body: JSON.stringify({ op, id, session: await hash(token) }),
+            },
+          )
+        ).json()
+      : { user: null };
+    return json({ ...info, monitor: true });
+  }
+  if (!id)
+    return op === "save"
+      ? bad("Entre para continuar.", 401)
+      : json({ user: null });
+  return ctx.exports.Account.getByName(id).fetch("https://account.internal/", {
+    method: "POST",
+    body: JSON.stringify({
+      op,
+      data,
+      id,
+      validMovie: op === "save" && (await known(ctx, data.movie)),
+      session: token ? await hash(token) : null,
+    }),
+  });
 }

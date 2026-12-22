@@ -41,13 +41,21 @@ export function liveRoom(sockets, read, write, grace) {
   const host = owner();
   const state = host ? read(host) : grace?.get();
   const count = () => peers.filter((p) => read(p)?.role === "guest").length + 1;
-  function announce() {
+  function announce(includeHostQueue = false) {
     const active = owner();
     const current = active ? read(active) : grace?.get();
     const size = current ? count() : 0;
+    const members = peers
+      .filter((x) => read(x)?.role === "guest")
+      .map((x, i) => ({
+        id: read(x).peerId || "g-" + (i + 1),
+        label: "Convidado " + (i + 1),
+        canQueue: !!read(x).canQueue,
+      }));
     for (const p of peers) {
       if (!current && read(p)?.role === "guest") write(p, { role: "lobby" });
-      const role = read(p)?.role || "lobby";
+      const info = read(p);
+      const role = info?.role || "lobby";
       send(p, {
         type: "room",
         role,
@@ -56,7 +64,12 @@ export function liveRoom(sockets, read, write, grace) {
         session: current?.session,
         recovering: !!current && !active,
         ticket: role === "host" ? current.ticket : undefined,
-        queue: role === "guest" ? current.queue : undefined,
+        queue:
+          role === "guest" || (role === "host" && includeHostQueue)
+            ? current.queue
+            : undefined,
+        canQueue: role === "guest" ? !!info?.canQueue : undefined,
+        members: role === "host" ? members : undefined,
       });
     }
   }
@@ -124,9 +137,38 @@ export function liveRoom(sockets, read, write, grace) {
       )
         return deny("O conteúdo mudou. Confira a sala e tente novamente.");
       if (count() >= 12) return deny("A sala está cheia.");
-      write(p, { role: "guest" });
+      write(p, {
+        role: "guest",
+        peerId: crypto.randomUUID().slice(0, 8),
+        canQueue: false,
+      });
       announce();
       send(host, { type: "sample" });
+      return;
+    }
+    if ((m.type === "grant" || m.type === "grantAll") && p === host) {
+      const allow = !!m.allow;
+      for (const other of peers) {
+        const info = read(other);
+        if (info?.role !== "guest") continue;
+        if (m.type === "grantAll" || info.peerId === m.peerId) {
+          write(other, { ...info, canQueue: allow });
+        }
+      }
+      announce();
+      return;
+    }
+    if (m.type === "addQueue" && role === "guest") {
+      if (!read(p)?.canQueue)
+        return deny("Você não tem permissão para adicionar vídeos à fila.");
+      if (!host || !state) return deny("A sala não está ativa.");
+      if (!valid(m.key)) return deny("Link inválido.");
+      if (state.key === m.key) return deny("Já está em reprodução.");
+      if (state.queue.includes(m.key))
+        return deny("Este item já está na fila.");
+      if (state.queue.length >= 20) return deny("A fila aceita até 20 itens.");
+      write(host, { ...state, queue: [...state.queue, m.key] });
+      announce(true);
       return;
     }
     if (

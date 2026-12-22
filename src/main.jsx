@@ -1376,6 +1376,7 @@ function App() {
     fail("");
     try {
       const values = Object.fromEntries(new FormData(e.currentTarget));
+      if (typeof values.email === "string") values.email = values.email.trim();
       const authMode = modal === "profile" ? "save" : modal;
       const signedUser = await api(authMode, {
         ...values,
@@ -1964,9 +1965,6 @@ function App() {
         />
       )}
       <footer>
-        {InstallPage && (
-          <button onClick={() => go("Instalar")}>Instalar CinePomp</button>
-        )}
         <details>
           <summary>Créditos do catálogo</summary>
           <a

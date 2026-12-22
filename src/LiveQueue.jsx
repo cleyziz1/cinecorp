@@ -129,7 +129,10 @@ export function Queue() {
     useContext(Session);
   const [error, fail] = useState("");
   const guest = room.role === "guest",
-    host = room.role === "host";
+    host = room.role === "host",
+    canAdd = !guest || !!room.canQueue;
+  const members = host && Array.isArray(room.members) ? room.members : [];
+  const allAllowed = members.length > 0 && members.every((m) => m.canQueue);
   function move(i, offset) {
     const list = items.slice();
     const [entry] = list.splice(i, 1);
@@ -144,7 +147,8 @@ export function Queue() {
     if (current === key) return fail("Já está em reprodução.");
     if (items.includes(key)) return fail("Este item já está na fila.");
     if (items.length >= 20) return fail("A fila aceita até 20 itens.");
-    update([...items, key]);
+    if (guest) send({ type: "addQueue", key });
+    else update([...items, key]);
     field.value = "";
     fail("");
     field.focus();
@@ -162,7 +166,7 @@ export function Queue() {
           </button>
         )}
       </div>
-      {!guest && (
+      {canAdd && (
         <form onSubmit={add}>
           <input
             name="url"
@@ -242,9 +246,44 @@ export function Queue() {
               {room.recovering
                 ? "Reconectando o anfitrião…"
                 : guest
-                  ? "O anfitrião controla a fila."
+                  ? room.canQueue
+                    ? "O anfitrião permitiu que você adicione vídeos à fila."
+                    : "O anfitrião controla a fila."
                   : "Quem abrir Lives pode ver o que está tocando e entrar."}
             </p>
+            {host && members.length > 0 && (
+              <div className="livePermissions">
+                <div className="livePermHead">
+                  <span>Permissão para adicionar vídeos</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      send({ type: "grantAll", allow: !allAllowed })
+                    }
+                  >
+                    {allAllowed ? "Revogar todos" : "Liberar todos"}
+                  </button>
+                </div>
+                {members.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className="livePermRow"
+                    aria-pressed={m.canQueue}
+                    onClick={() =>
+                      send({
+                        type: "grant",
+                        peerId: m.id,
+                        allow: !m.canQueue,
+                      })
+                    }
+                  >
+                    <span>{m.label}</span>
+                    <b>{m.canQueue ? "Permitido" : "Bloqueado"}</b>
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               className="secondary"
               onClick={() => send({ type: "leave" })}

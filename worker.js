@@ -69,10 +69,17 @@ const SECURITY_HEADERS = {
 };
 const withSecurity = (res) => {
   if (!res || res.status === 101) return res;
-  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
-    if (!res.headers.has(k)) res.headers.set(k, v);
-  }
-  return res;
+  const missing = Object.entries(SECURITY_HEADERS).filter(
+    ([k]) => !res.headers.has(k),
+  );
+  if (!missing.length) return res;
+  const headers = new Headers(res.headers);
+  for (const [k, v] of missing) headers.set(k, v);
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
 };
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const json = (body, status = 200, headers = {}) =>

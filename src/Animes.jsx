@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import ThemedSelect from "./ThemedSelect";
 import {
   Play,
   UsersRound,
@@ -422,17 +423,15 @@ export default function Animes({
         <div className="dsToolbar dsSeason">
           <h2>Episódios</h2>
           {(selected.seasons?.length || 0) > 1 && (
-            <select
-              aria-label="Temporada"
+            <ThemedSelect
+              ariaLabel="Temporada"
               value={season ?? selected.seasons[0]}
-              onChange={(e) => setSeason(Number(e.target.value))}
-            >
-              {selected.seasons.map((n) => (
-                <option key={n} value={n}>
-                  {seasonName(n)}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSeason(Number(val))}
+              options={selected.seasons.map((n) => ({
+                value: n,
+                label: seasonName(n),
+              }))}
+            />
           )}
         </div>
 
@@ -603,14 +602,17 @@ export default function Animes({
             </label>
             <label>
               Áudio / Legenda
-              <select
+              <ThemedSelect
+                ariaLabel="Áudio / Legenda"
+                align="left"
                 value={customLanguage}
-                onChange={(e) => setCustomLanguage(e.target.value)}
-              >
-                <option value="Legendado">Legendado</option>
-                <option value="Dublado">Dublado</option>
-                <option value="Dual Áudio">Dual Áudio</option>
-              </select>
+                onChange={(val) => setCustomLanguage(val)}
+                options={[
+                  { value: "Legendado", label: "Legendado" },
+                  { value: "Dublado", label: "Dublado" },
+                  { value: "Dual Áudio", label: "Dual Áudio" },
+                ]}
+              />
             </label>
             <label>
               URL da capa (opcional)

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import ThemedSelect from "../ThemedSelect";
 import {
   ArrowLeft,
   Check,
@@ -280,17 +281,15 @@ export default function SeriesPage({
           <div className="dsToolbar dsSeason">
             <h2>Episódios</h2>
             {next && (
-              <select
-                aria-label="Temporada"
+              <ThemedSelect
+                ariaLabel="Temporada"
                 value={season}
-                onChange={(e) => change({ season: Number(e.target.value) })}
-              >
-                {selected.seasons.map((n) => (
-                  <option key={n} value={n}>
-                    {seasonName(n)}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => change({ season: Number(val) })}
+                options={selected.seasons.map((n) => ({
+                  value: n,
+                  label: seasonName(n),
+                }))}
+              />
             )}
           </div>
           {!episodes.length && (

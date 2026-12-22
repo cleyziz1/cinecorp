@@ -1,5 +1,6 @@
 import { findShorts, shorts } from "./otherAnime";
 import React from "react";
+import ThemedSelect from "./ThemedSelect";
 import { Play, ChevronRight, ChevronLeft } from "lucide-react";
 import { filterSeries, series, total } from "./freeAnime";
 
@@ -32,19 +33,21 @@ export function SeriesGrid({
           </p>
         </div>
         <div className="seriesFilters">
-          <select
-            aria-label="Fonte dos animes"
+          <ThemedSelect
+            ariaLabel="Fonte dos animes"
+            align="left"
             value={collection}
-            onChange={(e) => {
+            onChange={(val) => {
               filter("");
-              showCollection(e.target.value);
+              showCollection(val);
             }}
-          >
-            <option value="">Todas as fontes</option>
-            <option>Vimeo</option>
-            <option value="Wikimedia">Wikimedia Commons</option>
-            <option>YouTube</option>
-          </select>
+            options={[
+              { value: "", label: "Todas as fontes" },
+              { value: "Vimeo", label: "Vimeo" },
+              { value: "Wikimedia", label: "Wikimedia Commons" },
+              { value: "YouTube", label: "YouTube" },
+            ]}
+          />
           {(!collection || collection === "YouTube") &&
             ["", "Dublado", "Legendado"].map((l) => (
               <button

@@ -57,7 +57,8 @@ export async function converted(env, m, asset, range) {
       },
       { headers: { "cache-control": "no-store" } },
     );
-  if (!file) return new Response(null, { status: 409 });
+  if (!file || !/^[\w-]{1,128}$/.test(file.id))
+    return new Response(null, { status: 409 });
   if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range))
     return new Response(null, { status: 416 });
   const r = await google(env, api + "/" + file.id + "?alt=media", {

@@ -26,6 +26,12 @@ const hash = (s) =>
   createHash("sha256")
     .update(s || "")
     .digest("hex");
+const safeEqual = (a, b) => {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const x = Buffer.from(a),
+    y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
 const derive = (p, s) =>
   promisify(scrypt)(p, s, 64, { N: 32768, maxmem: 64 * 1024 * 1024 });
 
@@ -80,9 +86,15 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
       .header("X-Content-Type-Options", "nosniff")
       .header("Referrer-Policy", "no-referrer")
       .header("X-Frame-Options", "DENY")
+      .header("Cross-Origin-Opener-Policy", "same-origin")
       .header(
         "Permissions-Policy",
         "camera=(), microphone=(), geolocation=(), payment=()",
+      );
+    if (site)
+      res.header(
+        "Strict-Transport-Security",
+        "max-age=63072000; includeSubDomains; preload",
       );
     if (req.url.startsWith("/api/")) res.header("Cache-Control", "no-store");
     if (
@@ -90,7 +102,10 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
         ? req.host !== site.host
         : !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.host)) ||
       (req.headers.origin &&
-        req.headers.origin !== (site?.origin || "http://" + req.host))
+        req.headers.origin !== (site?.origin || "http://" + req.host)) ||
+      (req.headers["sec-fetch-site"] === "cross-site" &&
+        req.method !== "GET" &&
+        req.method !== "HEAD")
     )
       return res.code(403).send({ error: "Origem inválida" });
     req.user = sql(
@@ -191,8 +206,10 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
           u &&
           typeof req.body.code === "string" &&
           /^[a-f0-9]{64}$/.test(req.body.code) &&
-          sql("SELECT digest FROM recovery WHERE uid=?").get(u.id)?.digest ===
-            hash(req.body.code);
+          safeEqual(
+            sql("SELECT digest FROM recovery WHERE uid=?").get(u.id)?.digest,
+            hash(req.body.code),
+          );
         if (
           !current ||
           u.salt !== current.salt ||
@@ -228,8 +245,11 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
               digest = await derive(passwordNew, salt);
             if (
               reset &&
-              sql("SELECT digest FROM recovery WHERE uid=?").get(u.id)
-                ?.digest !== hash(req.body.code)
+              !safeEqual(
+                sql("SELECT digest FROM recovery WHERE uid=?").get(u.id)
+                  ?.digest,
+                hash(req.body.code),
+              )
             )
               return bad(res, "Código inválido.", 401);
             if (
@@ -241,7 +261,7 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
             sql("DELETE FROM recovery WHERE uid=?").run(u.id);
           } else if (action !== "endAll") return bad(res, "Ação inválida.");
           sql("DELETE FROM sessions WHERE uid=?").run(u.id);
-          res.clearCookie("sid", { path: "/" });
+          res.clearCookie("sid", { path: "/", httpOnly: true, sameSite: "strict", secure: !!site });
           return { user: null };
         }
         const sid = token();
@@ -266,7 +286,7 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
     );
   app.post("/api/logout", async (r, res) => {
     sql("DELETE FROM sessions WHERE key=?").run(hash(r.cookies.sid));
-    res.clearCookie("sid", { path: "/" });
+    res.clearCookie("sid", { path: "/", httpOnly: true, sameSite: "strict", secure: !!site });
     return { user: null };
   });
   app.post("/api/save", async (r, res) => {
@@ -384,7 +404,16 @@ CREATE TABLE IF NOT EXISTS library(uid INTEGER,movie TEXT,saved INTEGER DEFAULT 
           lower === "content-encoding" ||
           lower === "content-length" ||
           lower === "transfer-encoding" ||
-          lower === "connection"
+          lower === "connection" ||
+          lower === "set-cookie" ||
+          lower === "access-control-allow-origin" ||
+          lower === "access-control-allow-credentials" ||
+          lower === "x-frame-options" ||
+          lower === "x-content-type-options" ||
+          lower === "referrer-policy" ||
+          lower === "permissions-policy" ||
+          lower === "strict-transport-security" ||
+          lower === "cross-origin-opener-policy"
         )
           return;
         res.header(key, value);

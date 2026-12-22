@@ -22,11 +22,63 @@ const hex = (b) =>
     "",
   );
 const hash = async (s) => hex(await crypto.subtle.digest("SHA-256", bytes(s)));
+const safeEqual = (a, b) => {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const x = bytes(a),
+    y = bytes(b);
+  return x.byteLength === y.byteLength && crypto.subtle.timingSafeEqual(x, y);
+};
+async function readBoundedJson(request, limit = 8192) {
+  const lenHeader = request.headers.get("content-length");
+  if (lenHeader !== null) {
+    const n = Number(lenHeader);
+    if (!Number.isFinite(n) || n < 0 || n > limit) return { error: "size" };
+  }
+  if (!request.body) return { error: "empty" };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      return { error: "size" };
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { data: JSON.parse(new TextDecoder().decode(merged)) };
+  } catch {
+    return { error: "json" };
+  }
+}
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+};
+const withSecurity = (res) => {
+  if (!res || res.status === 101) return res;
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    if (!res.headers.has(k)) res.headers.set(k, v);
+  }
+  return res;
+};
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const json = (body, status = 200, headers = {}) =>
   Response.json(body, {
     status,
-    headers: { "Cache-Control": "no-store", ...headers },
+    headers: { "Cache-Control": "no-store", ...SECURITY_HEADERS, ...headers },
   });
 const bad = (error, status = 400) => json({ error }, status);
 import { validAvatar, updateProfile, allowedOrigin } from "./src/settings.js";
@@ -117,7 +169,7 @@ export class Account extends DurableObject {
         if (
           !auth ||
           !codeHash ||
-          db.get("recovery") !== codeHash ||
+          !safeEqual(db.get("recovery"), codeHash) ||
           db.get("auth")?.salt !== salt
         )
           return bad("Código ou e-mail incorreto.", 401);
@@ -424,7 +476,7 @@ export class Room extends DurableObject {
     }
     const peers = this.peers();
     const [, , , movie, key] = new URL(request.url).pathname.split("/");
-    const viaListing = key.startsWith("public-");
+    const viaListing = !!key?.startsWith("public-");
     if (viaListing && peers[0]?.deserializeAttachment()?.film?.listing !== key)
       return bad("Sala indisponível", 404);
     const roomName = viaListing
@@ -559,10 +611,21 @@ export class Room extends DurableObject {
 }
 export default {
   async fetch(r, env, ctx) {
+    const res = await handleRequest(r, env, ctx);
+    return withSecurity(res);
+  },
+};
+async function handleRequest(r, env, ctx) {
     const { pathname, origin } = new URL(r.url);
+    const reqOrigin = r.headers.get("Origin");
+    const fetchSite = r.headers.get("Sec-Fetch-Site");
+    if (reqOrigin && !allowedOrigin(origin, reqOrigin))
+      return bad("Origem inválida.", 403);
     if (
-      r.headers.has("Origin") &&
-      !allowedOrigin(origin, r.headers.get("Origin"))
+      fetchSite === "cross-site" &&
+      r.method !== "GET" &&
+      r.method !== "HEAD" &&
+      !(reqOrigin && allowedOrigin(origin, reqOrigin))
     )
       return bad("Origem inválida.", 403);
     const [, api, op, key, room] = pathname.split("/");
@@ -748,17 +811,14 @@ export default {
       return bad("Não encontrado", 404);
     let data = {};
     if (op !== "me") {
-      if (
-        !r.headers.get("content-type")?.startsWith("application/json") ||
-        !(Number(r.headers.get("content-length")) <= 8192)
-      )
+      if (!r.headers.get("content-type")?.startsWith("application/json"))
         return bad("Requisição inválida.");
-      try {
-        data = await r.json();
-      } catch {
-        return bad("JSON inválido.");
-      }
-      if (!data || typeof data !== "object") return bad("Dados inválidos.");
+      const parsed = await readBoundedJson(r, 8192);
+      if (parsed.error === "size") return bad("Requisição inválida.", 413);
+      if (parsed.error) return bad("JSON inválido.");
+      data = parsed.data;
+      if (!data || typeof data !== "object" || Array.isArray(data))
+        return bad("Dados inválidos.");
     }
     let [, id, token] =
       r.headers
@@ -799,6 +859,14 @@ export default {
       ].includes(data.action)
     ) {
       if (!id || !env.CINECORP_ADMIN_ID) return bad("Acesso restrito", 403);
+      if (
+        !(
+          await env.LIMIT.limit({
+            key: "admin:" + (r.headers.get("cf-connecting-ip") || "local"),
+          })
+        ).success
+      )
+        return bad("Tente novamente em um minuto.", 429);
       const res = await ctx.exports.Account.getByName(id).fetch(
         "https://account.internal/",
         {
@@ -855,5 +923,4 @@ export default {
         }),
       },
     );
-  },
-};
+}

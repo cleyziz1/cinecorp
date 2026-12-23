@@ -747,14 +747,12 @@ export default function Player({
         remotePlaying.current = false;
         latency.current = filmLatency();
         setRoundTrip(0);
-        let extraProbes = 2;
-        let firstProbe = true;
+        let extraProbes = 3;
         const probe = (probeNow = () => {
           if (ws !== sock.current || ws.readyState !== 1) return;
-          const payload = firstProbe
-            ? { filmPing: performance.now(), sample: true }
-            : { filmPing: performance.now() };
-          firstProbe = false;
+          const payload = document.hidden
+            ? { filmPing: performance.now() }
+            : { filmPing: performance.now(), sample: true };
           ws.send(JSON.stringify(payload));
           if (!watchdog && !document.hidden)
             watchdog = setTimeout(() => {
@@ -769,7 +767,7 @@ export default function Player({
         });
         ws.onopen = () => {
           probe();
-          probeInterval = setInterval(probe, 1500);
+          probeInterval = setInterval(probe, 1000);
           if (identity)
             ws.send(
               JSON.stringify({ action: { kind: "profile", value: identity } }),
@@ -800,7 +798,7 @@ export default function Player({
             clearTimeout(transition);
             transition = setTimeout(
               () => switchFilm(data.next, data.nextRoom),
-              data.host ? 0 : 1100,
+              data.host ? 0 : 350,
             );
             return;
           }
@@ -900,7 +898,7 @@ export default function Player({
       interval = setInterval(() => {
         if (gate.current || v.paused || alignEntry) checkFrame();
         if (!gate.current && latest) applyClock();
-      }, 300);
+      }, 120);
       for (const event of frameEvents) v.addEventListener(event, checkFrame);
     }
     reveal();

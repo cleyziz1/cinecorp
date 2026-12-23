@@ -32,7 +32,7 @@ export function filmCorrection(video, packet, latency, sinceSeek) {
   )
     return { rate: 1, seek: target };
   if (gap <= 0.021 || video.readyState < 3 || video.paused) return normal;
-  return { rate: 1 + Math.max(-0.05, Math.min(0.05, drift * 0.85)) };
+  return { rate: 1 + Math.max(-0.05, Math.min(0.05, drift * 1.15)) };
 }
 
 export function buffered(v, time = v?.currentTime) {

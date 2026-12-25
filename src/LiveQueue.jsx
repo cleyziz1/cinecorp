@@ -30,7 +30,12 @@ export function useLiveRoom(restore, identity = null) {
   idRef.current = identity;
   function send(msg) {
     const withIdentity =
-      (msg.type === "open" || msg.type === "join") && idRef.current
+      (msg.type === "open" ||
+        msg.type === "join" ||
+        msg.type === "update" ||
+        msg.type === "resume" ||
+        msg.type === "resumeHost") &&
+      idRef.current
         ? { ...msg, identity: idRef.current }
         : msg;
     socket.current?.send(withIdentity);

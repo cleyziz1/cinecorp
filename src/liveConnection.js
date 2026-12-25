@@ -65,7 +65,12 @@ export function connectLive(url, clock, setRoom, notify, restore) {
       if (!saved || saved.session !== msg.session || active || returning)
         return notify("Não foi possível recuperar esta sala.");
       if (
-        emit({ type: "resume", session: saved.session, ticket: saved.ticket })
+        emit({
+          type: "resume",
+          session: saved.session,
+          ticket: saved.ticket,
+          ...(msg.identity ? { identity: msg.identity } : {}),
+        })
       )
         returning = saved;
       else notify("Aguarde a conexão e tente novamente.");

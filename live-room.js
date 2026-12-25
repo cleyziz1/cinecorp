@@ -127,12 +127,15 @@ export function liveRoom(sockets, read, write, grace) {
         host.close(4000, "replaced");
       }
       grace?.clear();
+      const who = cleanIdentity(m.identity);
       write(p, {
         role: "host",
         session: state.session,
         ticket: state.ticket,
         key: state.key,
         queue: state.queue,
+        name: who?.name || state.name || "",
+        avatar: who?.avatar ?? state.avatar ?? 0,
       });
       announce();
       send(p, { type: "sample" });

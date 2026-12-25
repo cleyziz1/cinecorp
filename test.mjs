@@ -762,16 +762,16 @@ test("Links da aba Lives mantêm só o canal ou vídeo e usam os players oficiai
     [
       "https://www.twitch.tv/Gaules?parent=foo",
       "twitch/gaules",
-      "https://player.twitch.tv/?parent=cinecorpomp.vercel.app&autoplay=true&muted=true&channel=gaules",
+      "https://player.twitch.tv/?parent=cinepomp.vercel.app&autoplay=true&muted=true&channel=gaules",
     ],
     [
       "https://m.twitch.tv/videos/123456",
       "twitch/videos/123456",
-      "https://player.twitch.tv/?parent=cinecorpomp.vercel.app&autoplay=true&muted=true&video=v123456",
+      "https://player.twitch.tv/?parent=cinepomp.vercel.app&autoplay=true&muted=true&video=v123456",
     ],
   ]) {
     assert.equal(liveKey(url), key);
-    assert.equal(playerUrl(liveSource(key), "cinecorpomp.vercel.app"), embed);
+    assert.equal(playerUrl(liveSource(key), "cinepomp.vercel.app"), embed);
   }
 });
 test("Recusa páginas não suportadas e canais inválidos também no fragmento", () => {
@@ -1308,7 +1308,7 @@ test("Extensão controla apenas o vídeo local da dupla e ignora outras origens"
     new URL("./extension/player.js", import.meta.url),
     "utf8",
   );
-  const site = "https://cinecorpomp.vercel.app";
+  const site = "https://cinepomp.vercel.app";
   const messages = [];
   const top = { postMessage: (m) => messages.push(m) };
   const video = {

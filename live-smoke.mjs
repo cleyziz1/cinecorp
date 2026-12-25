@@ -3,7 +3,7 @@ import { createApp } from "./server.mjs";
 import assert from "node:assert/strict";
 const app = await createApp(":memory:");
 const base = process.argv.includes("--production")
-  ? "https://cinecorpomp.vercel.app"
+  ? "https://cinepomp.vercel.app"
   : process.argv.includes("--edge")
     ? "http://127.0.0.1:5197"
     : await app.listen({ host: "127.0.0.1", port: 0 });

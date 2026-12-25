@@ -16,7 +16,7 @@ export const out = path.join(here, "out");
 // Hosts de produção do CineCorp e da origem de mídia (Cine Pompeia).
 export const production = [
   "cinecorp.cz-santosf.workers.dev",
-  "cinecorpomp.vercel.app",
+  "cinepomp.vercel.app",
   "cine-pomp.cz-santosf.workers.dev",
 ];
 const loopback = (host) => ["127.0.0.1", "localhost", "[::1]"].includes(host);

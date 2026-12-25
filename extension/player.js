@@ -1,9 +1,6 @@
 // Somente o vídeo do Blogger incorporado no CineCorp. Sem rede ou armazenamento.
 (() => {
-  const sites = [
-    "https://cinepomp.vercel.app",
-    "https://cinecorpomp.vercel.app",
-  ];
+  const sites = ["https://cinepomp.vercel.app"];
   const origins = location.ancestorOrigins;
   const site =
     origins.length === 2 &&

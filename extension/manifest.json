@@ -5,10 +5,7 @@
   "version": "1.0.0",
   "content_scripts": [
     {
-      "matches": [
-        "https://cinepomp.vercel.app/*",
-        "https://cinecorpomp.vercel.app/*"
-      ],
+      "matches": ["https://cinepomp.vercel.app/*"],
       "js": ["installed.js"],
       "run_at": "document_start"
     },

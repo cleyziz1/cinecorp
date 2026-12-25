@@ -16,6 +16,8 @@ const known = async (ctx, key) =>
   typeof key === "string" &&
   /^[a-f0-9]{12}$/.test(key) &&
   !!(await index(ctx, key));
+const sectionCache = new Map();
+const SECTION_CACHE_TTL_MS = 60_000;
 const bytes = (s) => new TextEncoder().encode(s);
 const hex = (b) =>
   Array.from(new Uint8Array(b), (n) => n.toString(16).padStart(2, "0")).join(
@@ -671,7 +673,21 @@ async function handleRequest(r, env, ctx) {
   ) {
     let response;
     try {
-      response = json(await index(ctx, op));
+      const now = Date.now();
+      let cached = sectionCache.get(op);
+      if (!cached || now - cached.at >= SECTION_CACHE_TTL_MS) {
+        const data = await index(ctx, op);
+        cached = { body: JSON.stringify(data), at: now };
+        sectionCache.set(op, cached);
+      }
+      response = new Response(cached.body, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=30, stale-while-revalidate=60",
+          ...SECURITY_HEADERS,
+        },
+      });
     } catch {
       response = bad("Catálogo temporariamente indisponível.", 503);
     }
@@ -896,13 +912,22 @@ async function handleRequest(r, env, ctx) {
     if (!(await res.json()).user?.admin) return bad("Acesso restrito", 403);
     if (data.action === "metadata")
       return json(await index(ctx, "metadata", data));
-    if (data.action === "syncDrive") return json(await index(ctx, "sync"));
-    if (data.action === "syncAnimes")
+    if (data.action === "syncDrive") {
+      sectionCache.clear();
+      return json(await index(ctx, "sync"));
+    }
+    if (data.action === "syncAnimes") {
+      sectionCache.delete("animes");
       return json(await index(ctx, "syncAnimes"));
-    if (data.action === "importAnimeFolder")
+    }
+    if (data.action === "importAnimeFolder") {
+      sectionCache.delete("animes");
       return json(await index(ctx, "importAnimeFolder", data));
-    if (data.action === "removeAnime")
+    }
+    if (data.action === "removeAnime") {
+      sectionCache.delete("animes");
       return json(await index(ctx, "removeAnime", data));
+    }
     const activity = await (
       await ctx.exports.Room.getByName("monitor-v1").fetch(
         "https://internal/summary",

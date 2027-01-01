@@ -63,6 +63,10 @@ test("cleanAnimeTitle strips release tags and brackets", () => {
     cleanAnimeTitle("That Time I Got Reincarnated as a Slime S04"),
     "That Time I Got Reincarnated as a Slime",
   );
+  assert.equal(
+    cleanAnimeTitle("[Trix] Kusuriya no Hitorigoto S01 - (WEB 1080p AV1) [Multi Subs]"),
+    "Kusuriya no Hitorigoto",
+  );
 });
 
 test("detectSeasonNumber detects Portuguese and English season folders", () => {

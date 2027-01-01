@@ -54,6 +54,28 @@ function parseChildren(data, start, end) {
   return out;
 }
 
+export function isZlibData(bytes) {
+  return (
+    bytes &&
+    bytes.length >= 2 &&
+    bytes[0] === 0x78 &&
+    (bytes[1] === 0x01 ||
+      bytes[1] === 0x5e ||
+      bytes[1] === 0x9c ||
+      bytes[1] === 0xda)
+  );
+}
+
+export async function inflateZlib(bytes) {
+  if (!isZlibData(bytes)) return bytes;
+  const ds = new DecompressionStream("deflate");
+  const writer = ds.writable.getWriter();
+  writer.write(bytes);
+  writer.close();
+  const out = await new Response(ds.readable).arrayBuffer();
+  return new Uint8Array(out);
+}
+
 export function cleanAssText(raw, codec) {
   let text = String(raw || "");
   if (codec === "S_TEXT/ASS" || codec === "S_TEXT/SSA") {
@@ -341,11 +363,16 @@ export function extractSubtitlesFromClusterChunk(
           const relTime = readSignedInt16(buf, relPos);
           const payloadStart = relPos + 3; // 2 bytes timecode + 1 byte flags
           if (payloadStart >= blockNode.end) continue;
-          const raw = td.decode(buf.subarray(payloadStart, blockNode.end));
-          const text = cleanAssText(raw, codec);
-          if (!text) continue;
+          const slice = buf.subarray(payloadStart, blockNode.end);
           const start = ((clusterTime + relTime) * timeScale) / 1e9;
           const durSec = duration ? (duration * timeScale) / 1e9 : 3;
+          if (isZlibData(slice)) {
+            results.push({ start, end: start + durSec, text: "", _zlib: slice.slice() });
+            continue;
+          }
+          const raw = td.decode(slice);
+          const text = cleanAssText(raw, codec);
+          if (!text) continue;
           results.push({ start, end: start + durSec, text });
         } else if (ch.id === 0xa3 && ch.end - ch.start >= 4) {
           // SimpleBlock
@@ -355,10 +382,15 @@ export function extractSubtitlesFromClusterChunk(
           const relTime = readSignedInt16(buf, relPos);
           const payloadStart = relPos + 3;
           if (payloadStart >= ch.end) continue;
-          const raw = td.decode(buf.subarray(payloadStart, ch.end));
+          const slice = buf.subarray(payloadStart, ch.end);
+          const start = ((clusterTime + relTime) * timeScale) / 1e9;
+          if (isZlibData(slice)) {
+            results.push({ start, end: start + 3, text: "", _zlib: slice.slice() });
+            continue;
+          }
+          const raw = td.decode(slice);
           const text = cleanAssText(raw, codec);
           if (!text) continue;
-          const start = ((clusterTime + relTime) * timeScale) / 1e9;
           results.push({ start, end: start + 3, text });
         }
       }
@@ -515,7 +547,7 @@ export function createMkvSubtitleReader(
     let until = 0,
       last = start,
       found = false;
-    const parsed = extractSubtitlesFromClusterChunk(
+    const parsedRaw = extractSubtitlesFromClusterChunk(
       chunk,
       activeTrack.num,
       activeTrack.codec,
@@ -527,6 +559,21 @@ export function createMkvSubtitleReader(
         until = Math.max(until, time);
       },
     );
+    const parsed = [];
+    for (const cue of parsedRaw) {
+      if (cue._zlib) {
+        try {
+          const inflated = await inflateZlib(cue._zlib);
+          const text = cleanAssText(td.decode(inflated), activeTrack.codec);
+          if (text) parsed.push({ start: cue.start, end: cue.end, text });
+        } catch {
+          // Ignora bloco comprimido inválido sem derrubar as demais legendas.
+        }
+      } else if (cue.text) {
+        parsed.push(cue);
+      }
+    }
+    if (disposed || ticket !== generation) return;
     // Releia o último cluster incompleto, sempre avançando no arquivo.
     const next = last > start ? last : Math.max(start + 1, end - 32);
     if (!found) until = seconds + 12;

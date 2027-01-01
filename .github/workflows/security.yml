@@ -1,0 +1,38 @@
+name: Segurança CI (SAST, SCA e Secrets)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "15 6 * * 1"
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Sintaxe dos módulos principais
+        run: node --check worker.js && node --check server.mjs && node --check reader.mjs && node --check anime-drive.mjs && node --check film-session.js && node --check avi.mjs
+      - name: SCA - Auditoria de dependências de produção
+        run: npm audit --omit=dev --audit-level=high
+      - name: Secret Scanning - Verificar chaves e tokens expostos
+        run: |
+          if git grep -n -E "(AIza[0-9A-Za-z_-]{30,}|ghp_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|sk-[a-zA-Z0-9]{20,})"; then
+            echo "::error::Possível segredo exposto detectado no código rastreado."
+            exit 1
+          fi
+          echo "Nenhum segredo exposto detectado."
+      - name: SAST - Verificar sinks inseguros no frontend e Worker
+        run: |
+          if git grep -n -E "(dangerouslySetInnerHTML|\.innerHTML\s*=|\.outerHTML\s*=|document\.write\s*\(|\beval\s*\(|new Function\s*\()" -- src worker.js server.mjs reader.mjs anime-drive.mjs film-session.js live-room.js; then
+            echo "::error::Padrão potencialmente inseguro detectado (XSS/injeção)."
+            exit 1
+          fi
+          echo "SAST básico limpo."

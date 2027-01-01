@@ -224,11 +224,19 @@ export function inspect(id, suffix = "") {
   );
 }
 async function run() {
+  const startedAt = Date.now();
+  const maxRunMs = 150 * 60 * 1000;
   const movies = (await json(site + "/api/catalog")).filter(
     (m) => m.avi || m.probeVideo,
   );
   if (!movies.length) return console.log("Sem vídeos na fila.");
   for (const m of movies) {
+    if (Date.now() - startedAt >= maxRunMs) {
+      console.log(
+        "Tempo do ciclo atingido; os filmes restantes continuam no próximo agendamento.",
+      );
+      return;
+    }
     if (m.probeVideo) {
       try {
         const convert = needsConversion(inspect(m.id));
@@ -243,6 +251,13 @@ async function run() {
     }
     const plan = await json(site + "/api/play/" + m.id + "/plan");
     if (!plan.converting || plan.drivePending) continue;
+    if (Date.now() - startedAt >= 60 * 60 * 1000) {
+      console.log(
+        "Margem de tempo preservada antes de nova conversão; continua no próximo ciclo.",
+        m.id,
+      );
+      return;
+    }
     const dir = await mkdtemp(join(tmpdir(), "cinecorp-"));
     let stage = "download";
     try {

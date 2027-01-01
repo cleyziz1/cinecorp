@@ -17,7 +17,7 @@ function savedHost() {
     if (saved) forgetLiveHost();
   } catch {}
 }
-export function connectLive(url, clock, setRoom, notify, restore) {
+export function connectLive(url, clock, setRoom, notify, restore, getIdentity) {
   let queue = [],
     returning = null;
   function remember() {
@@ -143,14 +143,21 @@ export function connectLive(url, clock, setRoom, notify, restore) {
             if (requested) return;
             if (active.role === "guest" && m.recovering) return;
             requested = true;
+            const id = getIdentity?.();
             emit(
               active.role === "host"
                 ? {
                     type: "resume",
                     ticket: active.ticket,
                     session: active.session,
+                    ...(id ? { identity: id } : {}),
                   }
-                : { type: "join", session: m.session, key: m.key },
+                : {
+                    type: "join",
+                    session: m.session,
+                    key: m.key,
+                    ...(id ? { identity: id } : {}),
+                  },
             );
             return;
           }
@@ -196,8 +203,12 @@ export function connectLive(url, clock, setRoom, notify, restore) {
         returning = null;
         if (rejoining) {
           reset();
-          setRoom({ role: "lobby", connected: true, key: "", count: 0 });
-          lost(socket);
+          setRoom({
+            role: "lobby",
+            connected: socket.readyState === 1,
+            key: "",
+            count: 0,
+          });
         }
         notify(m.error);
       }
@@ -215,6 +226,10 @@ export function connectLive(url, clock, setRoom, notify, restore) {
   function check() {
     const now = Date.now();
     if (!ws || document.hidden) return;
+    if (ws.readyState > 1) {
+      lost(ws);
+      return;
+    }
     if (
       !rejoining &&
       active?.role === "host" &&

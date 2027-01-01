@@ -47,6 +47,7 @@ export function useLiveRoom(restore, identity = null) {
       setRoom,
       notify,
       restore,
+      () => idRef.current,
     );
     socket.current = connection;
     return () => connection.dispose();

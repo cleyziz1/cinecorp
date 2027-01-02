@@ -213,6 +213,23 @@ export function useSubtitles({
     }
     r.loadAround(position, duration);
   }, [num, position, duration, url]);
+  useEffect(() => {
+    const v = video.current;
+    const r = reader.current;
+    if (!v || !r || !num) return;
+    // Busca o bloco de legenda EM PARALELO ao seek do vídeo para evitar atraso ao pular cenas.
+    const onSeek = () => {
+      const target = Math.max(0, (v.currentTime || 0) - delta);
+      r.loadAround(target, v.duration || duration);
+      update((n) => n + 1);
+    };
+    v.addEventListener("seeking", onSeek);
+    v.addEventListener("seeked", onSeek);
+    return () => {
+      v.removeEventListener("seeking", onSeek);
+      v.removeEventListener("seeked", onSeek);
+    };
+  }, [num, delta, duration, url]);
   const mkv =
     num && reader.current?.getTrack()?.num === num ? reader.current : null;
   const rows =

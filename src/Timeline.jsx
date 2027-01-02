@@ -6,15 +6,16 @@ function canProbe(video) {
   if (
     document.hidden ||
     net?.saveData ||
-    ["slow-2g", "2g", "3g"].includes(net?.effectiveType) ||
+    ["slow-2g", "2g"].includes(net?.effectiveType) ||
     video.error ||
     video.seeking ||
     video.cinePlanPending ||
     video.cineAudioPending ||
-    video.readyState < 3
+    video.readyState < 2
   )
     return false;
-  const required = Math.min(4, video.duration - video.currentTime);
+  if (video.paused) return true;
+  const required = Math.min(2.5, Math.max(0, video.duration - video.currentTime));
   const ranges = video.buffered;
   for (let i = 0; i < ranges.length; i++) {
     if (
@@ -107,7 +108,7 @@ function useFrame(videoRef, bucket) {
       const url = main.currentSrc || main.getAttribute("src");
       if (!canProbe(main) || !/^https?:\/\//.test(url)) return release();
       clearTimeout(expiry);
-      expiry = setTimeout(fail, 5000);
+      expiry = setTimeout(fail, 12000);
       pending = wanted;
       if (probe) {
         if (probe.readyState >= 1) seekFrame();
@@ -165,7 +166,6 @@ function useFrame(videoRef, bucket) {
 
 export default function Timeline({
   src,
-  poster,
   videoRef,
   time,
   duration,
@@ -323,21 +323,12 @@ export default function Timeline({
           aria-hidden="true"
           style={{ "--cursor": ratio * 100 + "%" }}
         >
-          {(grid || live) ? (
+          {(grid || live) && (
             <canvas
               width={grid ? grid.w : live.width}
               height={grid ? grid.h : live.height}
               ref={canvas}
             />
-          ) : (
-            poster && (
-              <img
-                src={poster}
-                alt=""
-                className="seekPreviewPoster"
-                draggable={false}
-              />
-            )
           )}
           <span>{clock(ratio * duration)}</span>
         </div>

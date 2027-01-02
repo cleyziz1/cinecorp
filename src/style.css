@@ -1878,6 +1878,34 @@ dialog:has(.authTabs) .nickname input {
     animation: none;
   }
 }
+
+/* Skip Opening button — Animes & Series only */
+.skipIntroBtn {
+  position: absolute;
+  right: 4%;
+  bottom: 120px;
+  z-index: 28;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  background: rgba(16, 16, 22, 0.86);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: transform 0.16s ease, background 0.16s ease, bottom 0.25s ease;
+}
+.skipIntroBtn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #111;
+  transform: translateY(-2px);
+}
+.player.hidden .skipIntroBtn {
+  bottom: 42px;
+}
 .seekPreview span {
   font-size: 12px;
   font-weight: 700;

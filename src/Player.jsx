@@ -1447,6 +1447,34 @@ export default function Player({
           )}
         </aside>
       )}
+      {canControl &&
+        duration > 180 &&
+        (movie.isAnime ||
+          movie.isSeries ||
+          movie.kind === "series" ||
+          (Number.isInteger(movie.season) && Number.isInteger(movie.episode))) &&
+        (() => {
+          const introRange =
+            Array.isArray(extras?.intro) && extras.intro.length === 2
+              ? extras.intro
+              : null;
+          const inMarkedIntro =
+            introRange && time >= introRange[0] && time < introRange[1] - 1;
+          const inDefaultOp = !introRange && time >= 2 && time < 150;
+          if (!inMarkedIntro && !inDefaultOp) return null;
+          const target = introRange
+            ? introRange[1]
+            : Math.min(duration - 5, time + 85);
+          return (
+            <button
+              type="button"
+              className="skipIntroBtn"
+              onClick={() => seek(target)}
+            >
+              Pular abertura →
+            </button>
+          );
+        })()}
       <div className="bar">
         <div className="movieInfo">
           {(message || language) && <small>{message || language}</small>}
@@ -1454,7 +1482,6 @@ export default function Player({
         <Timeline
           key={source}
           src={endpoint + "/api/play/" + source + "/storyboard.jpg"}
-          poster={movie.still || movie.backdrop || movie.poster || ""}
           videoRef={ref}
           time={time}
           duration={duration}

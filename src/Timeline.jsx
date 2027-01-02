@@ -1,114 +1,153 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-// A reprodução principal tem prioridade sobre a prévia sem storyboard.
+// A reprodução principal tem prioridade, mas não mata a prévia em micro-oscilações de buffer.
 function canProbe(video) {
   const net = navigator.connection;
   if (
+    !video ||
     document.hidden ||
     net?.saveData ||
     ["slow-2g", "2g"].includes(net?.effectiveType) ||
     video.error ||
-    video.seeking ||
     video.cinePlanPending ||
-    video.cineAudioPending ||
-    video.readyState < 2
+    video.readyState < 1
   )
     return false;
-  if (video.paused) return true;
-  const required = Math.min(2.5, Math.max(0, video.duration - video.currentTime));
-  const ranges = video.buffered;
-  for (let i = 0; i < ranges.length; i++) {
-    if (
-      ranges.start(i) <= video.currentTime + 0.05 &&
-      ranges.end(i) >= video.currentTime + required - 0.05
-    )
-      return true;
-  }
-  return false;
+  return true;
 }
 
-function useFrame(videoRef, bucket) {
+function captureElement(el, small) {
+  const w = el.videoWidth;
+  const h = el.videoHeight;
+  if (!w || !h) return null;
+  const snap = document.createElement("canvas");
+  snap.width = small ? 128 : 192;
+  snap.height = Math.max(48, Math.min(288, Math.round((snap.width * h) / w)));
+  try {
+    snap.getContext("2d").drawImage(el, 0, 0, snap.width, snap.height);
+    return snap;
+  } catch {
+    return null;
+  }
+}
+
+function useFrame(videoRef, targetSec, enabled) {
   const cache = useRef(new Map());
   const [frame, setFrame] = useState(null);
-  const active = bucket !== null;
+  const bucket =
+    enabled && Number.isFinite(targetSec) && targetSec >= 0
+      ? Math.floor(targetSec / 5)
+      : null;
   const schedule = useRef(null);
+  const sourceRef = useRef("");
+
   useEffect(() => {
     const main = videoRef?.current;
-    if (!active || !main) return;
+    if (!enabled || !main) return undefined;
     const net = navigator.connection;
     const small =
       navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4;
-    const limit = small ? 16 : 48;
-    let probe,
-      timer,
-      expiry,
-      wanted,
-      pending = null;
-    let failed = false;
+    const limit = small ? 24 : 64;
+    let probe = null;
+    let timer = null;
+    let idleTimer = null;
+    let seekTimer = null;
+    let wantedBucket = null;
+    let wantedSec = 0;
+    let pendingBucket = null;
+    let pendingSec = 0;
+
     function release() {
       clearTimeout(timer);
-      clearTimeout(expiry);
-      timer = expiry = pending = null;
+      clearTimeout(idleTimer);
+      clearTimeout(seekTimer);
+      timer = idleTimer = seekTimer = pendingBucket = null;
       if (!probe) return;
       probe.onloadedmetadata = probe.onseeked = probe.onerror = null;
       probe.removeAttribute("src");
       probe.load();
       probe = null;
     }
-    function seekFrame() {
-      if (!canProbe(main) || !Number.isFinite(probe.duration)) return release();
-      try {
-        probe.currentTime = Math.min(
-          Math.max(0, probe.duration - 0.001),
-          pending * 5 + 0.1,
-        );
-      } catch {
-        fail();
-      }
+
+    function scheduleIdleRelease() {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(release, 15000);
     }
-    function capture() {
-      if (!canProbe(main)) return release();
-      if (
-        probe.seeking ||
-        pending === null ||
-        Math.floor(probe.currentTime / 5) !== pending ||
-        !probe.videoWidth ||
-        !probe.videoHeight
-      )
-        return;
-      const snap = document.createElement("canvas");
-      snap.width = small ? 128 : 192;
-      snap.height = Math.max(
-        48,
-        Math.min(
-          288,
-          Math.round((snap.width * probe.videoHeight) / probe.videoWidth),
-        ),
-      );
-      try {
-        snap.getContext("2d").drawImage(probe, 0, 0, snap.width, snap.height);
-      } catch {
-        fail();
-        return;
-      }
+
+    function storeFrame(b, snap) {
+      if (!snap) return;
       const frames = cache.current;
       if (frames.size >= limit) frames.delete(frames.keys().next().value);
-      frames.set(pending, snap);
-      if (pending === wanted) setFrame({ bucket: wanted, snap });
-      pending = null;
-      clearTimeout(expiry);
-      expiry = setTimeout(release, 1200);
+      frames.set(b, snap);
+      if (b === wantedBucket) setFrame({ bucket: b, snap });
     }
-    function fail() {
-      release();
+
+    function nearestCached(b) {
+      const frames = cache.current;
+      if (frames.has(b)) return frames.get(b);
+      let best = null;
+      let bestDist = 4;
+      for (const [k, snap] of frames.entries()) {
+        const d = Math.abs(k - b);
+        if (d < bestDist) {
+          bestDist = d;
+          best = snap;
+        }
+      }
+      return best;
     }
-    function start() {
+
+    function seekFrame() {
+      if (!probe || !canProbe(main) || !Number.isFinite(probe.duration)) {
+        return;
+      }
+      if (pendingBucket === null) return;
+      clearTimeout(seekTimer);
+      seekTimer = setTimeout(() => {
+        pendingBucket = null;
+      }, 15000);
+      try {
+        probe.currentTime = Math.min(
+          Math.max(0, probe.duration - 0.5),
+          Math.max(0, pendingSec),
+        );
+      } catch {
+        release();
+      }
+    }
+
+    function capture() {
+      clearTimeout(seekTimer);
+      if (!probe || pendingBucket === null || probe.seeking) return;
+      if (!probe.videoWidth || !probe.videoHeight) return;
+      // Aceita o keyframe mais próximo (MP4/MKV frequentemente alinha em ±2–8s).
+      const drift = Math.abs(probe.currentTime - pendingSec);
+      if (drift > 12) return;
+      const snap = captureElement(probe, small);
+      const capturedBucket = pendingBucket;
+      pendingBucket = null;
+      if (snap) storeFrame(capturedBucket, snap);
+      // Se o usuário moveu o mouse enquanto buscava, já dispara o próximo seek.
+      if (wantedBucket !== null && wantedBucket !== capturedBucket && !cache.current.has(wantedBucket)) {
+        pendingBucket = wantedBucket;
+        pendingSec = wantedSec;
+        seekFrame();
+      } else {
+        scheduleIdleRelease();
+      }
+    }
+
+    function ensureProbe() {
       timer = null;
-      const url = main.currentSrc || main.getAttribute("src");
-      if (!canProbe(main) || !/^https?:\/\//.test(url)) return release();
-      clearTimeout(expiry);
-      expiry = setTimeout(fail, 12000);
-      pending = wanted;
+      const url = main.currentSrc || main.getAttribute("src") || "";
+      if (!canProbe(main) || !/^https?:\/\//.test(url)) return;
+      if (sourceRef.current && sourceRef.current !== url) {
+        cache.current.clear();
+        release();
+      }
+      sourceRef.current = url;
+      pendingBucket = wantedBucket;
+      pendingSec = wantedSec;
       if (probe) {
         if (probe.readyState >= 1) seekFrame();
         return;
@@ -116,65 +155,91 @@ function useFrame(videoRef, bucket) {
       probe = document.createElement("video");
       probe.muted = true;
       probe.playsInline = true;
-      probe.preload = "auto";
+      probe.preload = "metadata";
       probe.crossOrigin = "anonymous";
       probe.onloadedmetadata = seekFrame;
       probe.onseeked = capture;
-      probe.onerror = fail;
+      probe.onerror = release;
       probe.src = url;
     }
-    function check() {
-      if (failed || !canProbe(main)) return release();
-      if (
-        wanted != null &&
-        pending !== wanted &&
-        !cache.current.has(wanted) &&
-        !timer
-      )
-        timer = setTimeout(start, small ? 280 : 120);
-    }
-    schedule.current = (next) => {
+
+    schedule.current = (nextBucket, nextSec) => {
       clearTimeout(timer);
+      clearTimeout(idleTimer);
       timer = null;
-      wanted = next;
-      const snap = cache.current.get(next);
-      if (snap) {
-        setFrame({ bucket: next, snap });
+      wantedBucket = nextBucket;
+      wantedSec = nextSec;
+      if (nextBucket === null) {
+        scheduleIdleRelease();
         return;
       }
-      // Reutiliza o mesmo elemento <video> probe ao mover o mouse na barra!
+
+      // Captura instantânea do próprio <video> principal se o hover estiver perto do tempo atual.
+      if (
+        main.readyState >= 2 &&
+        main.videoWidth > 0 &&
+        Math.abs((main.currentTime || 0) - nextSec) <= 4
+      ) {
+        const direct = captureElement(main, small);
+        if (direct) {
+          storeFrame(nextBucket, direct);
+          scheduleIdleRelease();
+          return;
+        }
+      }
+
+      const exact = cache.current.get(nextBucket);
+      if (exact) {
+        setFrame({ bucket: nextBucket, snap: exact });
+        scheduleIdleRelease();
+        return;
+      }
+
+      const approx = nearestCached(nextBucket);
+      if (approx) {
+        setFrame({ bucket: nextBucket, snap: approx });
+      }
+
       if (probe && probe.readyState >= 1 && !probe.seeking && canProbe(main)) {
-        pending = next;
-        clearTimeout(expiry);
-        expiry = setTimeout(fail, 12000);
+        pendingBucket = nextBucket;
+        pendingSec = nextSec;
         seekFrame();
       } else {
-        check();
+        timer = setTimeout(ensureProbe, small ? 180 : 80);
       }
     };
-    const stop = ["waiting", "seeking", "emptied", "error"];
-    const monitor = ["canplay", "progress", "timeupdate"];
-    for (const e of stop) main.addEventListener(e, release);
-    for (const e of monitor) main.addEventListener(e, check);
-    net?.addEventListener?.("change", check);
-    document.addEventListener("visibilitychange", check);
+
+    const onVisibility = () => {
+      if (document.hidden) release();
+    };
+    const onNetChange = () => {
+      if (net?.saveData) release();
+    };
+    main.addEventListener("emptied", release);
+    main.addEventListener("error", release);
+    net?.addEventListener?.("change", onNetChange);
+    document.addEventListener("visibilitychange", onVisibility);
+
     return () => {
       schedule.current = null;
-      for (const e of stop) main.removeEventListener(e, release);
-      for (const e of monitor) main.removeEventListener(e, check);
-      net?.removeEventListener?.("change", check);
-      document.removeEventListener("visibilitychange", check);
+      main.removeEventListener("emptied", release);
+      main.removeEventListener("error", release);
+      net?.removeEventListener?.("change", onNetChange);
+      document.removeEventListener("visibilitychange", onVisibility);
       release();
     };
-  }, [active, videoRef]);
+  }, [enabled, videoRef]);
+
   useEffect(() => {
-    if (active) schedule.current?.(bucket);
-  }, [active, bucket]);
-  return active && frame?.bucket === bucket ? frame.snap : null;
+    schedule.current?.(bucket, bucket !== null ? targetSec : 0);
+  }, [bucket, targetSec]);
+
+  return bucket !== null ? frame?.snap || null : null;
 }
 
 export default function Timeline({
   src,
+  skipStoryboard = false,
   videoRef,
   time,
   duration,
@@ -187,23 +252,27 @@ export default function Timeline({
   const [target, setTarget] = useState(null);
   const [ratio, move] = useState(null);
   const [grid, setGrid] = useState(null);
-  const [fallback, setFallback] = useState(false);
+  const [fallback, setFallback] = useState(skipStoryboard);
   const [requested, request] = useState(false);
   const visible = ratio !== null;
   const tile = grid
     ? Math.min(grid.count - 1, Math.floor(ratio * grid.count))
     : 0;
   const canvas = useRef(null);
-  const live = useFrame(
-    videoRef,
-    visible && fallback && !grid && Number.isFinite(duration) && duration > 0
-      ? Math.floor(Math.min(Math.max(0, duration - 0.5), ratio * duration) / 5)
-      : null,
-  );
+  const hoveredSec =
+    visible && Number.isFinite(duration) && duration > 0
+      ? Math.min(Math.max(0, duration - 0.5), ratio * duration)
+      : null;
+  const live = useFrame(videoRef, hoveredSec, fallback && !grid);
+
+  useEffect(() => {
+    setFallback(skipStoryboard);
+    setGrid(null);
+  }, [src, skipStoryboard]);
 
   // Uma única transferência para todos os pontos da barra, só após interação.
   useEffect(() => {
-    if (!requested) return;
+    if (skipStoryboard || !requested) return;
     const controller = new AbortController();
     let image;
     async function load() {
@@ -247,7 +316,7 @@ export default function Timeline({
       controller.abort();
       image?.close();
     };
-  }, [requested, src]);
+  }, [requested, src, skipStoryboard]);
 
   useLayoutEffect(() => {
     const ctx = visible && canvas.current?.getContext("2d");
@@ -265,7 +334,9 @@ export default function Timeline({
         w,
         h,
       );
-    } else if (live) ctx.drawImage(live, 0, 0);
+    } else if (live) {
+      ctx.drawImage(live, 0, 0);
+    }
   }, [visible, grid, tile, live]);
 
   function hide() {
@@ -285,7 +356,7 @@ export default function Timeline({
     if (!Number.isFinite(duration) || duration <= 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (!rect.width) return;
-    request(true);
+    if (!skipStoryboard) request(true);
     preview(true);
     move(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)));
   }

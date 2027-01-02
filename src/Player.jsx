@@ -7,6 +7,7 @@ import { aiMovies, detailPlan } from "./detailPlan";
 import { renderMovie } from "./movieDetail";
 import { prepareMovie } from "./portuguese";
 import { attachAnimeAudio } from "./animeAudio";
+import { fetchAnimeSkipTimes, normalizeIntroRange } from "./animeIntro";
 import "./playerExperience.css";
 import { usePlaybackHealth } from "./PlaybackHealth";
 import PlaybackDiagnostics from "./PlaybackDiagnostics";
@@ -498,6 +499,35 @@ export default function Player({
   const [fsAnim, setFsAnim] = use("");
   const fsTimer = useRef(null);
   const [skippedIntroFor, setSkippedIntroFor] = use("");
+  const [animeSkip, setAnimeSkip] = use(null);
+  const isEpisodic =
+    movie.isAnime ||
+    movie.isSeries ||
+    movie.kind === "series" ||
+    (Number.isInteger(movie.season) && Number.isInteger(movie.episode));
+  useEffect(() => {
+    setAnimeSkip(null);
+    if (!movie.isAnime) return undefined;
+    const ep = Number.isInteger(movie.episode) ? movie.episode : 1;
+    const season = Number.isInteger(movie.season) ? movie.season : 1;
+    const title = movie.animeTitle || movie.title;
+    if (!title) return undefined;
+    const ctrl = new AbortController();
+    fetchAnimeSkipTimes(
+      {
+        title,
+        season,
+        episode: ep,
+        duration: movie.minutes ? movie.minutes * 60 : duration,
+      },
+      ctrl.signal,
+    )
+      .then((res) => {
+        if (!ctrl.signal.aborted && res) setAnimeSkip(res);
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [movie.id, movie.isAnime, movie.animeTitle, movie.season, movie.episode]);
   useEffect(() => {
     const onFs = () => {
       const entering = !!document.fullscreenElement;
@@ -1453,25 +1483,25 @@ export default function Player({
       {canControl &&
         duration > 180 &&
         skippedIntroFor !== movie.id &&
-        (movie.isAnime ||
-          movie.isSeries ||
-          movie.kind === "series" ||
-          (Number.isInteger(movie.season) && Number.isInteger(movie.episode))) &&
-        Array.isArray(extras?.intro) &&
-        extras.intro.length === 2 &&
-        time >= extras.intro[0] &&
-        time < extras.intro[1] - 1 && (
-          <button
-            type="button"
-            className="skipIntroBtn"
-            onClick={() => {
-              setSkippedIntroFor(movie.id);
-              seek(extras.intro[1]);
-            }}
-          >
-            Pular abertura →
-          </button>
-        )}
+        isEpisodic &&
+        (() => {
+          const introRange =
+            normalizeIntroRange(extras?.intro) || animeSkip?.op || null;
+          if (!introRange) return null;
+          if (time < introRange[0] || time >= introRange[1] - 1) return null;
+          return (
+            <button
+              type="button"
+              className="skipIntroBtn"
+              onClick={() => {
+                setSkippedIntroFor(movie.id);
+                seek(introRange[1]);
+              }}
+            >
+              Pular abertura →
+            </button>
+          );
+        })()}
       <div className="bar">
         <div className="movieInfo">
           {(message || language) && <small>{message || language}</small>}
@@ -1479,6 +1509,7 @@ export default function Player({
         <Timeline
           key={source}
           src={endpoint + "/api/play/" + source + "/storyboard.jpg"}
+          skipStoryboard={!!movie.isAnime}
           videoRef={ref}
           time={time}
           duration={duration}

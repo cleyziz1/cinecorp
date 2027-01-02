@@ -126,9 +126,10 @@ export async function reconcile(
   for (const item of candidates) {
     let id = item.fixed;
     if (item.legendado && id && base.has(id) && !base.get(id).legendado) {
-      // Separa automaticamente a versão legendada da dublada no catálogo.
+      // Separa automaticamente a versão legendada da dublada no catálogo,
+      // usando um ID distinto mesmo quando o arquivo legendado foi enviado primeiro.
       const parent = base.get(id);
-      id = item.fp;
+      id = id === item.fp ? await fingerprint("legendado/" + item.fp) : item.fp;
       if (!base.has(id)) {
         base.set(id, {
           ...parent,

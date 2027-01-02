@@ -63,9 +63,10 @@ function useFrame(videoRef, targetSec, enabled) {
       clearTimeout(seekTimer);
       timer = idleTimer = seekTimer = pendingBucket = null;
       if (!probe) return;
-      probe.onloadedmetadata = probe.onseeked = probe.onerror = null;
+      probe.onloadedmetadata = probe.onloadeddata = probe.onseeked = probe.onerror = null;
       probe.removeAttribute("src");
       probe.load();
+      probe.remove();
       probe = null;
     }
 
@@ -79,7 +80,8 @@ function useFrame(videoRef, targetSec, enabled) {
       const frames = cache.current;
       if (frames.size >= limit) frames.delete(frames.keys().next().value);
       frames.set(b, snap);
-      if (b === wantedBucket) setFrame({ bucket: b, snap });
+      // Sempre exibe o frame recém-decodificado para nunca ficar sem imagem ao arrastar o mouse.
+      setFrame({ bucket: b, snap });
     }
 
     function nearestCached(b) {
@@ -117,18 +119,19 @@ function useFrame(videoRef, targetSec, enabled) {
     }
 
     function capture() {
-      clearTimeout(seekTimer);
       if (!probe || pendingBucket === null || probe.seeking) return;
-      if (!probe.videoWidth || !probe.videoHeight) return;
-      // Aceita o keyframe mais próximo (MP4/MKV frequentemente alinha em ±2–8s).
-      const drift = Math.abs(probe.currentTime - pendingSec);
-      if (drift > 12) return;
+      if (!probe.videoWidth || !probe.videoHeight || probe.readyState < 2) return;
+      clearTimeout(seekTimer);
       const snap = captureElement(probe, small);
       const capturedBucket = pendingBucket;
       pendingBucket = null;
       if (snap) storeFrame(capturedBucket, snap);
       // Se o usuário moveu o mouse enquanto buscava, já dispara o próximo seek.
-      if (wantedBucket !== null && wantedBucket !== capturedBucket && !cache.current.has(wantedBucket)) {
+      if (
+        wantedBucket !== null &&
+        wantedBucket !== capturedBucket &&
+        !cache.current.has(wantedBucket)
+      ) {
         pendingBucket = wantedBucket;
         pendingSec = wantedSec;
         seekFrame();
@@ -155,11 +158,16 @@ function useFrame(videoRef, targetSec, enabled) {
       probe = document.createElement("video");
       probe.muted = true;
       probe.playsInline = true;
-      probe.preload = "metadata";
+      probe.preload = "auto";
       probe.crossOrigin = "anonymous";
+      probe.setAttribute("aria-hidden", "true");
+      probe.style.cssText =
+        "position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;bottom:0;left:0;z-index:-1;";
       probe.onloadedmetadata = seekFrame;
+      probe.onloadeddata = capture;
       probe.onseeked = capture;
       probe.onerror = release;
+      document.body.appendChild(probe);
       probe.src = url;
     }
 
@@ -204,8 +212,11 @@ function useFrame(videoRef, targetSec, enabled) {
         pendingBucket = nextBucket;
         pendingSec = nextSec;
         seekFrame();
+      } else if (!probe) {
+        // Inicia o probe imediatamente no primeiro hover sem atraso desnecessário.
+        ensureProbe();
       } else {
-        timer = setTimeout(ensureProbe, small ? 180 : 80);
+        timer = setTimeout(ensureProbe, small ? 120 : 60);
       }
     };
 

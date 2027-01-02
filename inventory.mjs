@@ -53,6 +53,7 @@ function describe(f) {
     measured: !!(height || width),
     width,
     height,
+    legendado: /\blegendado\b/i.test(f.name),
     minutes: Math.round(+f.videoMediaMetadata?.durationMillis / 60000) || null,
   };
 }
@@ -60,6 +61,7 @@ const related = (a, b) =>
   a.year &&
   a.year === b.year &&
   norm(a.title) === norm(b.title) &&
+  Boolean(a.legendado) === Boolean(b.legendado) &&
   (!a.minutes ||
     !b.minutes ||
     Math.abs(a.minutes - b.minutes) <= Math.max(6, b.minutes * 0.07));
@@ -123,28 +125,65 @@ export async function reconcile(
   );
   for (const item of candidates) {
     let id = item.fixed;
+    if (item.legendado && id && base.has(id) && !base.get(id).legendado) {
+      // Separa automaticamente a versão legendada da dublada no catálogo.
+      const parent = base.get(id);
+      id = item.fp;
+      if (!base.has(id)) {
+        base.set(id, {
+          ...parent,
+          id,
+          title:
+            parent.title.replace(/\s*\(Legendado\)$/i, "") + " (Legendado)",
+          legendado: true,
+        });
+      }
+    }
     if (!id || !base.has(id)) {
       const matches = [...base.values()].filter((m) => related(item, m));
       if (matches.length === 1) id = matches[0].id;
       else {
         id ||= item.fp;
+        const plainParent = item.legendado
+          ? [...base.values()].find(
+              (m) =>
+                !m.legendado &&
+                related({ ...item, legendado: false }, m),
+            )
+          : null;
         if (
-          matches.length > 1 ||
-          !item.year ||
-          [...base.values()].some((m) => norm(m.title) === norm(item.title))
+          !plainParent &&
+          (matches.length > 1 ||
+            !item.year ||
+            [...base.values()].some((m) => norm(m.title) === norm(item.title)))
         )
           issues.push(item.title + " · conferir identificação");
-        base.set(id, {
+        base.set(
           id,
-          title: item.title,
-          year: item.year,
-          genres: [],
-          overview: "Sinopse em processamento.",
-          poster: null,
-          backdrop: null,
-          minutes: item.minutes,
-          rating: null,
-        });
+          plainParent
+            ? {
+                ...plainParent,
+                id,
+                title:
+                  plainParent.title.replace(/\s*\(Legendado\)$/i, "") +
+                  " (Legendado)",
+                legendado: true,
+              }
+            : {
+                id,
+                title: item.legendado
+                  ? item.title + " (Legendado)"
+                  : item.title,
+                year: item.year,
+                genres: [],
+                overview: "Sinopse em processamento.",
+                poster: null,
+                backdrop: null,
+                minutes: item.minutes,
+                rating: null,
+                ...(item.legendado ? { legendado: true } : {}),
+              },
+        );
       }
     }
     identities[item.fp] = id;

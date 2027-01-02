@@ -6,7 +6,7 @@ export function filmLatency() {
     sample(ms) {
       if (!Number.isFinite(ms) || ms < 0 || ms > 1000) return;
       samples.push(ms);
-      if (samples.length > 5) samples.shift();
+      if (samples.length > 10) samples.shift();
     },
     get seconds() {
       return samples.length ? Math.min(...samples) / 2000 : 0;

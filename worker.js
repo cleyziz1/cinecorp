@@ -582,9 +582,10 @@ export class Room extends DurableObject {
     else this.filmLost(ws, 1006);
   }
   webSocketMessage(ws, raw) {
-    if (ws.deserializeAttachment()?.monitor) {
+    const att = ws.deserializeAttachment();
+    if (att?.monitor) {
       const stats = traffic(this.ctx.storage.kv);
-      const result = stats.receive(ws.deserializeAttachment(), raw);
+      const result = stats.receive(att, raw);
       if (!result) return ws.close(1008);
       ws.serializeAttachment(result.next);
       if (result.ack)
@@ -597,16 +598,21 @@ export class Room extends DurableObject {
         );
       return;
     }
-    if (ws.deserializeAttachment()?.anime)
+    if (att?.anime)
       return relayAnime(this.animePeers(), ws, raw);
-    if (ws.deserializeAttachment()?.role)
+    if (att?.role)
       return this.publicRoom().message(ws, raw);
     if (typeof raw !== "string" || raw.length > 512) return ws.close(1008);
-    const peers = this.peers();
     try {
       const message = JSON.parse(raw);
-      if (Number.isFinite(message.filmPing))
-        return this.social(peers).ping(ws, message);
+      // Fast-path: responde filmPong antes de varrer peers/criar closures da sala.
+      if (Number.isFinite(message.filmPing)) {
+        ws.send(JSON.stringify({ filmPong: message.filmPing }));
+        if (!message.sample) return;
+        const peers = this.peers();
+        return this.social(peers).ping(ws, { ...message, pongSent: true });
+      }
+      const peers = this.peers();
       if (message.action) {
         if (
           this.social(peers).update(ws, message.action) &&

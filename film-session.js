@@ -402,7 +402,7 @@ export function filmSession(peers, read, write, promote) {
   }
   function ping(peer, packet, now = Date.now()) {
     if (!peers.includes(peer)) return;
-    send(peer, { filmPong: packet.filmPing });
+    if (!packet.pongSent) send(peer, { filmPong: packet.filmPing });
     const leader = read(peers[0]);
     if (leader.returnHost?.until <= now) {
       write(peers[0], { ...leader, returnHost: null });

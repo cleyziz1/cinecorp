@@ -807,7 +807,7 @@ export default function Player({
         remotePlaying.current = false;
         latency.current = filmLatency();
         setRoundTrip(0);
-        let extraProbes = 3;
+        let extraProbes = 5;
         const probe = (probeNow = () => {
           if (ws !== sock.current || ws.readyState !== 1) return;
           const payload = document.hidden
@@ -1482,23 +1482,50 @@ export default function Player({
       )}
       {canControl &&
         duration > 180 &&
-        skippedIntroFor !== movie.id &&
         isEpisodic &&
         (() => {
           const introRange =
             normalizeIntroRange(extras?.intro) || animeSkip?.op || null;
-          if (!introRange) return null;
-          if (time < introRange[0] || time >= introRange[1] - 1) return null;
+          const inIntro =
+            skippedIntroFor !== movie.id &&
+            introRange &&
+            time >= introRange[0] &&
+            time < introRange[1] - 1;
+          if (inIntro) {
+            return (
+              <button
+                type="button"
+                className="skipIntroBtn"
+                onClick={() => {
+                  setSkippedIntroFor(movie.id);
+                  seek(introRange[1]);
+                }}
+              >
+                Pular abertura →
+              </button>
+            );
+          }
+          if (!next) return null;
+          const edStart =
+            Array.isArray(animeSkip?.ed) && animeSkip.ed.length === 2
+              ? animeSkip.ed[0]
+              : duration > 300
+                ? duration - 95
+                : Infinity;
+          if (time < edStart) return null;
           return (
             <button
               type="button"
               className="skipIntroBtn"
               onClick={() => {
-                setSkippedIntroFor(movie.id);
-                seek(introRange[1]);
+                if (room) {
+                  send({ kind: "episode", value: next.id });
+                } else {
+                  advance?.();
+                }
               }}
             >
-              Pular abertura →
+              Próximo episódio →
             </button>
           );
         })()}

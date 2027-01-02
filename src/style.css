@@ -1846,35 +1846,39 @@ dialog:has(.authTabs) .nickname input {
 }
 
 /* Smooth animated fullscreen enter/exit for animes, movies & series */
-@keyframes playerFsEnter {
+@keyframes playerFsVideoEnter {
   0% {
-    opacity: 0.72;
-    transform: scale(0.95);
+    opacity: 0.45;
+    transform: scale(0.92);
+    filter: brightness(0.7);
   }
   100% {
     opacity: 1;
     transform: scale(1);
+    filter: brightness(1);
   }
 }
-@keyframes playerFsExit {
+@keyframes playerFsVideoExit {
   0% {
-    opacity: 0.78;
-    transform: scale(1.03);
+    opacity: 0.55;
+    transform: scale(1.06);
+    filter: brightness(0.8);
   }
   100% {
     opacity: 1;
     transform: scale(1);
+    filter: brightness(1);
   }
 }
-.player.fsEnter {
-  animation: playerFsEnter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+.player.fsEnter video {
+  animation: playerFsVideoEnter 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.player.fsExit {
-  animation: playerFsExit 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+.player.fsExit video {
+  animation: playerFsVideoExit 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .player.fsEnter,
-  .player.fsExit {
+  .player.fsEnter video,
+  .player.fsExit video {
     animation: none;
   }
 }

@@ -453,10 +453,11 @@ function SiteHeader({ page, go, open, user }) {
         {[
           "Início",
           "Filmes",
-          ...(user ? ["Minha lista", "Lives"] : []),
-          "Animes",
           ...(SeriesPage ? ["Séries"] : []),
+          "Animes",
+          ...(user ? ["Minha lista"] : []),
           "Assistir junto",
+          ...(user ? ["Lives"] : []),
         ].map((p) => (
           <button
             key={p}
@@ -838,6 +839,7 @@ function App() {
   };
   const [seriesData, setSeries] = use({ shows: [], checked: 0, issues: [] });
   const [seriesView, setSeriesView] = use({});
+  const [animeReset, bumpAnimeReset] = use(0);
   const [readingSeries, setReadingSeries] = use(false);
   const refreshSeries = useCallback(
     async (force = false) => {
@@ -1330,6 +1332,7 @@ function App() {
       return;
     }
     if (p === "Séries") setSeriesView({ id: destination });
+    if (p === "Animes") bumpAnimeReset((n) => n + 1);
     toggleFilters(false);
     setTarget(destination);
     scroll.current.set(page, window.scrollY);
@@ -1587,7 +1590,7 @@ function App() {
       ) : page === "Animes" ? (
         <Suspense fallback={<p role="status">Carregando animes…</p>}>
           <Animes
-            key={target}
+            key={target + ":" + animeReset}
             initialId={target}
             refresh={refreshAnimes}
             shelf={shelf}

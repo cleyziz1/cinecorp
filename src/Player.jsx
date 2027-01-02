@@ -497,13 +497,17 @@ export default function Player({
   );
   const [fsAnim, setFsAnim] = use("");
   const fsTimer = useRef(null);
+  const [skippedIntroFor, setSkippedIntroFor] = use("");
   useEffect(() => {
     const onFs = () => {
       const entering = !!document.fullscreenElement;
       setIsFullscreen(entering);
-      setFsAnim(entering ? "fsEnter" : "fsExit");
+      setFsAnim("");
       clearTimeout(fsTimer.current);
-      fsTimer.current = setTimeout(() => setFsAnim(""), 340);
+      requestAnimationFrame(() => {
+        setFsAnim(entering ? "fsEnter" : "fsExit");
+        fsTimer.current = setTimeout(() => setFsAnim(""), 420);
+      });
     };
     document.addEventListener("fullscreenchange", onFs);
     return () => {
@@ -518,9 +522,8 @@ export default function Player({
       clearTimeout(fsTimer.current);
       fsTimer.current = setTimeout(() => {
         document.exitFullscreen?.().catch(() => {});
-      }, 60);
+      }, 90);
     } else if (target?.requestFullscreen) {
-      setFsAnim("fsEnter");
       target.requestFullscreen().catch(() => notice("Tela cheia indisponível"));
     } else {
       ref.current?.webkitEnterFullscreen?.();
@@ -1449,32 +1452,26 @@ export default function Player({
       )}
       {canControl &&
         duration > 180 &&
+        skippedIntroFor !== movie.id &&
         (movie.isAnime ||
           movie.isSeries ||
           movie.kind === "series" ||
           (Number.isInteger(movie.season) && Number.isInteger(movie.episode))) &&
-        (() => {
-          const introRange =
-            Array.isArray(extras?.intro) && extras.intro.length === 2
-              ? extras.intro
-              : null;
-          const inMarkedIntro =
-            introRange && time >= introRange[0] && time < introRange[1] - 1;
-          const inDefaultOp = !introRange && time >= 2 && time < 150;
-          if (!inMarkedIntro && !inDefaultOp) return null;
-          const target = introRange
-            ? introRange[1]
-            : Math.min(duration - 5, time + 85);
-          return (
-            <button
-              type="button"
-              className="skipIntroBtn"
-              onClick={() => seek(target)}
-            >
-              Pular abertura →
-            </button>
-          );
-        })()}
+        Array.isArray(extras?.intro) &&
+        extras.intro.length === 2 &&
+        time >= extras.intro[0] &&
+        time < extras.intro[1] - 1 && (
+          <button
+            type="button"
+            className="skipIntroBtn"
+            onClick={() => {
+              setSkippedIntroFor(movie.id);
+              seek(extras.intro[1]);
+            }}
+          >
+            Pular abertura →
+          </button>
+        )}
       <div className="bar">
         <div className="movieInfo">
           {(message || language) && <small>{message || language}</small>}

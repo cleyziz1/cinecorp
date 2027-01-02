@@ -100,7 +100,6 @@ function useFrame(videoRef, bucket) {
       expiry = setTimeout(release, 1200);
     }
     function fail() {
-      failed = true;
       release();
     }
     function start() {
@@ -117,7 +116,7 @@ function useFrame(videoRef, bucket) {
       probe = document.createElement("video");
       probe.muted = true;
       probe.playsInline = true;
-      probe.preload = "metadata";
+      probe.preload = "auto";
       probe.crossOrigin = "anonymous";
       probe.onloadedmetadata = seekFrame;
       probe.onseeked = capture;
@@ -132,16 +131,26 @@ function useFrame(videoRef, bucket) {
         !cache.current.has(wanted) &&
         !timer
       )
-        timer = setTimeout(start, small ? 400 : 220);
+        timer = setTimeout(start, small ? 280 : 120);
     }
     schedule.current = (next) => {
       clearTimeout(timer);
       timer = null;
       wanted = next;
-      if (pending !== null && pending !== next) release();
       const snap = cache.current.get(next);
-      if (snap) setFrame({ bucket: next, snap });
-      else check();
+      if (snap) {
+        setFrame({ bucket: next, snap });
+        return;
+      }
+      // Reutiliza o mesmo elemento <video> probe ao mover o mouse na barra!
+      if (probe && probe.readyState >= 1 && !probe.seeking && canProbe(main)) {
+        pending = next;
+        clearTimeout(expiry);
+        expiry = setTimeout(fail, 12000);
+        seekFrame();
+      } else {
+        check();
+      }
     };
     const stop = ["waiting", "seeking", "emptied", "error"];
     const monitor = ["canplay", "progress", "timeupdate"];

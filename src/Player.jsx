@@ -1509,9 +1509,7 @@ export default function Player({
           const edStart =
             Array.isArray(animeSkip?.ed) && animeSkip.ed.length === 2
               ? animeSkip.ed[0]
-              : duration > 300
-                ? duration - 95
-                : Infinity;
+              : Infinity;
           if (time < edStart) return null;
           return (
             <button

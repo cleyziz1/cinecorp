@@ -245,6 +245,43 @@ const warnings = {
   partial: "Leitura vazia ou queda acima de 35%. Último catálogo preservado.",
   page: "Listagem incompleta. Último catálogo preservado.",
 };
+const foldTitle = (s) =>
+  String(s || "")
+    .replace(/\s*\(legendado\)\s*$/i, "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/&/g, " e ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+function inheritSubtitledMeta(films) {
+  const byKey = new Map();
+  for (const f of films) {
+    if (f.legendado || !f.poster) continue;
+    const key = foldTitle(f.title) + "|" + (f.year || "");
+    if (!byKey.has(key)) byKey.set(key, f);
+  }
+  return films.map((f) => {
+    if (!f.legendado || f.poster) return f;
+    const match = byKey.get(foldTitle(f.title) + "|" + (f.year || ""));
+    if (!match) return f;
+    return {
+      ...f,
+      title: match.title.replace(/\s*\(Legendado\)$/i, "") + " (Legendado)",
+      originalTitle: f.originalTitle || match.originalTitle,
+      genres: f.genres?.length ? f.genres : match.genres,
+      overview:
+        f.overview && f.overview !== "Sinopse em processamento."
+          ? f.overview
+          : match.overview,
+      poster: match.poster,
+      backdrop: f.backdrop || match.backdrop,
+      rating: f.rating || match.rating,
+      extra:
+        f.extra && Object.keys(f.extra).length ? f.extra : match.extra,
+    };
+  });
+}
 export class Directory {
   constructor(storage, env, read = scan) {
     this.storage = storage;
@@ -745,7 +782,11 @@ export class Directory {
       return Response.json({
         report,
         ...(action === "sync"
-          ? { films: this.meta.list(rows.map((r) => this.audioStatus(r))) }
+          ? {
+              films: inheritSubtitledMeta(
+                this.meta.list(rows.map((r) => this.audioStatus(r))),
+              ),
+            }
           : {}),
       });
     if (action === "list") {
@@ -769,7 +810,9 @@ export class Directory {
             .catch(() => {}),
         );
       }
-      const films = this.meta.list(rows.map((r) => this.audioStatus(r)));
+      const films = inheritSubtitledMeta(
+        this.meta.list(rows.map((r) => this.audioStatus(r))),
+      );
       if (chart && now - chart.at < 86400000) {
         for (const film of films) {
           const rank = chart.ids.indexOf(String(film.extra?.tmdb));

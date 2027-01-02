@@ -165,6 +165,7 @@ function useFrame(videoRef, bucket) {
 
 export default function Timeline({
   src,
+  poster,
   videoRef,
   time,
   duration,
@@ -322,12 +323,21 @@ export default function Timeline({
           aria-hidden="true"
           style={{ "--cursor": ratio * 100 + "%" }}
         >
-          {(grid || live) && (
+          {(grid || live) ? (
             <canvas
               width={grid ? grid.w : live.width}
               height={grid ? grid.h : live.height}
               ref={canvas}
             />
+          ) : (
+            poster && (
+              <img
+                src={poster}
+                alt=""
+                className="seekPreviewPoster"
+                draggable={false}
+              />
+            )
           )}
           <span>{clock(ratio * duration)}</span>
         </div>

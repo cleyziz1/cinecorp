@@ -409,6 +409,7 @@ export async function scanAnimeFolder(
         episodeTitle: ep.episodeTitle,
         quality: ep.quality,
         minutes: ep.minutes,
+        overview: ep.overview || meta.overview || "",
         avi: ep.avi,
         subtitles: ep.subtitles,
         poster,
@@ -810,6 +811,9 @@ export async function scanAnimes(
                 : `Episódio ${ep.episode} · ${info.name}`;
             }
             if (!ep.minutes && info.runtime) ep.minutes = info.runtime;
+            if (!ep.overview && (info.overview || scanned.anime.overview)) {
+              ep.overview = info.overview || scanned.anime.overview;
+            }
             const row = scanned.rows.find((r) => r.movie.id === ep.id);
             if (row) {
               if (!row.movie.episodeTitle && info.name) {
@@ -824,6 +828,7 @@ export async function scanAnimes(
               }
               if (!row.movie.minutes && info.runtime)
                 row.movie.minutes = info.runtime;
+              if (info.overview) row.movie.overview = info.overview;
             }
           }
         }

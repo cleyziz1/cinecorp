@@ -1832,13 +1832,51 @@ dialog:has(.authTabs) .nickname input {
   pointer-events: none;
   z-index: 3;
 }
-.seekPreview canvas {
+.seekPreview canvas,
+.seekPreview img.seekPreviewPoster {
   width: 100%;
   height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
   border: 1px solid #ffffff50;
   background: #101015;
   box-shadow: 0 8px 24px #000c;
   border-radius: 8px;
+  display: block;
+}
+
+/* Smooth animated fullscreen enter/exit for animes, movies & series */
+@keyframes playerFsEnter {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes playerFsExit {
+  0% {
+    opacity: 0.78;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.player.fsEnter {
+  animation: playerFsEnter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.player.fsExit {
+  animation: playerFsExit 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .player.fsEnter,
+  .player.fsExit {
+    animation: none;
+  }
 }
 .seekPreview span {
   font-size: 12px;

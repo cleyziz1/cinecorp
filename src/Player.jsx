@@ -18,6 +18,7 @@ import {
   Volume2,
   VolumeX,
   Maximize,
+  Minimize,
   ArrowLeft,
   RotateCcw,
   RotateCw,
@@ -491,13 +492,39 @@ export default function Player({
       else delegate(v.currentTime, v.paused, true);
     }
   }
+  const [isFullscreen, setIsFullscreen] = use(
+    () => !!document.fullscreenElement,
+  );
+  const [fsAnim, setFsAnim] = use("");
+  const fsTimer = useRef(null);
+  useEffect(() => {
+    const onFs = () => {
+      const entering = !!document.fullscreenElement;
+      setIsFullscreen(entering);
+      setFsAnim(entering ? "fsEnter" : "fsExit");
+      clearTimeout(fsTimer.current);
+      fsTimer.current = setTimeout(() => setFsAnim(""), 340);
+    };
+    document.addEventListener("fullscreenchange", onFs);
+    return () => {
+      clearTimeout(fsTimer.current);
+      document.removeEventListener("fullscreenchange", onFs);
+    };
+  }, []);
   function full() {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (ref.current.parentNode.requestFullscreen)
-      ref.current.parentNode
-        .requestFullscreen()
-        .catch(() => notice("Tela cheia indisponível"));
-    else ref.current.webkitEnterFullscreen?.();
+    const target = ref.current?.parentNode;
+    if (document.fullscreenElement) {
+      setFsAnim("fsExit");
+      clearTimeout(fsTimer.current);
+      fsTimer.current = setTimeout(() => {
+        document.exitFullscreen?.().catch(() => {});
+      }, 60);
+    } else if (target?.requestFullscreen) {
+      setFsAnim("fsEnter");
+      target.requestFullscreen().catch(() => notice("Tela cheia indisponível"));
+    } else {
+      ref.current?.webkitEnterFullscreen?.();
+    }
   }
   useEffect(() => {
     const v = ref.current;
@@ -1111,7 +1138,10 @@ export default function Player({
       aria-label={movie.title}
       tabIndex={-1}
       className={
-        "player " + (hidden ? "hidden " : "") + (cinema ? "cinemaMode" : "")
+        "player " +
+        (hidden ? "hidden " : "") +
+        (cinema ? "cinemaMode " : "") +
+        (fsAnim || "")
       }
       style={picture}
       onContextMenu={(e) => e.preventDefault()}
@@ -1424,6 +1454,7 @@ export default function Player({
         <Timeline
           key={source}
           src={endpoint + "/api/play/" + source + "/storyboard.jpg"}
+          poster={movie.still || movie.backdrop || movie.poster || ""}
           videoRef={ref}
           time={time}
           duration={duration}
@@ -1604,8 +1635,12 @@ export default function Player({
               </option>
             ))}
           </select>
-          <button aria-label="Tela cheia" onClick={full}>
-            <Maximize />
+          <button
+            aria-label={isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
+            title={isFullscreen ? "Sair da tela cheia (F)" : "Tela cheia (F)"}
+            onClick={full}
+          >
+            {isFullscreen ? <Minimize /> : <Maximize />}
           </button>
         </div>
       </div>
